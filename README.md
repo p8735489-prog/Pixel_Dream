@@ -4,6 +4,7 @@
 
 ## 怎么拿到安装包
 - **直接下载**：仓库的 Releases 页面里有 `PixelDream-v*.apk`，装上即可（附 `.sha256` 校验值）
+- **自动发布**：每次推送到 main 都会自动编译、测试、打包并发布 Release（版本号取自 `app/build.gradle.kts`，同版本已发过则加 `-build序号`）
 - **自己构建**：推送 `v*` 标签（例如 `git tag v0.4.2 && git push origin v0.4.2`），
   Actions 会编译引擎、跑测试、打包 APK 并自动发布一个 Release；也可以在 Actions → build 里手动触发
   （填标签就发 Release，不填只打包）。首次构建要编译 C++ 引擎，比较久，之后走缓存

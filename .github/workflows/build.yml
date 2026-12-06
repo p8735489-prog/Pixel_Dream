@@ -1,9 +1,10 @@
 # 两步：1) 按固定版本编译 Nightmare 的 C++ 引擎  2) 打包进 Pixel Dream APK
-# 推送 v* 标签时在打包成功后自动发布 GitHub Release
+# 推送到 main 或推送 v* 标签时，打包成功后自动发布 GitHub Release
 name: build
 
 on:
   push:
+    branches: [main]      # 推送到 main 就自动打包并发布 Release
     tags:
       - "v*"
   workflow_dispatch:
@@ -23,23 +24,29 @@ jobs:
     env:
       NDK_VERSION: "27.2.12479018"
     steps:
+      - uses: actions/checkout@v4
+
       - name: 决定版本标签
         id: ver
         env:
           INPUT_TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           tag="$INPUT_TAG"
           if [ -z "$tag" ]; then
             case "$GITHUB_REF" in
               refs/tags/v*) tag="$GITHUB_REF_NAME" ;;
+              refs/heads/main)
+                # 用 build.gradle.kts 的版本号；这个版本已发过就加上构建序号，保证每次推送都有新 Release
+                ver=$(grep -m1 versionName app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
+                tag="v$ver"
+                if gh release view "$tag" >/dev/null 2>&1; then tag="v$ver-build${GITHUB_RUN_NUMBER}"; fi ;;
               *) tag="dev-${GITHUB_REF_NAME}-${GITHUB_RUN_NUMBER}" ;;
             esac
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "标签：$tag"
-
-      - uses: actions/checkout@v4
 
       - name: 读取引擎版本
         run: grep -v '^#' upstream.lock >> "$GITHUB_ENV"
@@ -123,7 +130,7 @@ jobs:
           if-no-files-found: error
 
       - name: 发布 Release
-        if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
+        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || inputs.tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.ver.outputs.tag }}
@@ -135,7 +142,7 @@ jobs:
             echo "Release $TAG 已存在，跳过"
             exit 0
           fi
-          gh release create "$TAG" \
+          gh release create "$TAG" --target "$GITHUB_SHA" \
             --title "Pixel Dream $TAG" \
             --notes-file "$notes" \
             "PixelDream-$TAG.apk" \
