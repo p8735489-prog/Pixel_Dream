@@ -1,7 +1,9 @@
 package io.inkrealm.app.ui
 
 import android.os.Build
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.Modifier
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -61,4 +63,24 @@ fun InkTheme(content: @Composable () -> Unit) {
         else -> FallbackLight
     }
     MaterialTheme(colorScheme = scheme, shapes = M3Shapes, content = content)
+}
+
+/**
+ * 页面渐变背景，照 TagAI 的 appThemedBackground：
+ * 竖向从“带一点 surfaceVariant 的底色”过渡到纯底色，右上角再叠一团主色光晕。
+ */
+@Composable
+fun Modifier.gradientBackground(): Modifier {
+    val bg = MaterialTheme.colorScheme.background
+    val top = androidx.compose.ui.graphics.lerp(bg, MaterialTheme.colorScheme.surfaceVariant, 0.38f)
+    val glow = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+    return this
+        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top, bg)))
+        .background(
+            androidx.compose.ui.graphics.Brush.radialGradient(
+                colors = listOf(glow, Color.Transparent),
+                center = androidx.compose.ui.geometry.Offset(360f, -120f),
+                radius = 1000f,
+            ),
+        )
 }

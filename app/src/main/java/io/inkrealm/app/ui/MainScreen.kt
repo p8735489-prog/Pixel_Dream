@@ -44,7 +44,7 @@ fun MainScreen(vm: MainViewModel) {
     var panel by remember { mutableStateOf(if (vm.models.isEmpty()) Panel.STORE else Panel.SETTINGS) }
     var sheet by remember { mutableStateOf(false) }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    BoxWithConstraints(Modifier.fillMaxSize().gradientBackground()) {
         val wide = maxWidth >= 840.dp
         if (wide) {
             // 平板：左侧窄导航栏 + 常驻设置面板 + 画布（参考图布局）
@@ -99,8 +99,10 @@ fun MainScreen(vm: MainViewModel) {
                     }
                 } else {
                     Scaffold(
+                        containerColor = androidx.compose.ui.graphics.Color.Transparent,
                         topBar = {
                             TopAppBar(
+                                colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                                 title = { Text(p.label) },
                                 navigationIcon = {
                                     IconButton(onClick = { page = null }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回") }
@@ -127,7 +129,7 @@ fun MainScreen(vm: MainViewModel) {
 @Composable
 private fun SideNav(current: Panel, onSelect: (Panel) -> Unit) {
     Column(
-        Modifier.width(76.dp).fillMaxHeight().background(MaterialTheme.colorScheme.background),
+        Modifier.width(76.dp).fillMaxHeight(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(12.dp))
@@ -172,7 +174,7 @@ private fun SideNav(current: Panel, onSelect: (Panel) -> Unit) {
 private fun TopBar(vm: MainViewModel, openPicker: () -> Unit, onMenu: (() -> Unit)?, onModel: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = androidx.compose.ui.graphics.Color.Transparent,   // 顶栏透明，直接浮在渐变背景上
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp),

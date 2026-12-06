@@ -23,7 +23,9 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier) {
     Surface(
         modifier,
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        // 噩梦式镂空：面板没有实心底，只留一圈描边，画布透过它露出来
+        color = androidx.compose.ui.graphics.Color.Transparent,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
     ) {
         Column(Modifier.padding(14.dp)) {
             // 反向提示词行：左边输入、右边两个小图标（参考图布局）
