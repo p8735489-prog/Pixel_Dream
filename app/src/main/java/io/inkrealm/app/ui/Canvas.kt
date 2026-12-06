@@ -1,0 +1,152 @@
+package io.inkrealm.app.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+
+/** 棋盘格画布，中间是“生成区域”，支持双指缩放和平移。 */
+@Composable
+fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
+    var zoom by remember { mutableStateOf(1f) }
+    var pan by remember { mutableStateOf(Offset.Zero) }
+    // 参考图的透明网格：一深一浅两色方格
+    val dark = MaterialTheme.colorScheme.surface
+    val light = MaterialTheme.colorScheme.surfaceContainerHigh
+    val (w, h) = vm.size
+    // 涂遮罩时把视图复位，否则手指落点和图上的位置对不上
+    LaunchedEffect(vm.maskMode) {
+        if (vm.maskMode) {
+            zoom = 1f
+            pan = Offset.Zero
+        }
+    }
+
+    Box(
+        modifier
+            .padding(vertical = 8.dp)
+            .clipToBounds()
+            .drawBehind {
+                val cell = 18.dp.toPx()
+                drawRect(dark)
+                var y = 0
+                while (y * cell < size.height) {
+                    var x = y % 2
+                    while (x * cell < size.width) {
+                        drawRect(light, Offset(x * cell, y * cell), Size(cell, cell))
+                        x += 2
+                    }
+                    y++
+                }
+            }
+            .pointerInput(vm.maskMode) {
+                if (!vm.maskMode) {
+                    detectTransformGestures { _, drag, scale, _ ->
+                        zoom = (zoom * scale).coerceIn(0.5f, 6f)
+                        pan += drag
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .padding(8.dp)
+                .graphicsLayer(scaleX = zoom, scaleY = zoom, translationX = pan.x, translationY = pan.y)
+                .aspectRatio(w.toFloat() / h)
+                .clip(RoundedCornerShape(12.dp))
+                .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                .pointerInput(vm.maskMode) {
+                    if (vm.maskMode) {
+                        // 坐标是相对这张图框的，正好换算成 0..1
+                        awaitEachGesture {
+                            val down = awaitFirstDown()
+                            vm.paintMask(down.position.x / size.width, down.position.y / size.height)
+                            down.consume()
+                            drag(down.id) { change ->
+                                vm.paintMask(change.position.x / size.width, change.position.y / size.height)
+                                change.consume()
+                            }
+                        }
+                    }
+                },
+        ) {
+            (vm.previewImage ?: vm.image)?.let {
+                Image(it.asImageBitmap(), "当前图片", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            }
+            // 遮罩盖在图上：读一下版本号，内容变了才会重绘
+            val maskVersion = vm.maskVersion
+            if (maskVersion >= 0) {
+                vm.mask?.let {
+                    Image(
+                        it.asImageBitmap(), "遮罩", Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit, alpha = 0.5f,
+                    )
+                }
+            }
+            if (vm.image == null && vm.previewImage == null) {
+                Text(
+                    "写好提示词，点底部“生成”", Modifier.align(Alignment.Center),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            Text(
+                "生成区域 $w×$h",
+                Modifier.padding(6.dp).background(Color(0xCC000000), RoundedCornerShape(8.dp)).padding(10.dp, 5.dp),
+                color = Color.White, style = MaterialTheme.typography.labelSmall,
+            )
+        }
+        if (vm.busy) {
+            Surface(
+                Modifier.align(Alignment.BottomCenter).padding(12.dp),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) {
+                Column(Modifier.width(240.dp).padding(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        MorphingBlobLoader(size = 28.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(vm.status ?: "准备中", style = MaterialTheme.typography.labelMedium)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    val p = vm.progress
+                    if (p == null) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    } else {
+                        LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "${(p * 100).toInt()}%",
+                            Modifier.align(Alignment.End),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+        if (zoom != 1f || pan != Offset.Zero) {
+            TextButton(onClick = { zoom = 1f; pan = Offset.Zero }, Modifier.align(Alignment.TopEnd)) { Text("复位视图") }
+        }
+    }
+}

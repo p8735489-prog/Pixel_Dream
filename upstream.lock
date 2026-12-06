@@ -1,0 +1,2 @@
+# 引擎源码固定版本（Nightmare Mobile 仓库的提交号），升级时只改这里
+NIGHTMARE_COMMIT=74ba07147241f764eacde02577285f6becf93497

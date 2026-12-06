@@ -1,0 +1,83 @@
+# Pixel Dream
+
+安卓本地 AI 绘画 App：画布式界面 + Nightmare / Local Dream 推理引擎，全程在手机上运行。
+
+## 怎么拿到安装包
+- **直接下载**：仓库的 Releases 页面里有 `PixelDream-v*.apk`，装上即可（附 `.sha256` 校验值）
+- **自己构建**：推送 `v*` 标签（例如 `git tag v0.4.2 && git push origin v0.4.2`），
+  Actions 会编译引擎、跑测试、打包 APK 并自动发布一个 Release；也可以在 Actions → build 里手动触发
+  （填标签就发 Release，不填只打包）。首次构建要编译 C++ 引擎，比较久，之后走缓存
+
+## 手机要求
+- Android 12 以上，arm64
+- NPU 模型需要骁龙：SD 1.5 要 888 及以上；SDXL 要 8 Gen 3 及以上
+- 其他芯片只能导入 CPU/GPU（MNN）格式模型
+
+## 0.4.3 界面重做（Material 3）
+- 放弃自绘的红色主题，改用纯 Material 3：Android 12+ 跟随壁纸取色（Monet），其余回退蓝色方案；圆角取 M3 推荐值
+- 布局参考 Local Dream / TagAI：底部导航「生成 / 参数 / 工具 / 模型 / 记录」，平板换成侧边导航栏，设置收进右上角小按钮（高级设置页带返回键）
+- 页签切换使用 M3 共享轴动画（沿用 TagAI 的 Motion 时长与缓动），生成中用 TagAI 的三点变形加载动画
+- 平板的生成页右侧常驻参数面板；系统返回键依次关高级页、回首页
+- 用户自导入 LoRA 仍未实现（见下方“相比 Nightmare 还缺”）：现有商店模型都不带 Swap 输入，引擎会直接拒绝
+
+## 0.4.2 修复（都是 0.4.1 审出来的问题）
+- **下载器续传会得到"全零的完整文件"（最严重）**：并发模式一开始就把 `.part` 撑到目标大小，中断后再按长度判断"下完了"，
+  于是整个下载被跳过，把一个全零的壳改名成模型文件。现在进度只认每段的标记文件，全部对上了才算完成；
+  没有哈希可对的模型文件额外做全零采样检查，老版本留下的坏档会被判为未完成并重下
+- **下载器完成标记**：标记改用内容记录已写字节数（不再靠文件长度猜），`.part` 被重置时标记一起删，
+  单线程模式有自己的标记，段请求被服务端忽略 Range（返回 200）时整文件单线程重来而不是按偏移乱写；
+  成功后清理标记，不再在模型目录里留一堆 `xxx.part.<偏移>`
+- **转换器编译缺口**：`tests/CoreTest.kt` 原来不在任何 Gradle 源集里，CI 也只跑 `assembleDebug`，从没被编译过。
+  现在挪进 `app/src/test`，`gradle testDebugUnitTest` 每次构建都跑，并补上"转换器声明的成品大小 = 清单里的大小"、
+  "清单里的转换器名字都认得"、"同一个包里文件名不许重复"三条断言
+- **FLUX.1 重名文件**：清单里同时带了 T5 编码器和 z-image 的 `llm.gguf`，后下的把 T5 覆盖掉，模型跑不起来。
+  已删掉多余那份，并在下载前加了重名检查
+- **引擎进程强杀**：停引擎以前只有 `destroy()` + 无限期 `waitFor()`，引擎卡住时会把调用方（有时是主线程）拖死。
+  现在先给 3 秒自己退出，超时就 `destroyForcibly()`；删除模型、切换内存模式、生成出错后的停引擎都挪到后台线程
+- **前台服务崩溃**：`onStartCommand` 里的 `startForeground` 没有任何保护，被系统拒绝（后台启动、类型/渠道不认）时
+  抛异常就是 App 崩溃。现在整段包起来，起不来就 `stopSelf()`，任务照常继续
+
+## 0.4.1 新增（追平 Nightmare 的图像模型）
+- 商店新增 10 个 DiT 模型：FLUX.1 dev、Ideogram 4 Turbo、MiniMax H3 Image、Iris 3B Turbo、Anima Turbo 1.1、Anima 2.9B、MOSS-Image SFT/4 步/Base、Fibo 2.0 Edit Turbo
+- **本机转换器**：移植 Nightmare 的 safetensors→GGUF(Q8_0) 流式转换，Anima / Iris 下载源文件后在手机上转换，转完自动删源文件
+- 模型自带蒸馏 LoRA（MOSS、Ideogram、Anima 2.9B）每次出图自动挂上
+- FLUX.1 / H3 Image / MOSS 的专用环境变量与 Anima、Iris 的融合开关
+- 尚未做：视频模型（Wan / H3 视频）、SD1.5/SDXL Swap、RMBG 抠图、ControlNet
+
+## 0.4.0 新增
+- **引擎进包**：`libstable_diffusion_core.so` 与 DiT 的 `ditlibs` 直接打进 APK，装上就能跑，不再依赖 GitHub Actions 现场编译
+- **局部重绘**：画布上直接涂遮罩（笔刷大小、橡皮擦、反选、清空），生成时随图一起发给引擎
+- **扩图**：四向外扩，新区域整片进遮罩，由模型补全
+- **超分**：新增“工具”页，可下载 Anime 4x / Realistic 4x，或导入自己的 `.bin` / `.pth` / `.safetensors`；单独起一个只跑超分的引擎进程，不占生成内存
+- **高清修复**：ultrafix 分块重绘
+- **宽高比**：SDXL / Anima 可出 3:2、16:9 等非 1:1 的图
+- **变体种子**：主种子 + 变体种子按强度混合
+- **DiT 自定义导入**：选家族后导入自己的 DiT 包，不再直接报错
+- **新模型**：AbsoluteReality Inpaint（9 通道 inpaint UNet，局部重绘效果最好）
+
+## 0.3.0
+- 模型商店：搜索、按家族筛选、只看本机能跑的、已安装区、下载进度
+- NPU 运行库状态卡：告诉你本机要不要这些文件、缺多少，可提前下载或删除
+- 高级设置：内存模式、预览间隔、自动存相册、生成后释放内存、镜像、存储统计、引擎日志
+- 排版：四个页签（项目/设置/商店/高级），点顶栏模型名直达商店，画布空状态提示
+
+## 0.2.0 内容（全部待真机验证）
+- 模型：SD 1.5 ×5、SDXL ×10、Anima ×9（NPU），DiT ×10（FLUX.2 Klein 4B/9B、Z-Image Turbo、NitroFusion 2、Krea 2、FLUX.3 Klein、MOSS-Image Turbo、Fibo 2.0 Dev、Qwen Image 2.1 / Turbo）
+- DiT 仅支持文生图；需要芯片表内的骁龙（8 Gen 2 及以上，部分 8 Gen 3 起），8s Gen 3 / 8s Gen 4 暂不支持
+- 小功能：参数快捷栏（步数/CFG 可手动输入）、按模型记忆参数、实时预览、沿用种子、点历史作品套回参数
+
+## 相比 Nightmare 还缺
+- 模型：FLUX.1 dev、Ideogram 4、Iris、Anima DiT 版、MOSS-Image 其它版本、MiniMax H3 Image、改图类模型、SD/SDXL Swap、全部视频模型
+- 功能：LoRA、ControlNet、IP-Adapter、节点图
+  - 这三项都依赖 npuforge 的 **Swap** 转换模型（模型目录里带 `lora_targets.json` / `swap_features.json` / `ip_targets.json`），
+    现有商店里的 xororz sd-qnn / sdxl-qnn / anima 都没有这些输入，引擎会直接拒绝；
+    LoRA 还需要把 `.safetensors` 按模板打包成 `<input>.raw`，IP-Adapter 另需 1.2GB 的 ONNX 图像编码器。
+
+## 目录
+- `app/.../core`  纯 Kotlin 逻辑（模型清单、芯片判断、协议），`app/src/test/.../CoreTest.kt` 覆盖（`gradle testDebugUnitTest`）
+- `app/.../engine` 下载、模型管理、引擎进程、接口调用
+- `app/.../ui`    界面
+- `upstream.lock` 引擎版本
+
+## 许可证
+CC BY-NC 4.0，不可商用。见 LICENSE 与 NOTICE。

@@ -1,0 +1,316 @@
+package io.inkrealm.app.engine
+
+import java.io.File
+import java.io.IOException
+import java.io.RandomAccessFile
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+
+/**
+ * 支持断点续传的多线程下载器。国内网络可以把 mirror 设为 true 走 hf-mirror.com。
+ *
+ * ⚠⚠ 进度只认"标记文件"，绝不认 `.part` 的长度：并发模式一开始就把 `.part` 撑到目标大小，
+ * 中断后再用长度判断"下完了"，会得到一个**全零的完整文件**（0.4.1 的 bug，模型直接坏掉）。
+ * 每一段把已写字节数记在 `<part>.<起始偏移>` 里，单线程模式记在 `<part>.single` 里，
+ * 全部对上了才算完成；没对上就保留标记，下次从断点继续。
+ */
+object Downloader {
+    @Volatile var mirror = false
+
+    /** 并发下载线程数。单个连接常被限速，多连接能显著提速。 */
+    @Volatile var threads = 16
+
+    /** 单线程模式的进度标记；并发模式的标记是 `<part>.<起始偏移>`。 */
+    private const val SINGLE = ".single"
+
+    /** 服务端忽略了 Range（返回 200）：这一段不能按偏移写，只能整文件单线程重来。 */
+    private class RangeIgnored : IOException("服务端不支持分段下载")
+
+    suspend fun fetch(
+        url: String,
+        dest: File,
+        bytes: Long,
+        sha256: String? = null,
+        onProgress: (Long) -> Unit,
+    ) = withContext(Dispatchers.IO) {
+        // 长度对得上的成品直接用；但全零的壳（老版本留下的坏档）必须重下
+        if (dest.isFile && dest.length() == bytes && !looksBlank(dest)) return@withContext
+        dest.parentFile?.mkdirs()
+        val part = File(dest.path + ".part")
+        val real = if (mirror) url.replace("https://huggingface.co/", "https://hf-mirror.com/") else url
+        if (part.isFile && part.length() > bytes) reset(part)
+
+        val chunks = chunkCount(bytes)
+        var bySegments = false
+        if (chunks > 1 && supportsRange(real)) {
+            try {
+                parallel(real, part, bytes, chunks, onProgress)
+                bySegments = true
+            } catch (e: RangeIgnored) {
+                reset(part)   // 服务端这次不认 Range：丢掉分段进度，整文件单线程重来
+            }
+        }
+        if (bySegments) {
+            // 大小和每段的进度都要对上：截断的下载绝不能当成品
+            if (!segmentsDone(part, bytes, chunks)) {
+                throw IOException("文件不完整（分段进度 ${segmentBytes(part, bytes, chunks)}/$bytes），请重试继续下载")
+            }
+        } else {
+            if (segmentMarkers(part).isNotEmpty()) reset(part)   // 分段进度和单线程进度不能混用
+            singleStream(real, part, bytes, onProgress)
+            if (part.length() != bytes || markerValue(singleMarker(part)) != bytes) {
+                throw IOException("文件不完整（${part.length()}/$bytes），请重试继续下载")
+            }
+        }
+        if (sha256 != null) {
+            if (hash(part) != sha256) {
+                reset(part)
+                throw IOException("${dest.name} 校验失败，请重新下载")
+            }
+        } else if (looksBlank(part)) {
+            // 模型文件没有哈希可对，至少别把全零的壳当成品
+            reset(part)
+            throw IOException("${dest.name} 下载到的是全零文件，已丢弃，请重新下载")
+        }
+        if (!part.renameTo(dest)) {
+            if (!(dest.exists() && dest.delete() && part.renameTo(dest))) throw IOException("无法保存 ${dest.name}")
+        }
+        clearMarkers(part)
+    }
+
+    /** 分块并发下载。每段独立记录进度，中断后只补没下完的段。 */
+    private suspend fun parallel(
+        url: String,
+        part: File,
+        bytes: Long,
+        chunks: Int,
+        onProgress: (Long) -> Unit,
+    ) = coroutineScope {
+        // 先把文件撑到目标大小，各段按偏移直接写入（⚠ 从此文件长度不代表进度）
+        RandomAccessFile(part, "rw").use { if (it.length() < bytes) it.setLength(bytes) }
+        val done = AtomicLong(0L)
+
+        val jobs = (0 until chunks).mapNotNull { i ->
+            val range = segment(bytes, chunks, i) ?: return@mapNotNull null
+            async(Dispatchers.IO) { downloadSegment(url, part, range.first, range.last, done, onProgress) }
+        }
+        jobs.awaitAll()
+    }
+
+    /** 下载 [start, end] 这一段。已有数据从本地续上，不重复请求。 */
+    private suspend fun downloadSegment(
+        url: String,
+        part: File,
+        start: Long,
+        end: Long,
+        done: AtomicLong,
+        onProgress: (Long) -> Unit,
+    ) {
+        val need = end - start + 1
+        // 每段一个进度标记文件，记录这一段已下多少字节
+        val marker = File(part.path + ".$start")
+        var have = markerValue(marker)
+        if (have > need) {
+            marker.delete()
+            have = 0L
+        }
+        if (have == need) {
+            done.addAndGet(need)
+            return
+        }
+        done.addAndGet(have)
+
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 20_000
+            readTimeout = 60_000
+            setRequestProperty("Range", "bytes=${start + have}-$end")
+        }
+        var written = 0L
+        try {
+            val code = conn.responseCode
+            // 206 才是分段响应；200 说明服务端忽略了 Range，整段从头写会盖掉别人的数据
+            if (code == 200) throw RangeIgnored()
+            if (code != 206) throw IOException("下载失败：HTTP $code")
+            conn.inputStream.use { input ->
+                RandomAccessFile(part, "rw").use { raf ->
+                    raf.seek(start + have)
+                    val buf = ByteArray(1 shl 16)
+                    try {
+                        // 绝不多写：越过 end 会踩到下一段的地盘
+                        while (written < need - have) {
+                            coroutineContext.ensureActive()   // 支持取消
+                            val n = input.read(buf, 0, minOf(buf.size.toLong(), need - have - written).toInt())
+                            if (n < 0) break
+                            raf.write(buf, 0, n)
+                            written += n
+                            done.addAndGet(n.toLong())
+                            onProgress(done.get())
+                        }
+                    } finally {
+                        runCatching { raf.fd.sync() }   // 标记不能比磁盘上的数据多
+                    }
+                }
+            }
+        } finally {
+            conn.disconnect()
+            // 落盘这一段已完成长度，下次从这里续；流提前结束也记下来，不丢已下的部分
+            if (have + written > 0) runCatching { marker.writeText((have + written).toString()) }
+        }
+    }
+
+    /** 单线程兜底：小文件，或服务端不支持 Range。 */
+    private suspend fun singleStream(url: String, part: File, bytes: Long, onProgress: (Long) -> Unit) {
+        val marker = singleMarker(part)
+        var have = markerValue(marker)
+        // 标记和文件必须一致，否则宁可从头来
+        when {
+            !part.isFile -> { marker.delete(); have = 0L }
+            part.length() < have -> { part.delete(); marker.delete(); have = 0L }
+            part.length() > have -> RandomAccessFile(part, "rw").use { it.setLength(have) }
+        }
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 20_000
+            readTimeout = 60_000
+            if (have > 0) setRequestProperty("Range", "bytes=$have-")
+        }
+        var written = 0L
+        try {
+            val code = conn.responseCode
+            if (code != 200 && code != 206) throw IOException("下载失败：HTTP $code")
+            if (code == 200 && have > 0) {   // 服务端忽略了 Range：整文件重下
+                RandomAccessFile(part, "rw").use { it.setLength(0) }
+                have = 0L
+            }
+            conn.inputStream.use { input ->
+                RandomAccessFile(part, "rw").use { raf ->
+                    raf.seek(have)
+                    val buf = ByteArray(1 shl 16)
+                    try {
+                        while (written < bytes - have) {
+                            coroutineContext.ensureActive()
+                            val n = input.read(buf, 0, minOf(buf.size.toLong(), bytes - have - written).toInt())
+                            if (n < 0) break
+                            raf.write(buf, 0, n)
+                            written += n
+                            onProgress(have + written)
+                        }
+                    } finally {
+                        runCatching { raf.fd.sync() }
+                    }
+                }
+            }
+        } finally {
+            conn.disconnect()
+            if (have + written > 0) runCatching { marker.writeText((have + written).toString()) }
+        }
+    }
+
+    /**
+     * 采样判断整文件是不是全零：并发模式会把 `.part` 撑到目标大小，中断后它就是一个全零的完整文件。
+     * 真实的模型文件不可能 64 个采样块全是 0，所以这个判断不会误伤好文件。
+     */
+    fun looksBlank(file: File): Boolean {
+        val len = file.length()
+        if (len <= 0L) return true
+        return runCatching {
+            RandomAccessFile(file, "r").use { raf ->
+                val buf = ByteArray(1 shl 12)
+                for (i in 0 until 64) {
+                    raf.seek((len - buf.size).coerceAtLeast(0L) * i / 63)
+                    val n = raf.read(buf)
+                    for (j in 0 until n) if (buf[j] != 0.toByte()) return false
+                }
+                true
+            }
+        }.getOrDefault(false)
+    }
+
+    /** 小于 4MB 的文件没必要分块。 */
+    private fun chunkCount(bytes: Long): Int {
+        if (bytes < 4L shl 20) return 1
+        return threads.coerceIn(1, 16)
+    }
+
+    /** 第 i 段的 [起始, 结束] 闭区间；越界返回 null。 */
+    private fun segment(bytes: Long, chunks: Int, i: Int): LongRange? {
+        val seg = (bytes + chunks - 1) / chunks
+        val start = i * seg
+        val end = minOf(start + seg, bytes) - 1
+        return if (start > end) null else start..end
+    }
+
+    /** 每一段都记满了、文件大小也对得上，才算下完。 */
+    private fun segmentsDone(part: File, bytes: Long, chunks: Int): Boolean {
+        if (!part.isFile || part.length() != bytes) return false
+        for (i in 0 until chunks) {
+            val range = segment(bytes, chunks, i) ?: continue
+            if (markerValue(File(part.path + ".${range.first}")) != range.last - range.first + 1) return false
+        }
+        return true
+    }
+
+    /** 各段已下字节数之和（给报错信息用）。 */
+    private fun segmentBytes(part: File, bytes: Long, chunks: Int): Long =
+        (0 until chunks).sumOf { i ->
+            segment(bytes, chunks, i)?.let { r ->
+                minOf(markerValue(File(part.path + ".${r.first}")), r.last - r.first + 1)
+            } ?: 0L
+        }
+
+    private fun singleMarker(part: File): File = File(part.path + SINGLE)
+
+    private fun segmentMarkers(part: File): List<File> =
+        part.parentFile?.listFiles { f -> f.name.startsWith(part.name + ".") && f.name != part.name + SINGLE }
+            ?.toList().orEmpty()
+
+    private fun clearMarkers(part: File) {
+        (segmentMarkers(part) + singleMarker(part)).forEach { it.delete() }
+    }
+
+    /** 丢掉半成品和它的进度标记：标记留着而文件没了，下次会往一个空洞文件里续传。 */
+    private fun reset(part: File) {
+        part.delete()
+        clearMarkers(part)
+    }
+
+    /** 标记文件里记的字节数；读不出来就当 0（宁可重下，也不能按错的偏移续）。 */
+    private fun markerValue(marker: File): Long =
+        if (!marker.isFile) 0L else marker.readText().trim().toLongOrNull()?.coerceAtLeast(0L) ?: 0L
+
+    /** 探测服务端是否支持 Range 请求。 */
+    private fun supportsRange(url: String): Boolean = runCatching {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15_000
+            readTimeout = 15_000
+            requestMethod = "HEAD"
+        }
+        try {
+            conn.responseCode in 200..299 &&
+                conn.getHeaderField("Accept-Ranges")?.contains("bytes", ignoreCase = true) == true
+        } finally {
+            conn.disconnect()
+        }
+    }.getOrDefault(false)
+
+    private fun hash(file: File): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(1 shl 16)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
+            }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+}

@@ -1,0 +1,108 @@
+package io.inkrealm.app.ui
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import io.inkrealm.app.core.samplersFor
+import io.inkrealm.app.core.sizesFor
+import kotlin.math.roundToInt
+
+private enum class Editing { STEPS, CFG, SEED }
+
+/** 提示词面板里的参数快捷栏：不用打开抽屉就能改步数、CFG、尺寸、采样器、种子。 */
+@Composable
+fun QuickParams(vm: MainViewModel) {
+    var editing by remember { mutableStateOf<Editing?>(null) }
+    val type = vm.model?.type ?: return
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        AssistChip(onClick = { editing = Editing.STEPS }, label = { Text("步数 ${vm.steps}") })
+        AssistChip(onClick = { editing = Editing.CFG }, label = { Text("CFG ${"%.1f".format(vm.cfg)}") })
+        MenuChip("${vm.size.first}×${vm.size.second}", sizesFor(type).map { s -> "${s.first}×${s.second}" to { vm.size = s } })
+        val samplers = samplersFor(type)
+        MenuChip(
+            samplers.firstOrNull { it.second == vm.sampler }?.first ?: vm.sampler,
+            samplers.map { (label, value) -> label to { vm.sampler = value } },
+        )
+        AssistChip(onClick = { editing = Editing.SEED }, label = { Text("种子 ${vm.seedText.ifEmpty { "随机" }}") })
+    }
+
+    when (editing) {
+        Editing.STEPS -> NumberDialog("步数", vm.steps.toFloat(), 1f..60f, true, { editing = null }) { vm.steps = it.roundToInt() }
+        Editing.CFG -> NumberDialog("CFG", vm.cfg, 1f..20f, false, { editing = null }) { vm.cfg = it }
+        Editing.SEED -> SeedDialog(vm) { editing = null }
+        null -> Unit
+    }
+}
+
+@Composable
+private fun MenuChip(current: String, options: List<Pair<String, () -> Unit>>) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        AssistChip(onClick = { open = true }, label = { Text(current) })
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEach { (label, action) ->
+                DropdownMenuItem(text = { Text(label) }, onClick = { open = false; action() })
+            }
+        }
+    }
+}
+
+/** 滑块和手动输入都支持。 */
+@Composable
+private fun NumberDialog(
+    title: String,
+    initial: Float,
+    range: ClosedFloatingPointRange<Float>,
+    integer: Boolean,
+    onClose: () -> Unit,
+    onConfirm: (Float) -> Unit,
+) {
+    fun format(v: Float) = if (integer) v.roundToInt().toString() else ((v * 10).roundToInt() / 10f).toString()
+    var text by remember { mutableStateOf(format(initial)) }
+    val value = text.toFloatOrNull()?.coerceIn(range.start, range.endInclusive)
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(title) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    text, { text = it.take(5) }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                )
+                Slider(value ?: initial, { text = format(it) }, valueRange = range)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { value?.let(onConfirm); onClose() }, enabled = value != null) { Text("确定") }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun SeedDialog(vm: MainViewModel, onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("种子") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    vm.seedText, { text -> vm.seedText = text.filter(Char::isDigit).take(10) },
+                    singleLine = true, placeholder = { Text("留空为随机") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+                TextButton(onClick = { vm.seedText = "" }) { Text("改为随机") }
+                vm.lastSeed?.let { seed ->
+                    TextButton(onClick = { vm.seedText = seed.toString() }) { Text("沿用上次 $seed") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("确定") } },
+    )
+}

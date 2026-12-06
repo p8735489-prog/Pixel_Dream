@@ -1,0 +1,127 @@
+# 两步：1) 按固定版本编译 Nightmare 的 C++ 引擎  2) 打包进 Pixel Dream APK
+# 推送 v* 标签时在打包成功后自动发布 GitHub Release
+name: build
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "要发布的标签，例如 v0.4.2（留空则只打包、不发 Release）"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      NDK_VERSION: "27.2.12479018"
+    steps:
+      - name: 决定版本标签
+        id: ver
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          tag="$INPUT_TAG"
+          if [ -z "$tag" ]; then
+            case "$GITHUB_REF" in
+              refs/tags/v*) tag="$GITHUB_REF_NAME" ;;
+              *) tag="dev-${GITHUB_REF_NAME}-${GITHUB_RUN_NUMBER}" ;;
+            esac
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "标签：$tag"
+
+      - uses: actions/checkout@v4
+
+      - name: 读取引擎版本
+        run: grep -v '^#' upstream.lock >> "$GITHUB_ENV"
+
+      - name: 缓存引擎
+        id: engine
+        uses: actions/cache@v4
+        with:
+          path: |
+            app/src/main/jniLibs
+            app/src/main/assets/ditlibs
+          key: engine-v2-${{ env.NIGHTMARE_COMMIT }}
+
+      - name: 编译引擎
+        if: steps.engine.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build patch
+          rustup target add aarch64-linux-android
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" >/dev/null
+          export ANDROID_NDK_ROOT="$ANDROID_HOME/ndk/$NDK_VERSION"
+          git init -q upstream
+          git -C upstream fetch -q --depth 1 https://github.com/AbrahamPaulJ/nightmare-mobile.git "$NIGHTMARE_COMMIT"
+          git -C upstream checkout -q FETCH_HEAD
+          bash upstream/backend/build.sh --no-stage
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          cp upstream/backend/build/android/bin/arm64-v8a/libstable_diffusion_core.so app/src/main/jniLibs/arm64-v8a/
+          # DiT 的 DSP 端文件：上游脚本从它的发布版 APK 里取出并逐个校验
+          bash upstream/tools/fetch_prebuilt_assets.sh
+          mkdir -p app/src/main/assets
+          cp -r upstream/app/src/main/assets/ditlibs app/src/main/assets/
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: 核心测试（清单、芯片判断、转换器的大小契约）
+        run: gradle testDebugUnitTest --stacktrace
+
+      - name: 打包 APK
+        run: gradle assembleDebug --stacktrace
+
+      - name: 整理安装包
+        id: apk
+        env:
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          set -euo pipefail
+          src=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          name="PixelDream-$TAG.apk"
+          cp "$src" "$name"
+          sha256sum "$name" | tee "${name}.sha256"
+          echo "file=$name" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PixelDream-apk
+          path: |
+            PixelDream-*.apk
+            PixelDream-*.apk.sha256
+          if-no-files-found: error
+
+      - name: 发布 Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          set -euo pipefail
+          notes=$(mktemp)
+          if [ -f RELEASE_NOTES.md ]; then cp RELEASE_NOTES.md "$notes"; else echo "Pixel Dream $TAG" > "$notes"; fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG 已存在，跳过"
+            exit 0
+          fi
+          gh release create "$TAG" \
+            --title "Pixel Dream $TAG" \
+            --notes-file "$notes" \
+            "PixelDream-$TAG.apk" \
+            "PixelDream-$TAG.apk.sha256"

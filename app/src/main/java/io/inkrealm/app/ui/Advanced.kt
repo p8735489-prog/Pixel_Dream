@@ -1,0 +1,124 @@
+package io.inkrealm.app.ui
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.inkrealm.app.core.formatBytes
+import kotlin.math.roundToInt
+
+const val APP_VERSION = "0.4.3"
+
+/** 高级设置：内存、预览、保存、运行库、存储、日志。 */
+@Composable
+fun AdvancedPanel(vm: MainViewModel) {
+    var showLog by remember { mutableStateOf(false) }
+    var confirmClear by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { vm.refreshStorage() }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        RuntimeCard(vm)
+
+        AdvSection("内存模式") {
+            Text("手机内存吃紧时，SDXL 可以分段加载，更稳但更慢。Anima 始终分段。", style = MaterialTheme.typography.bodySmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("auto" to "自动", "on" to "强制省内存", "off" to "不省内存").forEach { (value, label) ->
+                    FilterChip(vm.lowRamMode == value, { vm.updateLowRam(value) }, label = { Text(label) }, enabled = !vm.busy)
+                }
+            }
+        }
+        AdvSection("生成") {
+            SwitchRow("实时预览", "边画边看中间图，会略慢", vm.livePreview) { vm.livePreview = it }
+            if (vm.livePreview) {
+                Text("每 ${vm.previewStride} 步刷新一次预览", style = MaterialTheme.typography.bodySmall)
+                Slider(vm.previewStride.toFloat(), { vm.updateStride(it.roundToInt()) }, valueRange = 1f..5f, steps = 3)
+            }
+            SwitchRow("自动保存到相册", "每张生成完立即存入 Pictures/Pixel Dream", vm.autoSave, vm::updateAutoSave)
+            SwitchRow("生成后释放引擎内存", "省内存，但下次生成要重新加载模型", vm.unloadAfter, vm::updateUnload)
+        }
+        AdvSection("网络") {
+            SwitchRow("使用 hf-mirror.com 镜像", "国内下载模型更快", vm.mirror, vm::updateMirror)
+        }
+        AdvSection("存储") {
+            val s = vm.storage
+            Text(
+                if (s == null) "统计中…" else "模型 ${formatBytes(s.first)} · 历史作品 ${formatBytes(s.second)}",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { confirmClear = true }, enabled = !vm.busy && vm.history.isNotEmpty()) { Text("清空历史") }
+                OutlinedButton(onClick = vm::deleteRuntime, enabled = !vm.busy && !vm.runtimeBusy && vm.runtimeMissing == 0L && vm.chip.qualcomm) {
+                    Text("删除 NPU 运行库")
+                }
+            }
+        }
+        AdvSection("诊断") {
+            Text("生成失败时，把引擎日志发给开发者能最快定位问题。", style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = { showLog = true }) { Text("查看引擎日志") }
+            OutlinedButton(onClick = vm::resetParams, enabled = vm.model != null) { Text("恢复当前模型的默认参数") }
+        }
+        AdvSection("关于") {
+            Text(
+                "Pixel Dream $APP_VERSION\n芯片 ${vm.chip.soc.ifEmpty { "未知" }} · Hexagon v${vm.chip.arch} · 内存 ${formatBytes(vm.ramBytes)}\n" +
+                    "引擎来自 Nightmare Mobile / Local Dream，许可证 CC BY-NC 4.0（禁止商用）",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+
+    if (showLog) {
+        AlertDialog(
+            onDismissRequest = { showLog = false },
+            confirmButton = { TextButton(onClick = { showLog = false }) { Text("关闭") } },
+            title = { Text("引擎日志") },
+            text = {
+                SelectionContainer {
+                    Text(
+                        vm.engineLog(), Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                        fontFamily = FontFamily.Monospace, fontSize = 11.sp,
+                    )
+                }
+            },
+        )
+    }
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("清空历史作品？") },
+            text = { Text("删除后无法恢复。已保存到相册的图片不受影响。") },
+            confirmButton = { TextButton(onClick = { vm.clearHistory(); confirmClear = false }) { Text("清空") } },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("取消") } },
+        )
+    }
+}
+
+@Composable
+private fun AdvSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SwitchRow(title: String, hint: String, value: Boolean, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title)
+            Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(value, onChange)
+    }
+}

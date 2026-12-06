@@ -1,0 +1,18 @@
+墨境 InkRealm
+许可证：CC BY-NC 4.0（见 LICENSE），沿用上游许可。禁止商用。
+
+推理引擎（构建时拉取源码编译，版本见 upstream.lock）
+  - AbrahamPaulJ/nightmare-mobile  backend/   CC BY-NC 4.0
+    https://github.com/AbrahamPaulJ/nightmare-mobile
+  - 其上游 xororz/local-dream                  CC BY-NC 4.0
+    https://github.com/xororz/local-dream
+  引擎第三方依赖（MNN、tokenizers-cpp 等）见上游 NOTICE。
+
+数据与行为参考
+  - 芯片对照表、模型清单、运行库校验值、引擎启动参数参考自 Nightmare Mobile（CC BY-NC 4.0）。
+
+运行时下载
+  - 模型：huggingface.co/xororz（各模型遵循其原作者许可）
+  - 高通 QAIRT 运行库：huggingface.co/AbrahamPJ/nightmare-qnn-251（高通许可，不随本仓库分发）
+
+界面布局受 Draw Things 启发；界面代码为独立编写，与 Draw Things 无关联。
