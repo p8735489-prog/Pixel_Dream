@@ -16,6 +16,24 @@ android {
         versionName = "0.4.3"
         ndk { abiFilters += "arm64-v8a" }
     }
+    // 签名：密钥库绝不进仓库，只从环境变量（CI 里来自 GitHub Secrets）读取。
+    // 没配置密钥时退回 debug 签名，保证本地也能编；但换了签名的包无法覆盖安装旧版，
+    // 所以一旦用正式密钥发布过，就不要再换。
+    val ksPath = System.getenv("PD_KEYSTORE")
+    val hasKey = !ksPath.isNullOrEmpty() && file(ksPath).isFile
+    signingConfigs {
+        if (hasKey) create("pixelDream") {
+            storeFile = file(ksPath!!)
+            storePassword = System.getenv("PD_STORE_PASSWORD")
+            keyAlias = System.getenv("PD_KEY_ALIAS") ?: "Pixel_Dream_Shirakawa"
+            keyPassword = System.getenv("PD_KEY_PASSWORD") ?: System.getenv("PD_STORE_PASSWORD")
+        }
+    }
+    buildTypes {
+        // 现在 CI 出的是 debug 包，所以 debug 和 release 都用同一把正式密钥
+        getByName("debug") { if (hasKey) signingConfig = signingConfigs.getByName("pixelDream") }
+        getByName("release") { if (hasKey) signingConfig = signingConfigs.getByName("pixelDream") }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

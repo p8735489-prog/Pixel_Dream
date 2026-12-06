@@ -5,3 +5,6 @@ app/src/main/jniLibs/
 upstream/
 *.apk
 app/src/main/assets/ditlibs/
+
+*.jks
+*.keystore

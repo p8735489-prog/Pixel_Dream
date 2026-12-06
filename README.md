@@ -81,3 +81,12 @@
 
 ## 许可证
 CC BY-NC 4.0，不可商用。见 LICENSE 与 NOTICE。
+
+## 签名（Pixel_Dream_Shirakawa）
+密钥库不放仓库。本机生成一次：
+```
+keytool -genkeypair -v -keystore pixel_dream.jks -alias Pixel_Dream_Shirakawa -keyalg RSA -keysize 4096 -validity 36500
+base64 -w0 pixel_dream.jks     # 把输出填进下面的 Secret
+```
+在仓库 Settings → Secrets and variables → Actions 添加：`PD_KEYSTORE_BASE64`、`PD_STORE_PASSWORD`、`PD_KEY_ALIAS`（填 `Pixel_Dream_Shirakawa`）、`PD_KEY_PASSWORD`。
+没配置时 CI 退回 debug 签名并给出警告。**签名一旦发布就不要再换**，否则新版无法覆盖安装。
