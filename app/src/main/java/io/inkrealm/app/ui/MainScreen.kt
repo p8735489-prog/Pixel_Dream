@@ -8,7 +8,6 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -27,92 +26,89 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-/** 底部/侧边的五个主页签；设置（高级）收进右上角的小按钮，和 TagAI 的布局一致。 */
+/** 四个侧边页：项目（历史）、设置（常用参数）、工具（重绘/扩图/超分）、商店（下载模型）、高级。 */
 enum class Panel(val label: String, val icon: ImageVector) {
-    PROJECTS("记录", Icons.Outlined.Collections),
-    SETTINGS("参数", Icons.Outlined.Tune),
+    PROJECTS("项目", Icons.Outlined.Collections),
+    SETTINGS("设置", Icons.Outlined.Tune),
     TOOLS("工具", Icons.Outlined.Brush),
-    STORE("模型", Icons.Outlined.Storefront),
-    ADVANCED("高级", Icons.Outlined.Settings),
+    STORE("商店", Icons.Outlined.Storefront),
+    ADVANCED("高级", Icons.Outlined.Build),
 }
 
-/** 底部导航里出现的页签（“生成”是首页，不在 Panel 里）。 */
-private enum class Tab(val label: String, val icon: ImageVector, val panel: Panel?) {
-    CREATE("生成", Icons.Outlined.Palette, null),
-    PARAMS("参数", Icons.Outlined.Tune, Panel.SETTINGS),
-    TOOLS("工具", Icons.Outlined.Brush, Panel.TOOLS),
-    STORE("模型", Icons.Outlined.Storefront, Panel.STORE),
-    HISTORY("记录", Icons.Outlined.Collections, Panel.PROJECTS),
-}
-
-@OptIn(ExperimentalAnimationApi::class)
 @Composable
 fun MainScreen(vm: MainViewModel) {
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         uri?.let(vm::openImage)
     }
     val openPicker = { pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-    var tab by rememberSaveable { mutableStateOf(if (vm.models.isEmpty()) Tab.STORE else Tab.CREATE) }
-    var showAdvanced by rememberSaveable { mutableStateOf(false) }
+    var panel by remember { mutableStateOf(if (vm.models.isEmpty()) Panel.STORE else Panel.SETTINGS) }
+    var sheet by remember { mutableStateOf(false) }
 
-    // 系统返回键：先关高级页，再回到“生成”首页
-    BackHandler(enabled = showAdvanced || tab != Tab.CREATE) {
-        if (showAdvanced) showAdvanced = false else tab = Tab.CREATE
-    }
-
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val wide = maxWidth >= 840.dp
-        Scaffold(
-            topBar = {
-                InkTopBar(
-                    vm, showAdvanced, openPicker,
-                    onModel = { tab = Tab.STORE; showAdvanced = false },
-                    onSettings = { showAdvanced = !showAdvanced },
-                )
-            },
-            bottomBar = {
-                if (!wide) NavigationBar {
-                    Tab.entries.forEach { t ->
-                        NavigationBarItem(
-                            selected = tab == t && !showAdvanced,
-                            onClick = { tab = t; showAdvanced = false },
-                            icon = { Icon(t.icon, t.label) },
-                            label = { Text(t.label) },
-                        )
-                    }
+        if (wide) {
+            // 平板：左侧窄导航栏 + 常驻设置面板 + 画布（参考图布局）
+            Row(Modifier.fillMaxSize().safeDrawingPadding()) {
+                SideNav(panel) { panel = it }
+                Surface(
+                    Modifier.width(380.dp).fillMaxHeight(),
+                    color = MaterialTheme.colorScheme.surface,
+                ) { PanelContent(panel, vm) }
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().padding(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    TopBar(vm, openPicker, onMenu = null, onModel = { panel = Panel.STORE })
+                    CanvasArea(vm, Modifier.weight(1f).fillMaxWidth())
+                    PromptPanel(vm, openPicker, Modifier.widthIn(max = 640.dp))
                 }
-            },
-            contentWindowInsets = WindowInsets.safeDrawing,
-        ) { inner ->
-            Row(Modifier.fillMaxSize().padding(inner)) {
-                if (wide) NavigationRail {
-                    Spacer(Modifier.weight(1f))
-                    Tab.entries.forEach { t ->
-                        NavigationRailItem(
-                            selected = tab == t && !showAdvanced,
-                            onClick = { tab = t; showAdvanced = false },
-                            icon = { Icon(t.icon, t.label) },
-                            label = { Text(t.label) },
-                        )
+            }
+        } else {
+            // 手机：绘画主页排版不变（顶栏 + 画布 + 底部提示词面板）；
+            // 其余页面仿 Local Dream：整页推入，顶部带标题和返回键
+            var page by rememberSaveable { mutableStateOf<Panel?>(if (vm.models.isEmpty()) Panel.STORE else null) }
+            var menuOpen by remember { mutableStateOf(false) }
+            BackHandler(enabled = page != null) { page = null }
+            AnimatedContent(
+                targetState = page,
+                transitionSpec = {
+                    if (targetState != null) (sharedAxisXEnter() togetherWith sharedAxisXExit())
+                    else (sharedAxisXPopEnter() togetherWith sharedAxisXPopExit())
+                },
+                label = "phonePage",
+            ) { p ->
+                if (p == null) {
+                    Column(
+                        Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box {
+                            TopBar(vm, openPicker, onMenu = { menuOpen = true }, onModel = { page = Panel.STORE })
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                Panel.entries.forEach { item ->
+                                    DropdownMenuItem(
+                                        text = { Text(item.label) },
+                                        leadingIcon = { Icon(item.icon, null) },
+                                        onClick = { menuOpen = false; page = item },
+                                    )
+                                }
+                            }
+                        }
+                        CanvasArea(vm, Modifier.weight(1f).fillMaxWidth())
+                        PromptPanel(vm, openPicker, Modifier.fillMaxWidth())
                     }
-                    Spacer(Modifier.weight(1f))
-                }
-                // 页签切换用 M3 的共享轴动画（沿用 TagAI 的 Motion 参数）
-                AnimatedContent(
-                    targetState = if (showAdvanced) null else tab,
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                    transitionSpec = {
-                        val forward = (targetState?.ordinal ?: 99) >= (initialState?.ordinal ?: 99)
-                        if (forward) (sharedAxisXEnter() togetherWith sharedAxisXExit())
-                        else (sharedAxisXPopEnter() togetherWith sharedAxisXPopExit())
-                    },
-                    label = "page",
-                ) { page ->
-                    when {
-                        page == null -> AdvancedPanel(vm)
-                        page == Tab.CREATE -> CreatePage(vm, openPicker, wide)
-                        else -> Box(Modifier.fillMaxSize().widthIn(max = 720.dp)) { PanelContent(page?.panel ?: Panel.SETTINGS, vm) }
-                    }
+                } else {
+                    Scaffold(
+                        topBar = {
+                            TopAppBar(
+                                title = { Text(p.label) },
+                                navigationIcon = {
+                                    IconButton(onClick = { page = null }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回") }
+                                },
+                            )
+                        },
+                        contentWindowInsets = WindowInsets.safeDrawing,
+                    ) { inner -> Box(Modifier.padding(inner).fillMaxSize()) { PanelContent(p, vm) } }
                 }
             }
         }
@@ -127,82 +123,82 @@ fun MainScreen(vm: MainViewModel) {
     }
 }
 
-/** 首页：画布 + 提示词面板；平板上右侧再常驻一块参数面板。 */
+/** 参考图的窄导航栏：图标在上、文字在下，选中项左边一条强调色竖条。 */
 @Composable
-private fun CreatePage(vm: MainViewModel, openPicker: () -> Unit, wide: Boolean) {
-    Row(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.weight(1f).fillMaxHeight().padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            CanvasArea(vm, Modifier.weight(1f).fillMaxWidth())
-            Spacer(Modifier.height(8.dp))
-            PromptPanel(vm, openPicker, Modifier.widthIn(max = 640.dp).fillMaxWidth())
-        }
-        if (wide) {
-            Surface(
-                Modifier.width(360.dp).fillMaxHeight().padding(vertical = 8.dp).padding(end = 12.dp),
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-            ) { SettingsPanel(vm) }
+private fun SideNav(current: Panel, onSelect: (Panel) -> Unit) {
+    Column(
+        Modifier.width(76.dp).fillMaxHeight().background(MaterialTheme.colorScheme.background),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Spacer(Modifier.height(12.dp))
+        Panel.entries.forEach { item ->
+            val selected = current == item
+            Box(Modifier.fillMaxWidth().height(68.dp), contentAlignment = Alignment.Center) {
+                // 选中指示条贴左边
+                if (selected) {
+                    Box(
+                        Modifier.align(Alignment.CenterStart).width(3.dp).height(32.dp)
+                            .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)),
+                    )
+                }
+                Column(
+                    Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else androidx.compose.ui.graphics.Color.Transparent
+                        )
+                        .clickable { onSelect(item) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(
+                        item.icon, item.label, Modifier.size(22.dp),
+                        tint = if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        item.label, style = MaterialTheme.typography.labelSmall,
+                        color = if (selected) MaterialTheme.colorScheme.onSurface
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }
 
-/** 顶栏：模型名（点开去换模型）+ 常用动作；最右边是设置小按钮。 */
 @Composable
-private fun InkTopBar(
-    vm: MainViewModel,
-    inAdvanced: Boolean,
-    openPicker: () -> Unit,
-    onModel: () -> Unit,
-    onSettings: () -> Unit,
-) {
-    var menu by remember { mutableStateOf(false) }
-    CenterAlignedTopAppBar(
-        title = {
-            if (inAdvanced) {
-                Text("高级设置")
+private fun TopBar(vm: MainViewModel, openPicker: () -> Unit, onMenu: (() -> Unit)?, onModel: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (onMenu != null) {
+                IconButton(onClick = onMenu) { Icon(Icons.Outlined.Menu, "菜单") }
             } else {
-                Row(
-                    Modifier.clip(MaterialTheme.shapes.extraSmall).clickable(onClick = onModel).padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        vm.model?.label ?: "点这里去下载模型",
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Icon(Icons.Outlined.ArrowDropDown, null)
-                }
+                Spacer(Modifier.width(10.dp))
             }
-        },
-        navigationIcon = {
-            if (inAdvanced) IconButton(onClick = onSettings) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回") }
-        },
-        actions = {
-            if (!inAdvanced) {
-                IconButton(onClick = vm::save, enabled = vm.image != null) { Icon(Icons.Outlined.FileDownload, "保存") }
-                Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "更多") }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(
-                            text = { Text("新画布" ) }, leadingIcon = { Icon(Icons.Outlined.NoteAdd, null) },
-                            onClick = { menu = false; vm.newCanvas() },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("导入图片") }, leadingIcon = { Icon(Icons.Outlined.AddPhotoAlternate, null) },
-                            onClick = { menu = false; openPicker() },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("分享") }, leadingIcon = { Icon(Icons.Outlined.Share, null) },
-                            enabled = vm.image != null,
-                            onClick = { menu = false; vm.share() },
-                        )
-                    }
-                }
-                IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "高级设置") }
+            // 点模型名直接去商店换模型
+            Row(
+                Modifier.weight(1f).clickable(onClick = onModel).padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    vm.model?.label ?: "点这里去商店下载模型",
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Icon(Icons.Outlined.ArrowDropDown, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        },
-    )
+            IconButton(onClick = vm::newCanvas) { Icon(Icons.Outlined.NoteAdd, "新画布") }
+            IconButton(onClick = openPicker) { Icon(Icons.Outlined.AddPhotoAlternate, "导入图片") }
+            IconButton(onClick = vm::save, enabled = vm.image != null) { Icon(Icons.Outlined.FileDownload, "保存") }
+            IconButton(onClick = vm::share, enabled = vm.image != null) { Icon(Icons.Outlined.Share, "分享") }
+        }
+    }
 }
