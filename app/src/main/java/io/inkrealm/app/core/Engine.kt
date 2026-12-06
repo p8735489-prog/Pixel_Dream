@@ -77,6 +77,9 @@ class SseParser(private val onEvent: (String, String) -> Unit) {
     private var event = "message"
     private val data = StringBuilder()
 
+    /** 流结束时把没有空行收尾的最后一个事件也交出去。 */
+    fun finish() = line("")
+
     fun line(raw: String) {
         when {
             raw.isEmpty() -> {
