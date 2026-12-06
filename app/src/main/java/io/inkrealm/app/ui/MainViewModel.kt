@@ -11,6 +11,7 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -126,6 +127,42 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val canUndo get() = undoStack.isNotEmpty()
     val canRedo get() = redoStack.isNotEmpty()
     var history by mutableStateOf(listHistory()); private set
+
+    // ---- 用户导入的 LoRA（仅 DiT 家族可用：引擎的 DiT 路径能按路径直接挂 safetensors）----
+    private val loraDir = File(app.filesDir, "loras").apply { mkdirs() }
+    var userLoras by mutableStateOf(listLoras()); private set
+    /** 已启用的 LoRA：文件名 → 强度。不在表里就是没启用。 */
+    val loraOn = mutableStateMapOf<String, Float>()
+
+    private fun listLoras(): List<File> =
+        loraDir.listFiles().orEmpty().filter { it.extension == "safetensors" }.sortedBy { it.name }
+
+    fun importLora(uri: Uri) {
+        viewModelScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val resolver = getApplication<Application>().contentResolver
+                    val shown = resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                        ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+                    // 只取文件名本身，防止名字里带路径跳出目录
+                    val name = File(shown ?: "lora.safetensors").name
+                    require(name.endsWith(".safetensors", ignoreCase = true)) { "只支持 .safetensors 格式的 LoRA" }
+                    val tmp = File(loraDir, "$name.tmp")
+                    (resolver.openInputStream(uri) ?: error("打不开这个文件")).use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
+                    if (!tmp.renameTo(File(loraDir, name))) { tmp.delete(); error("无法保存 $name") }
+                }
+                userLoras = listLoras()
+            }.onFailure { error = it.message ?: "导入失败" }
+        }
+    }
+
+    fun deleteLora(file: File) {
+        loraOn.remove(file.name)
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { file.delete() }
+            userLoras = listLoras()
+        }
+    }
 
     // ---- 状态 ----
     var status by mutableStateOf<String?>(null); private set
@@ -624,6 +661,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         applyParams(file)
     }
 
+    /** 删掉一张历史作品，连同旁边记录参数的 json。 */
+    fun deleteHistory(file: File) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                file.delete()
+                File(file.path.removeSuffix(".png") + ".json").delete()
+            }
+            history = listHistory()
+        }
+    }
+
     private fun listHistory(): List<File> =
         historyDir.listFiles().orEmpty().filter { it.extension == "png" }.sortedByDescending { it.name }
 
@@ -678,7 +726,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         mask = mask, aspectRatio = ratio,
                         subseed = subseed, subseedStrength = subseedStrength,
                         ultrafix = ultrafix && reference != null && mask == null,
-                        loras = ownLoras(m),
+                        loras = ownLoras(m) + userLoraList(m),
                     )
                     val result = EngineClient.generate(session, request) { s, t, preview ->
                         progress = s.toFloat() / t
@@ -776,3 +824,8 @@ private fun ownLoras(m: io.inkrealm.app.engine.InstalledModel): List<Pair<String
     io.inkrealm.app.core.DitCatalog.byId(m.id)?.ownLora
         ?.let { java.io.File(m.dir, it) }?.takeIf { it.isFile }
         ?.let { listOf(it.absolutePath to 1.0) }.orEmpty()
+
+/** 用户启用的 LoRA（仅 DiT 模型）。 */
+private fun MainViewModel.userLoraList(m: io.inkrealm.app.engine.InstalledModel): List<Pair<String, Double>> =
+    if (!m.type.isDit) emptyList()
+    else userLoras.mapNotNull { f -> loraOn[f.name]?.let { f.absolutePath to it.toDouble() } }
