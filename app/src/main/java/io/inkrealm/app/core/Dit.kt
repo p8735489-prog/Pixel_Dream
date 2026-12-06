@@ -30,6 +30,17 @@ fun ditLaunch(spec: DitSpec, chip: Chip, ramBytes: Long, availBytes: Long): DitL
         }
         else -> null
     }
+    if (spec.family == "wan") {
+        // 视频走自己的内存预算（按片段长度算），不套图像模型的显存规则
+        val env = buildMap {
+            if (chip.arch in DIT_SKEL_ARCHES) put("GGML_HEXAGON_ARCH", chip.arch.toString())
+            if (old) {
+                put("GGML_HEXAGON_OPFUSION", "0")
+                put("GGML_HEXAGON_OPFILTER", if (chip.arch < 75) "CONV_2D_UPSCALE|CONCAT|SWIGLU" else "CONV_2D_UPSCALE|CONCAT")
+            }
+        }
+        return DitLaunch(if (old) listOf("--dit_params_backend", "all=disk") else emptyList(), env)
+    }
     val args = buildList {
         val stream = old || budget != null || (spec.family == "zimage" && ramBytes < 13 * GIB)
         if (spec.family == "zimage" || spec.id == "flux2_klein_9b") add("--lowram")

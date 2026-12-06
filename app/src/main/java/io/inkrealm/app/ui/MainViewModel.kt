@@ -10,6 +10,7 @@ import android.net.Uri
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -128,6 +129,101 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val canRedo get() = redoStack.isNotEmpty()
     var history by mutableStateOf(listHistory()); private set
 
+    // ---- 视频（Wan）----
+    private val videoDir = File(app.filesDir, "videos").apply { mkdirs() }
+    /** 最近生成的视频；有值时画布显示播放器。 */
+    var videoFile by mutableStateOf<File?>(null); private set
+    /** 帧数必须是 4n+1：17 ≈ 0.7 秒，33 ≈ 1.4 秒，49 ≈ 2 秒（24fps）。 */
+    var videoFrames by mutableIntStateOf(33)
+    var videoFps by mutableIntStateOf(24)
+    var videoPaused by mutableStateOf(false); private set
+    val isVideoModel: Boolean get() = model?.type == EngineType.WAN
+
+    fun closeVideo() { videoFile = null }
+
+    fun togglePause() {
+        val s = lastSession ?: return
+        val next = !videoPaused
+        viewModelScope.launch { EngineClient.pause(s, next); videoPaused = next }
+    }
+    private var lastSession: io.inkrealm.app.engine.Session? = null
+
+    private fun generateVideo(m: io.inkrealm.app.engine.InstalledModel) {
+        val (w, h) = size
+        val firstSeed = seedText.toLongOrNull() ?: Random.nextLong(0, 0xFFFF_FFFFL)
+        // 有参考图就是图生视频：以这张图作为第一帧
+        val start = image?.takeIf { useAsReference }?.let { centerCrop(it, w, h) }
+        saveParams(m)
+        lastSeed = firstSeed
+        busy = true; error = null; videoPaused = false
+        keepAlive()
+        job = viewModelScope.launch {
+            val raw = File(videoDir, "frames.nmv1")
+            try {
+                val session = backend.ensure(m) { text -> status = text }
+                lastSession = session
+                status = "生成视频中"; progress = 0f
+                val result = EngineClient.video(
+                    session,
+                    EngineClient.VideoRequest(
+                        prompt, negative, steps, cfg, firstSeed, w, h, videoFrames, videoFps,
+                        image = start, loras = ownLoras(m) + userLoraList(m), out = raw,
+                    ),
+                ) { s, t -> progress = s.toFloat() / t * 0.9f }   // 后 10% 留给编码
+                status = "编码 MP4"
+                val mp4 = File(videoDir, "${System.currentTimeMillis()}.mp4")
+                withContext(Dispatchers.IO) {
+                    io.inkrealm.app.engine.VideoEncoder.encode(result.file, mp4) { i, n -> progress = 0.9f + 0.1f * i / n }
+                    // 同名 json 记录参数，和图片历史一致
+                    File(videoDir, mp4.nameWithoutExtension + ".json").writeText(
+                        JSONObject().put("model", m.id).put("prompt", prompt).put("negative", negative)
+                            .put("steps", steps).put("cfg", cfg.toDouble()).put("width", w).put("height", h)
+                            .put("frames", videoFrames).put("fps", videoFps).put("seed", firstSeed).toString(),
+                    )
+                    raw.delete()   // 原始帧动辄几百 MB，编完就删
+                }
+                videoFile = mp4
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = e.message ?: "视频生成失败"
+                withContext(Dispatchers.IO) { backend.stop() }
+            } finally {
+                withContext(NonCancellable + Dispatchers.IO) { raw.delete() }
+                busy = false; status = null; progress = null; videoPaused = false; lastSession = null
+                if (unloadAfter) withContext(NonCancellable + Dispatchers.IO) { backend.stop() }
+                runtimeMissing = backend.runtimeMissingBytes()
+                keepAlive()
+            }
+        }
+    }
+
+    private fun saveVideo(mp4: File) {
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val resolver = getApplication<Application>().contentResolver
+                    val values = ContentValues().apply {
+                        put(MediaStore.Video.Media.DISPLAY_NAME, "pixel_dream_${System.currentTimeMillis()}.mp4")
+                        put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                        put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/Pixel Dream")
+                    }
+                    val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: error("无法创建文件")
+                    resolver.openOutputStream(uri)!!.use { o -> mp4.inputStream().use { it.copyTo(o) } }
+                }.isSuccess
+            }
+            error = if (ok) "已保存到相册 Movies/Pixel Dream" else "保存失败"
+        }
+    }
+
+    private fun shareVideo(mp4: File) {
+        val ctx = getApplication<Application>()
+        val uri = androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", mp4)
+        val send = Intent(Intent.ACTION_SEND).setType("video/mp4")
+            .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        ctx.startActivity(Intent.createChooser(send, "分享视频").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     // ---- 用户导入的 LoRA（仅 DiT 家族可用：引擎的 DiT 路径能按路径直接挂 safetensors）----
     private val loraDir = File(app.filesDir, "loras").apply { mkdirs() }
     var userLoras by mutableStateOf(listLoras()); private set
@@ -192,6 +288,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (prompt.isBlank()) prompt = m.prompt
         if (negative.isBlank()) negative = m.negative
         loadParams(m)
+        if (m.type != EngineType.WAN) videoFile = null
         prefs.edit().putString("model", m.id).apply()
     }
 
@@ -697,6 +794,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun generate() {
         val m = model ?: run { error = "请先在“模型”里下载或导入一个模型"; return }
         if (busy || prompt.isBlank()) return
+        if (m.type == EngineType.WAN) { generateVideo(m); return }
         if (useAsReference && image != null && !m.canImg2Img) {
             error = "这个模型包没有 VAE 编码器，只能文生图，请关掉“图生图”"
             return
@@ -792,6 +890,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun save() {
+        if (isVideoModel) videoFile?.let { saveVideo(it); return }
         val bitmap = image ?: return
         viewModelScope.launch {
             val uri = withContext(Dispatchers.IO) { runCatching { writeToGallery(bitmap) }.getOrNull() }
@@ -800,6 +899,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun share() {
+        if (isVideoModel) videoFile?.let { shareVideo(it); return }
         val bitmap = image ?: return
         viewModelScope.launch {
             val uri = withContext(Dispatchers.IO) { runCatching { writeToGallery(bitmap) }.getOrNull() } ?: return@launch

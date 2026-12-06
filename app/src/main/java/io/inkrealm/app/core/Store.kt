@@ -3,7 +3,7 @@ package io.inkrealm.app.core
 import java.util.Locale
 
 /** 商店里的模型家族分类。 */
-enum class Family(val label: String) { SD15("SD 1.5"), SDXL("SDXL"), ANIMA("Anima"), DIT("DiT") }
+enum class Family(val label: String) { SD15("SD 1.5"), SDXL("SDXL"), ANIMA("Anima"), DIT("DiT"), VIDEO("视频") }
 
 /** 商店里的一行：runnable 表示本机能不能跑。 */
 data class StoreEntry(
@@ -27,7 +27,7 @@ fun storeEntries(chip: Chip, ramBytes: Long): List<StoreEntry> =
     } + DitCatalog.all.map { d ->
         val build = d.buildFor(chip, ramBytes)
         val files = (build ?: d.builds.first()).files
-        StoreEntry(d.id, d.label, Family.DIT, files.sumOf { if (it.convert != null) it.sourceBytes else it.bytes }, build != null, true)
+        StoreEntry(d.id, d.label, if (d.type == EngineType.WAN) Family.VIDEO else Family.DIT, files.sumOf { if (it.convert != null) it.sourceBytes else it.bytes }, build != null, true)
     }
 
 /** 搜索 + 家族 + 只看本机可用；已安装的不再出现在“可下载”里。 */

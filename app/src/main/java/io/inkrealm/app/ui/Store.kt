@@ -150,7 +150,7 @@ private fun StoreRow(vm: MainViewModel, e: StoreEntry) {
             } else {
                 TextButton(
                     onClick = {
-                        if (e.family == Family.DIT) DitCatalog.byId(e.id)?.let(vm::downloadDit)
+                        if (e.family == Family.DIT || e.family == Family.VIDEO) DitCatalog.byId(e.id)?.let(vm::downloadDit)
                         else Catalog.byId(e.id)?.let(vm::download)
                     },
                     enabled = e.runnable && vm.downloadingId == null,

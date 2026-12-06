@@ -225,6 +225,15 @@ object DitCatalog {
                 RemoteFile("https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct/resolve/main/tokenizer.json", "tokenizer.json", 7032403L),
             )),
         ), ownLora = null),
+    ) + listOf(
+        // Wan 2.2 TI2V 5B Turbo：文生视频 / 图生视频，自带 umT5 和 TAEHV，不借别的模型的零件
+        DitSpec("wan22_ti2v_turbo", "Wan 2.2 Turbo（视频）", EngineType.WAN, "wan", 4, 1.0f, listOf(
+            DitBuild(75, 0L, listOf(
+                RemoteFile("https://huggingface.co/hum-ma/Wan2.2-TI2V-5B-Turbo-GGUF/resolve/main/Wan2_2-TI2V-5B-Turbo-Q4_0.gguf", "dit.gguf", 3033897696L),
+                RemoteFile("https://huggingface.co/city96/umt5-xxl-encoder-gguf/resolve/main/umt5-xxl-encoder-Q4_K_M.gguf", "umt5.gguf", 3655145312L),
+                RemoteFile("https://raw.githubusercontent.com/madebyollin/taehv/fa579a9a726b0a55951998d73e309bfdf0abd342/safetensors/taew2_2.safetensors", "tae.safetensors", 22848048L),
+            )),
+        )),
     )
 
     fun byId(id: String): DitSpec? = all.firstOrNull { it.id == id }

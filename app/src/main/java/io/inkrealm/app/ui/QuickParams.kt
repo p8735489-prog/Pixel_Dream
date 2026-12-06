@@ -29,6 +29,14 @@ fun QuickParams(vm: MainViewModel) {
             samplers.firstOrNull { it.second == vm.sampler }?.first ?: vm.sampler,
             samplers.map { (label, value) -> label to { vm.sampler = value } },
         )
+        if (type == io.inkrealm.app.core.EngineType.WAN) {
+            // 视频：帧数必须是 4n+1，按 24fps 换算成秒数方便选
+            MenuChip(
+                "时长 %.1f秒".format((vm.videoFrames - 1).toFloat() / vm.videoFps),
+                listOf(17, 33, 49, 81).map { n -> "$n 帧 ≈ %.1f 秒".format((n - 1).toFloat() / vm.videoFps) to { vm.videoFrames = n } },
+            )
+            MenuChip("${vm.videoFps} fps", listOf(16, 24).map { f -> "$f fps" to { vm.videoFps = f } })
+        }
         AssistChip(onClick = { editing = Editing.SEED }, label = { Text("种子 ${vm.seedText.ifEmpty { "随机" }}") })
     }
 

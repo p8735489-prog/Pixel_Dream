@@ -2,6 +2,8 @@ package io.inkrealm.app.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -116,6 +118,13 @@ fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
                 color = Color.White, style = MaterialTheme.typography.labelSmall,
             )
         }
+        // 视频模型：生成完直接在画布里循环播放
+        vm.videoFile?.takeIf { vm.isVideoModel }?.let { file ->
+            VideoPlayer(file, Modifier.fillMaxSize())
+            IconButton(onClick = vm::closeVideo, modifier = Modifier.align(Alignment.TopEnd)) {
+                Icon(Icons.Outlined.Close, "关闭视频")
+            }
+        }
         if (vm.busy) {
             Surface(
                 Modifier.align(Alignment.BottomCenter).padding(12.dp),
@@ -127,6 +136,10 @@ fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
                         MorphingBlobLoader(size = 28.dp)
                         Spacer(Modifier.width(8.dp))
                         Text(vm.status ?: "准备中", style = MaterialTheme.typography.labelMedium)
+                    }
+                    if (vm.isVideoModel) {
+                        // 视频一跑几分钟，手机会发烫：可以暂停让它降温再继续
+                        TextButton(onClick = vm::togglePause) { Text(if (vm.videoPaused) "继续" else "暂停（散热）") }
                     }
                     Spacer(Modifier.height(8.dp))
                     val p = vm.progress
@@ -149,4 +162,21 @@ fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
             TextButton(onClick = { zoom = 1f; pan = Offset.Zero }, Modifier.align(Alignment.TopEnd)) { Text("复位视图") }
         }
     }
+}
+
+/** 循环播放一个本地 MP4。 */
+@Composable
+fun VideoPlayer(file: java.io.File, modifier: Modifier = Modifier) {
+    androidx.compose.ui.viewinterop.AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            android.widget.VideoView(ctx).apply {
+                setOnPreparedListener { mp -> mp.isLooping = true; start() }
+            }
+        },
+        update = { view ->
+            // 同一个文件不重复设置，否则每次重组都会从头播放
+            if (view.tag != file.path) { view.tag = file.path; view.setVideoPath(file.path); view.start() }
+        },
+    )
 }

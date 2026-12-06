@@ -12,6 +12,7 @@ val SAMPLERS = listOf(
 
 /** 画布尺寸：NPU 模型是预编译的固定尺寸；SD1.5 的 CPU 模型可以自选。 */
 fun sizesFor(type: EngineType): List<Pair<Int, Int>> = when {
+    type == EngineType.WAN -> listOf(832 to 480, 480 to 832, 640 to 384, 384 to 640)   // 视频边长要是 16 的倍数
     type == EngineType.IRIS -> listOf(1024 to 1024, 896 to 1200, 1200 to 896, 896 to 1344, 1344 to 896, 752 to 1344, 1344 to 752)
     type.isDit -> listOf(1024 to 1024, 768 to 768, 512 to 512, 768 to 1024, 1024 to 768, 832 to 1216, 1216 to 832)
     type.isSdxl || type == EngineType.ANIMA -> listOf(1024 to 1024)

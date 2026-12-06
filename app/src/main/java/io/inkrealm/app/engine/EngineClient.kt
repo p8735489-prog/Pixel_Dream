@@ -46,6 +46,85 @@ data class GenRequest(
 
 /** 调用引擎的 /generate 接口，边生成边回报进度。 */
 object EngineClient {
+    /** 视频请求。frames 必须是 4n+1，宽高必须是 16 的倍数（引擎会校验）。 */
+    data class VideoRequest(
+        val prompt: String, val negative: String, val steps: Int, val cfg: Float, val seed: Long,
+        val width: Int, val height: Int, val frames: Int, val fps: Int,
+        val image: Bitmap? = null, val loras: List<Pair<String, Double>> = emptyList(),
+        val out: java.io.File,
+    )
+
+    data class VideoResult(val file: java.io.File, val width: Int, val height: Int, val frames: Int, val fps: Int)
+
+    /** 文生视频 / 图生视频。引擎把原始 RGB 帧写进 [VideoRequest.out]（NMV1 格式），进度走 SSE。 */
+    suspend fun video(s: Session, r: VideoRequest, onStep: (Int, Int) -> Unit): VideoResult = withContext(Dispatchers.IO) {
+        val body = JSONObject()
+            .put("prompt", r.prompt).put("negative_prompt", r.negative)
+            .put("steps", r.steps).put("cfg", r.cfg.toDouble()).put("seed", r.seed)
+            .put("width", r.width).put("height", r.height)
+            .put("frames", r.frames).put("fps", r.fps)
+            .put("out", r.out.absolutePath)
+        r.image?.let { body.put("image", encode(it)) }
+        if (r.loras.isNotEmpty()) {
+            body.put("loras", org.json.JSONArray().also { arr ->
+                r.loras.forEach { (path, mult) -> arr.put(JSONObject().put("path", path).put("multiplier", mult)) }
+            })
+        }
+        val conn = URL("http://127.0.0.1:${s.port}/video").openConnection() as HttpURLConnection
+        val watcher = launch(Dispatchers.Default, CoroutineStart.UNDISPATCHED) {
+            try { awaitCancellation() } finally { conn.disconnect() }
+        }
+        try {
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.readTimeout = 60 * 60_000   // 视频一次要跑很久
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.setRequestProperty("X-Nightmare-Token", s.token)
+            conn.outputStream.use { it.write(body.toString().toByteArray()) }
+            if (conn.responseCode != 200) {
+                throw IOException(conn.errorStream?.bufferedReader()?.readText() ?: "HTTP ${conn.responseCode}")
+            }
+            var result: VideoResult? = null
+            val parser = SseParser { event, data ->
+                if (!data.trimStart().startsWith("{")) return@SseParser
+                val json = JSONObject(data)
+                when (event) {
+                    "progress" -> onStep(json.optInt("step"), json.optInt("total_steps", 1).coerceAtLeast(1))
+                    "complete" -> result = VideoResult(
+                        java.io.File(json.getString("path")), json.getInt("width"), json.getInt("height"),
+                        json.getInt("frames"), json.optInt("fps", r.fps),
+                    )
+                    "error" -> throw IOException(json.optString("message", "引擎出错"))
+                }
+            }
+            conn.inputStream.bufferedReader().use { reader ->
+                while (result == null) {
+                    val line = reader.readLine() ?: break
+                    parser.line(line)
+                }
+                parser.finish()
+            }
+            result ?: throw IOException("引擎没有返回视频")
+        } catch (e: IOException) {
+            currentCoroutineContext().ensureActive()
+            throw e
+        } finally {
+            watcher.cancel()
+        }
+    }
+
+    /** 暂停 / 继续（给手机散热用）：引擎会在步与步之间等待。 */
+    suspend fun pause(s: Session, paused: Boolean) = withContext(Dispatchers.IO) {
+        runCatching {
+            val conn = URL("http://127.0.0.1:${s.port}/pause").openConnection() as HttpURLConnection
+            conn.requestMethod = "POST"; conn.doOutput = true
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.setRequestProperty("X-Nightmare-Token", s.token)
+            conn.outputStream.use { it.write(JSONObject().put("paused", paused).toString().toByteArray()) }
+            conn.responseCode; conn.disconnect()
+        }
+    }
+
     suspend fun generate(s: Session, r: GenRequest, onStep: (Int, Int, Bitmap?) -> Unit): Bitmap = withContext(Dispatchers.IO) {
         val body = JSONObject()
             .put("prompt", r.prompt)

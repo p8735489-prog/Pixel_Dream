@@ -47,7 +47,7 @@ class CoreTest {
         check(got == listOf("progress" to "{\"step\":1}", "complete" to "{}"))
         // Anima 与 DiT
         check(Catalog.all.count { it.type == EngineType.ANIMA } == 9)
-        check(DitCatalog.all.size == 20)
+        check(DitCatalog.all.size == 21)
         // 需要转换的模型：转换后大小必须小于源文件，且源大小已填
         for (id in listOf("anima_turbo_1_1", "anima_29b_preview", "iris_3b_turbo")) {
             val f = DitCatalog.byId(id)!!.builds.first().files.first { it.convert != null }
@@ -56,7 +56,13 @@ class CoreTest {
         check(DitCatalog.byId("iris_3b_turbo")!!.type == EngineType.IRIS)
         check(DitCatalog.byId("moss_image")!!.ownLora == "lora_latest.safetensors")
         check(DitCatalog.byId("flux1_dev")!!.builds.first().files.any { it.name == "clip_l.safetensors" })
-        check(DitCatalog.all.map { it.id }.toSet().size == DitCatalog.all.size)
+        // 视频模型：类型是 WAN，视为 DiT，文件齐全，宽高选项都是 16 的倍数
+    val wan = DitCatalog.byId("wan22_ti2v_turbo")!!
+    check(wan.type == EngineType.WAN && wan.type.isDit)
+    check(wan.builds.first().files.map { it.name }.toSet() == setOf("dit.gguf", "umt5.gguf", "tae.safetensors"))
+    check(sizesFor(EngineType.WAN).all { (w, h) -> w % 16 == 0 && h % 16 == 0 })
+    check(ditLaunch(wan, Chip("SM8650", 75, 8, true), 12L shl 30, 8L shl 30).args.none { it == "--no_img2img" })
+    check(DitCatalog.all.map { it.id }.toSet().size == DitCatalog.all.size)
         val elite = Chips.describe("SM8750", "QTI")
         val klein = DitCatalog.byId("flux2_klein_4b")!!
         check(klein.buildFor(elite, 12L shl 30)!!.minArch == 79)

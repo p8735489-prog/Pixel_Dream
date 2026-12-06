@@ -8,3 +8,12 @@ app/src/main/assets/ditlibs/
 
 *.jks
 *.keystore
+
+# 防止误把 Termux 家目录/私钥提交进来
+id_*
+*.pem
+.ssh/
+.termux/
+.bash_history
+.gitconfig
+storage/

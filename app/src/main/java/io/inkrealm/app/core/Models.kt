@@ -13,10 +13,12 @@ enum class EngineType(val flag: String, val needsNpu: Boolean, val isSdxl: Boole
     ZIMAGE("zimage", true, false),
     KREA2("krea2", true, false),
     QWEN21("qwen21", true, false),
-    IRIS("iris", true, false);
+    IRIS("iris", true, false),
+    /** Wan 视频模型：走 /video 接口，输出 MP4，不是单张图。 */
+    WAN("wan", true, false);
 
     /** DiT 模型走单独下载的 DiT 引擎，不是 QNN 预编译图。 */
-    val isDit: Boolean get() = this == KLEIN || this == ZIMAGE || this == KREA2 || this == QWEN21 || this == IRIS
+    val isDit: Boolean get() = this == KLEIN || this == ZIMAGE || this == KREA2 || this == QWEN21 || this == IRIS || this == WAN
 
     /** 只有 SD 1.5 的 NPU / CPU 图能在 512 附近自选尺寸；其余都是固定画布。 */
     val freeSize: Boolean get() = this == SD15_CPU || this == SD15_INPAINT
