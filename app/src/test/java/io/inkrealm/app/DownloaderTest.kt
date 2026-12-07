@@ -1,10 +1,11 @@
 package io.inkrealm.app
 
-import com.sun.net.httpserver.HttpServer
 import io.inkrealm.app.engine.Downloader
 import java.io.File
 import java.io.RandomAccessFile
-import java.net.InetSocketAddress
+import java.net.InetAddress
+import java.net.ServerSocket
+import kotlin.concurrent.thread
 import java.nio.file.Files
 import java.util.Random
 import kotlinx.coroutines.runBlocking
@@ -22,7 +23,7 @@ class DownloaderTest {
     @Test
     fun interruptedDownloadIsNotMistakenForComplete() = runBlocking {
         val body = body()
-        val served = mutableListOf<String?>()
+        val served = java.util.Collections.synchronizedList(mutableListOf<String?>())
         val server = serve(body) { served += it }
         val dir = Files.createTempDirectory("dl").toFile()
         try {
@@ -44,7 +45,7 @@ class DownloaderTest {
     @Test
     fun resumeOnlyFetchesTheSegmentsThatAreMissing() = runBlocking {
         val body = body()
-        val served = mutableListOf<String?>()
+        val served = java.util.Collections.synchronizedList(mutableListOf<String?>())
         val server = serve(body) { served += it }
         val dir = Files.createTempDirectory("dl").toFile()
         try {
@@ -88,35 +89,60 @@ class DownloaderTest {
         }
     }
 
-    private fun url(server: HttpServer) = "http://127.0.0.1:${server.address.port}/f"
+    private fun url(server: MiniServer) = "http://127.0.0.1:${server.port}/f"
 
     /** 固定的伪随机内容：不会是全零，也不会和别的大小混淆。 */
     private fun body(): ByteArray = ByteArray(size.toInt()).also { Random(20261206).nextBytes(it) }
 
+    /** 用纯 java.net 写的最小 HTTP 服务器（Android 单元测试的类路径里没有 com.sun.net.httpserver）。 */
+    private class MiniServer(private val socket: ServerSocket) {
+        val port: Int get() = socket.localPort
+        fun stop(@Suppress("UNUSED_PARAMETER") delay: Int) = runCatching { socket.close() }
+    }
+
     /** 一个支持 Range 的本地文件服务器；[onRange] 记下每次请求的 Range 头（HEAD 为 null）。 */
-    private fun serve(body: ByteArray, onRange: (String?) -> Unit): HttpServer {
-        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        server.createContext("/f") { exchange ->
-            val range = exchange.requestHeaders.getFirst("Range")
-            onRange(range)
-            if (exchange.requestMethod == "HEAD") {
-                exchange.responseHeaders.add("Accept-Ranges", "bytes")
-                exchange.sendResponseHeaders(200, -1)
-                exchange.close()
-                return@createContext
+    private fun serve(body: ByteArray, onRange: (String?) -> Unit): MiniServer {
+        val socket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+        thread(isDaemon = true) {
+            while (!socket.isClosed) {
+                val client = runCatching { socket.accept() }.getOrNull() ?: break
+                thread(isDaemon = true) {
+                    client.use { c ->
+                        runCatching {
+                            val reader = c.getInputStream().bufferedReader(Charsets.ISO_8859_1)
+                            val first = reader.readLine() ?: return@runCatching
+                            var range: String? = null
+                            while (true) {
+                                val line = reader.readLine() ?: break
+                                if (line.isEmpty()) break
+                                if (line.startsWith("Range:", ignoreCase = true)) range = line.substringAfter(":").trim()
+                            }
+                            onRange(range)
+                            val out = c.getOutputStream()
+                            when {
+                                first.startsWith("HEAD") -> {
+                                    out.write("HTTP/1.1 200 OK\r\nAccept-Ranges: bytes\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray())
+                                }
+                                range == null -> {
+                                    out.write("HTTP/1.1 200 OK\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray())
+                                    out.write(body)
+                                }
+                                else -> {
+                                    val (from, to) = range!!.removePrefix("bytes=").split("-").map { it.toLong() }
+                                    val slice = body.copyOfRange(from.toInt(), (to + 1).toInt())
+                                    out.write(
+                                        ("HTTP/1.1 206 Partial Content\r\nContent-Range: bytes $from-$to/${body.size}\r\n" +
+                                            "Content-Length: ${slice.size}\r\nConnection: close\r\n\r\n").toByteArray(),
+                                    )
+                                    out.write(slice)
+                                }
+                            }
+                            out.flush()
+                        }
+                    }
+                }
             }
-            if (range == null) {
-                exchange.sendResponseHeaders(200, body.size.toLong())
-                exchange.responseBody.use { it.write(body) }
-                return@createContext
-            }
-            val (from, to) = range.removePrefix("bytes=").split("-").map { it.toLong() }
-            val slice = body.copyOfRange(from.toInt(), (to + 1).toInt())
-            exchange.responseHeaders.add("Content-Range", "bytes $from-$to/${body.size}")
-            exchange.sendResponseHeaders(206, slice.size.toLong())
-            exchange.responseBody.use { it.write(slice) }
         }
-        server.start()
-        return server
+        return MiniServer(socket)
     }
 }
