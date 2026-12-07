@@ -7,6 +7,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.animation.animateContentSize
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -58,8 +60,8 @@ fun PanelContent(panel: Panel, vm: MainViewModel) {
 @Composable
 private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        Modifier.fillMaxWidth().enterRise().animateContentSize(),
+        shape = RoundedCornerShape(20.dp),   // TagAI 卡片圆角 20
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(Modifier.padding(16.dp)) {
@@ -158,7 +160,7 @@ private fun HistoryPanel(vm: MainViewModel) {
         GridCells.Adaptive(100.dp), Modifier.fillMaxSize().padding(8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        itemsIndexed(vm.history, key = { _, f -> f.name }) { index, file -> Thumbnail(file) { viewing = index } }
+        itemsIndexed(vm.history, key = { _, f -> f.name }) { index, file -> Thumbnail(file, index) { viewing = index } }
     }
     val index = viewing
     if (index != null) {
@@ -193,13 +195,13 @@ private fun HistoryPanel(vm: MainViewModel) {
 
 /** 缩略图在后台解码并缩小，避免列表卡顿。 */
 @Composable
-private fun Thumbnail(file: File, onClick: () -> Unit) {
+private fun Thumbnail(file: File, index: Int, onClick: () -> Unit) {
     val bitmap by produceState<android.graphics.Bitmap?>(null, file) {
         value = withContext(Dispatchers.IO) {
             BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = 4 })
         }
     }
-    Box(Modifier.aspectRatio(1f).clickable(onClick = onClick)) {
+    Box(Modifier.aspectRatio(1f).softEnter(index).pressScale(0.94f).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick)) {
         bitmap?.let { Image(it.asImageBitmap(), "历史作品", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
     }
 }

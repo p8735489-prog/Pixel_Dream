@@ -94,7 +94,7 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier) {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.height(44.dp).clickable {
+                    modifier = Modifier.height(44.dp).pressScale(0.94f).clickable {
                         if (vm.busy) vm.stopGenerating() else vm.generate()
                     },
                 ) {

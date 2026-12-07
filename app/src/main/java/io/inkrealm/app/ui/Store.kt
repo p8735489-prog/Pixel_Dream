@@ -6,6 +6,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -82,6 +83,7 @@ fun StorePanel(vm: MainViewModel) {
             item { Text("已安装（${vm.models.size}）", style = MaterialTheme.typography.titleSmall) }
             items(vm.models, key = { "i-" + it.id }) { m ->
                 ListItem(
+                    modifier = Modifier.animateItem().enterRise(),
                     headlineContent = { Text(m.label) },
                     supportingContent = { Text(if (vm.model?.id == m.id) "当前使用 · ${m.type.flag}" else m.type.flag) },
                     trailingContent = {
@@ -94,7 +96,9 @@ fun StorePanel(vm: MainViewModel) {
             }
         }
         item { Text("可下载（${shown.size}）", style = MaterialTheme.typography.titleSmall) }
-        items(shown, key = { "s-" + it.id }) { entry -> StoreRow(vm, entry) }
+        itemsIndexed(shown, key = { _, e -> "s-" + e.id }) { i, entry ->
+            Box(Modifier.animateItem().softEnter(i)) { StoreRow(vm, entry) }
+        }
         if (shown.isEmpty()) item { Text("没有符合条件的模型。试试关掉“只看本机能跑的”。") }
         item { Spacer(Modifier.height(24.dp)) }
     }

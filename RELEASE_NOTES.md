@@ -1,3 +1,9 @@
+## 0.5.1：搬运 TagAI 的动画与排版
+
+- **动画系统**：波浪进度条（Motion.Progress 缓动）、按压回弹 `pressScale`（生成按钮、相册缩略图）、列表逐项上浮 `softEnter`（相册、商店）、卡片 `enterRise` + `animateContentSize` 弹性展开、内容顶部渐隐 `fadeTopEdge`、面板左右切换滑动。参数与 TagAI 一致。
+- **排版**：手机端二级页面改为 TagAI 样式：MediumTopAppBar（下滑折叠）、卡片圆角 20、底部滑动胶囊导航（弹簧滑动、可横向拖动切换、图标弹跳）。绘画主页保持不变。
+- **依赖**：Kotlin 2.1.20、Compose BOM 2025.10.00、material3 1.5.0-alpha10（波浪进度条需要），与 TagAI 同款。
+
 Pixel Dream 第一个公开版本。
 
 安卓本地 AI 绘画 App：画布式界面 + Nightmare / Local Dream 推理引擎，全程在手机上运行，不联网。

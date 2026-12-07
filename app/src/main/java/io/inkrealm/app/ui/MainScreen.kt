@@ -9,6 +9,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -68,16 +76,19 @@ fun MainScreen(vm: MainViewModel) {
             // 其余页面仿 Local Dream：整页推入，顶部带标题和返回键
             var page by rememberSaveable { mutableStateOf<Panel?>(if (vm.models.isEmpty()) Panel.STORE else null) }
             var menuOpen by remember { mutableStateOf(false) }
+            // 退出动画期间 page 已经是 null，记住最后一个页面避免内容闪空
+            var lastPanel by remember { mutableStateOf(Panel.SETTINGS) }
+            page?.let { lastPanel = it }
             BackHandler(enabled = page != null) { page = null }
             AnimatedContent(
-                targetState = page,
+                targetState = page != null,
                 transitionSpec = {
-                    if (targetState != null) (sharedAxisXEnter() togetherWith sharedAxisXExit())
+                    if (targetState) (sharedAxisXEnter() togetherWith sharedAxisXExit())
                     else (sharedAxisXPopEnter() togetherWith sharedAxisXPopExit())
                 },
                 label = "phonePage",
-            ) { p ->
-                if (p == null) {
+            ) { inPanel ->
+                if (!inPanel) {
                     Column(
                         Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 10.dp, vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -98,19 +109,48 @@ fun MainScreen(vm: MainViewModel) {
                         PromptPanel(vm, openPicker, Modifier.fillMaxWidth())
                     }
                 } else {
+                    // 其余页面照 TagAI 排版：MediumTopAppBar（下滑折叠）+ 20dp 边距 + 底部滑动胶囊导航
+                    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+                    val transparent = androidx.compose.ui.graphics.Color.Transparent
                     Scaffold(
-                        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                        containerColor = transparent,
+                        contentWindowInsets = WindowInsets(0, 0, 0, 0),
                         topBar = {
-                            TopAppBar(
-                                colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                                title = { Text(p.label) },
+                            MediumTopAppBar(
+                                title = { Text(lastPanel.label, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold) },
                                 navigationIcon = {
-                                    IconButton(onClick = { page = null }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回") }
+                                    IconButton(onClick = { page = null }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回绘画") }
                                 },
+                                scrollBehavior = scroll,
+                                colors = TopAppBarDefaults.mediumTopAppBarColors(
+                                    containerColor = transparent, scrolledContainerColor = transparent,
+                                ),
                             )
                         },
-                        contentWindowInsets = WindowInsets.safeDrawing,
-                    ) { inner -> Box(Modifier.padding(inner).fillMaxSize()) { PanelContent(p, vm) } }
+                        bottomBar = {
+                            SegmentedNavBar(
+                                options = Panel.entries.map { Triple(it, it.label, it.icon) },
+                                current = lastPanel,
+                                onSelect = { page = it },
+                                modifier = Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth(),
+                            )
+                        },
+                    ) { inner ->
+                        AnimatedContent(
+                            targetState = lastPanel,
+                            transitionSpec = {
+                                val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                                (slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = 380f)) { it / 6 * dir } + fadeIn(tween(220))) togetherWith
+                                    (slideOutHorizontally(tween(180)) { -it / 6 * dir } + fadeOut(tween(120)))
+                            },
+                            label = "panelSwitch",
+                            modifier = Modifier
+                                .fillMaxSize().padding(inner)
+                                .padding(horizontal = 8.dp)   // 面板内部自带 12dp，合计约 TagAI 的 20dp
+                                .nestedScroll(scroll.nestedScrollConnection)
+                                .fadeTopEdge(14.dp),
+                        ) { p -> PanelContent(p, vm) }
+                    }
                 }
             }
         }

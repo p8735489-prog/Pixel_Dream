@@ -1,5 +1,6 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
@@ -127,7 +128,7 @@ fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
         }
         if (vm.busy) {
             Surface(
-                Modifier.align(Alignment.BottomCenter).padding(12.dp),
+                Modifier.align(Alignment.BottomCenter).padding(12.dp).enterRise().animateContentSize(),
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
@@ -144,9 +145,9 @@ fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
                     Spacer(Modifier.height(8.dp))
                     val p = vm.progress
                     if (p == null) {
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        IndeterminateWavyProgressIndicator(Modifier.fillMaxWidth())
                     } else {
-                        LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                        SmoothLinearWavyProgressIndicator(p, Modifier.fillMaxWidth())
                         Spacer(Modifier.height(4.dp))
                         Text(
                             "${(p * 100).toInt()}%",
