@@ -3,6 +3,8 @@
 name: build
 
 on:
+  pull_request:           # PR 只做编译 + 测试（不签名、不碰 Secrets、不发布）
+    branches: [main]
   push:
     branches: [main]      # 推送到 main 就自动打包并发布 Release
     tags:
@@ -14,15 +16,21 @@ on:
         required: false
         default: ""
 
+# 默认只读；只有发布 Release 的那一步需要写权限，由 job 级别单独声明
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    permissions:
+      contents: write     # 仅用于创建 Release；PR（尤其来自 fork 的）拿到的令牌仍是只读
     env:
       NDK_VERSION: "27.2.12479018"
+      # 只有「本仓库的 main 分支 / v* 标签」的 push 或手动运行才允许签名与发布；
+      # PR 和其他分支一律不签名、不读取 Secrets
+      CAN_SIGN: ${{ github.event_name != 'pull_request' && github.repository == 'p8735489-prog/Pixel_Dream' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
     steps:
       - uses: actions/checkout@v4
 
@@ -94,23 +102,63 @@ jobs:
       - name: 核心测试（清单、芯片判断、转换器的大小契约）
         run: gradle testDebugUnitTest --stacktrace
 
-      - name: 还原签名密钥（没配 Secrets 就跳过，退回 debug 签名）
-        env:
-          KS_B64: ${{ secrets.PD_KEYSTORE_BASE64 }}
-        run: |
-          if [ -n "$KS_B64" ]; then
-            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/pixel_dream.jks"
-            echo "PD_KEYSTORE=$RUNNER_TEMP/pixel_dream.jks" >> "$GITHUB_ENV"
-          else
-            echo "::warning::未配置 PD_KEYSTORE_BASE64，本次使用 debug 签名"
-          fi
-
-      - name: 打包 APK
-        env:
-          PD_STORE_PASSWORD: ${{ secrets.PD_STORE_PASSWORD }}
-          PD_KEY_ALIAS: ${{ secrets.PD_KEY_ALIAS }}
-          PD_KEY_PASSWORD: ${{ secrets.PD_KEY_PASSWORD }}
+      # ---------- PR / 不可信分支：只编译，不签名，不读取任何 Secrets ----------
+      - name: 编译检查（PR 与非发布分支，debug 签名）
+        if: env.CAN_SIGN != 'true'
         run: gradle assembleDebug --stacktrace
+
+      # ---------- main 分支 / v* 标签：签名 Release ----------
+      - name: 还原签名密钥并检查 Secrets
+        if: env.CAN_SIGN == 'true'
+        env:
+          # 新名字优先；兼容之前文档里的 PD_* 旧名字
+          KS_B64: ${{ secrets.SIGNING_KEY || secrets.PD_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.KEY_STORE_PASSWORD || secrets.PD_STORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.KEY_ALIAS || secrets.PD_KEY_ALIAS }}
+        run: |
+          set +x                       # 保证任何情况下都不回显命令
+          missing=""
+          [ -n "$KS_B64" ]   || missing="$missing SIGNING_KEY"
+          [ -n "$KS_PASS" ]  || missing="$missing KEY_STORE_PASSWORD"
+          [ -n "$KS_ALIAS" ] || missing="$missing KEY_ALIAS"
+          if [ -n "$missing" ]; then
+            # 缺 Secrets 时直接失败，绝不退回 debug 签名去发布（否则会发出一个无法覆盖安装的包）
+            echo "::error::缺少 Secrets：$missing。请到 Settings → Secrets and variables → Actions 添加。"
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "PD_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          echo "密钥库已还原（内容不输出）"
+
+      - name: 构建 Release APK
+        if: env.CAN_SIGN == 'true'
+        env:
+          PD_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD || secrets.PD_STORE_PASSWORD }}
+          PD_KEY_ALIAS: ${{ secrets.KEY_ALIAS || secrets.PD_KEY_ALIAS }}
+          PD_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || secrets.PD_KEY_PASSWORD }}
+        run: gradle assembleRelease --stacktrace
+
+      - name: apksigner 验证签名
+        if: env.CAN_SIGN == 'true'
+        run: |
+          set -euo pipefail
+          apk=$(ls app/build/outputs/apk/release/*.apk | grep -v unsigned | head -1)
+          [ -n "$apk" ] || { echo "::error::没有找到已签名的 Release APK"; exit 1; }
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$apksigner" verify --verbose --print-certs "$apk" | tee "$RUNNER_TEMP/verify.txt"
+          # 绝不能是 debug 证书（那说明签名没生效）
+          if grep -qi "Android Debug" "$RUNNER_TEMP/verify.txt"; then
+            echo "::error::APK 使用了 debug 签名，拒绝发布"; exit 1
+          fi
+          # 证书指纹是公开信息，写进摘要，方便核对「签名身份没变」
+          fp=$(grep -m1 "certificate SHA-256 digest" "$RUNNER_TEMP/verify.txt" | awk '{print $NF}')
+          { echo "### 签名验证通过 ✅"; echo "证书 SHA-256：\`$fp\`"; } >> "$GITHUB_STEP_SUMMARY"
+          echo "SIGNED_APK=$apk" >> "$GITHUB_ENV"
+
+      - name: 删除密钥库
+        if: always() && env.CAN_SIGN == 'true'
+        run: rm -f "$RUNNER_TEMP/release.jks"
 
       - name: 整理安装包
         id: apk
@@ -118,7 +166,7 @@ jobs:
           TAG: ${{ steps.ver.outputs.tag }}
         run: |
           set -euo pipefail
-          src=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          if [ "$CAN_SIGN" = "true" ]; then src="$SIGNED_APK"; else src=$(ls app/build/outputs/apk/debug/*.apk | head -1); fi
           name="PixelDream-$TAG.apk"
           cp "$src" "$name"
           sha256sum "$name" | tee "${name}.sha256"
@@ -133,7 +181,7 @@ jobs:
           if-no-files-found: error
 
       - name: 发布 Release
-        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || inputs.tag != ''
+        if: env.CAN_SIGN == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.ver.outputs.tag }}

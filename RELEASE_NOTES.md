@@ -1,3 +1,10 @@
+## CI 签名与发布加固
+
+- Secrets 改名为 `SIGNING_KEY`（keystore 的 base64）、`KEY_ALIAS`、`KEY_STORE_PASSWORD`、`KEY_PASSWORD`；旧的 `PD_*` 名字仍兼容。别名仍是 `Pixel_Dream_Shirakawa`，签名身份不变。
+- 发布的是 **Release APK**，用 `apksigner verify` 校验，若发现是 debug 证书则拒绝发布；证书 SHA-256 写入构建摘要。
+- 缺 Secrets 时发布流程直接失败，不再悄悄退回 debug 签名。
+- PR 与非 main 分支只编译测试：不读取 Secrets、不签名、不发布；密钥库文件用完即删，日志不输出密钥/密码/base64。
+
 ## 0.5.2：改用 Now in Android 的排版
 
 - **自适应导航**：手机底部 NavigationBar（绘画 / 项目 / 工具 / 商店 / 设置，选中换实心图标），平板左侧 NavigationRail；不再用 0.5.1 的胶囊底栏和折叠顶栏。
