@@ -44,6 +44,8 @@ android {
     packaging { jniLibs { useLegacyPackaging = true } }
     // 核心测试跑在 JVM 上：android.jar 里的方法（org.json 等）直接调用会抛"not mocked"
     testOptions { unitTests.isReturnDefaultValues = true }
+    // Lint 在 release 上会因自身 bug 崩溃（NonNullableMutableLiveDataDetector），不影响打包，关掉 release 的 lintVital
+    lint { checkReleaseBuilds = false; abortOnError = false }
 }
 
 dependencies {
