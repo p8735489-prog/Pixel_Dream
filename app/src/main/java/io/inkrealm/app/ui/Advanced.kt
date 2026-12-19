@@ -6,7 +6,9 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -14,7 +16,7 @@ import androidx.compose.ui.unit.sp
 import io.inkrealm.app.core.formatBytes
 import kotlin.math.roundToInt
 
-const val APP_VERSION = "0.5.2"
+const val APP_VERSION = "0.6.0"
 
 /** 高级设置：内存、预览、保存、运行库、存储、日志。 */
 @Composable
@@ -24,8 +26,8 @@ fun AdvancedPanel(vm: MainViewModel) {
     LaunchedEffect(Unit) { vm.refreshStorage() }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         RuntimeCard(vm)
 
@@ -103,22 +105,20 @@ fun AdvancedPanel(vm: MainViewModel) {
 }
 
 @Composable
-private fun AdvSection(title: String, content: @Composable ColumnScope.() -> Unit) {
-    OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            content()
-        }
-    }
-}
+private fun AdvSection(title: String, content: @Composable ColumnScope.() -> Unit) = Section(title, content)
 
 @Composable
 private fun SwitchRow(title: String, hint: String, value: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    // 整行可点、读屏作为一个开关朗读；至少 48dp 高
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f)) {
-            Text(title)
-            Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(value, onChange)
+        Spacer(Modifier.width(16.dp))
+        Switch(value, null)
     }
 }

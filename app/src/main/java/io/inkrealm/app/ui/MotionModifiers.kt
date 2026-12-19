@@ -1,10 +1,8 @@
 package io.inkrealm.app.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,15 +22,17 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 // 以下修饰器都是从 TagAI 搬来的（ChatUi.kt / MainActivity.kt），参数保持一致，手感才一样。
 
 /** 按下时缩小再弹回（弹簧 0.55/500），不拦截点击。 */
 fun Modifier.pressScale(minScale: Float = 0.96f): Modifier = composed {
     var pressed by remember { mutableStateOf(false) }
+    // 缩放属于"空间"变化：用 Expressive 的 fastSpatialSpec（带一点回弹）
     val scale by animateFloatAsState(
         if (pressed) minScale else 1f,
-        spring(dampingRatio = 0.55f, stiffness = 500f), label = "pressScale",
+        MaterialTheme.motionScheme.fastSpatialSpec(), label = "pressScale",
     )
     this
         .pointerInput(Unit) {
@@ -48,9 +48,15 @@ fun Modifier.pressScale(minScale: Float = 0.96f): Modifier = composed {
 
 /** 列表项首次出现：从下方 14dp 淡入上滑。 */
 fun Modifier.enterRise(): Modifier = composed {
-    val p = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { p.animateTo(1f, tween(320, easing = FastOutSlowInEasing)) }
-    this.graphicsLayer { alpha = p.value; translationY = (1f - p.value) * 14.dp.toPx() }
+    val rise = remember { Animatable(0f) }
+    val fade = remember { Animatable(0f) }
+    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    LaunchedEffect(Unit) {
+        launch { rise.animateTo(1f, spatial) }
+        fade.animateTo(1f, effects)   // 透明度不允许回弹，所以走效果弹簧
+    }
+    this.graphicsLayer { alpha = fade.value.coerceIn(0f, 1f); translationY = (1f - rise.value) * 14.dp.toPx() }
 }
 
 /** 逐项上浮：第 index 项晚 40ms 出现（弹簧 0.82/380），用在网格和列表上形成"波浪"进场。 */
@@ -61,9 +67,9 @@ fun Modifier.softEnter(index: Int = 0): Modifier = composed {
         delay((index.coerceAtMost(12)) * 40L)   // 超过 12 项不再继续延迟，避免滚到后面等很久
         visible = true
     }
-    val alpha by animateFloatAsState(if (visible) 1f else 0f, spring(dampingRatio = 0.82f, stiffness = 380f), label = "softEnterAlpha")
-    val offset by animateFloatAsState(if (visible) 0f else 14f, spring(dampingRatio = 0.82f, stiffness = 380f), label = "softEnterOffset")
-    this.graphicsLayer { this.alpha = alpha; translationY = offset }
+    val alpha by animateFloatAsState(if (visible) 1f else 0f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "softEnterAlpha")
+    val offset by animateFloatAsState(if (visible) 0f else 14f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "softEnterOffset")
+    this.graphicsLayer { this.alpha = alpha.coerceIn(0f, 1f); translationY = offset.dp.toPx() }
 }
 
 /** 内容顶部边缘淡出。 */

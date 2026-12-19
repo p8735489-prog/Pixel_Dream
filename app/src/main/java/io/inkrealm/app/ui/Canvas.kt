@@ -77,8 +77,8 @@ fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
                 .padding(8.dp)
                 .graphicsLayer(scaleX = zoom, scaleY = zoom, translationX = pan.x, translationY = pan.y)
                 .aspectRatio(w.toFloat() / h)
-                .clip(RoundedCornerShape(12.dp))
-                .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                .clip(MaterialTheme.shapes.medium)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
                 .pointerInput(vm.maskMode) {
                     if (vm.maskMode) {
                         // 坐标是相对这张图框的，正好换算成 0..1
@@ -110,37 +110,40 @@ fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
             if (vm.image == null && vm.previewImage == null) {
                 Text(
                     "写好提示词，点底部“生成”", Modifier.align(Alignment.Center),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge,
                 )
             }
             Text(
                 "生成区域 $w×$h",
-                Modifier.padding(6.dp).background(Color(0xCC000000), RoundedCornerShape(8.dp)).padding(10.dp, 5.dp),
-                color = Color.White, style = MaterialTheme.typography.labelSmall,
+                Modifier.padding(8.dp)
+                    .background(MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f), MaterialTheme.shapes.small)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.labelMedium,
             )
         }
         // 视频模型：生成完直接在画布里循环播放
         vm.videoFile?.takeIf { vm.isVideoModel }?.let { file ->
             VideoPlayer(file, Modifier.fillMaxSize())
-            IconButton(onClick = vm::closeVideo, modifier = Modifier.align(Alignment.TopEnd)) {
+            FilledTonalIconButton(onClick = vm::closeVideo, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
                 Icon(Icons.Outlined.Close, "关闭视频")
             }
         }
         if (vm.busy) {
             Surface(
-                Modifier.align(Alignment.BottomCenter).padding(12.dp).enterRise().animateContentSize(),
-                shape = RoundedCornerShape(16.dp),
+                Modifier.align(Alignment.BottomCenter).padding(12.dp).enterRise()
+                    .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
-                Column(Modifier.width(240.dp).padding(14.dp)) {
+                Column(Modifier.widthIn(min = 240.dp, max = 320.dp).padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         MorphingBlobLoader(size = 28.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text(vm.status ?: "准备中", style = MaterialTheme.typography.labelMedium)
+                        Text(vm.status ?: "准备中", style = MaterialTheme.typography.labelLarge)
                     }
                     if (vm.isVideoModel) {
                         // 视频一跑几分钟，手机会发烫：可以暂停让它降温再继续
-                        TextButton(onClick = vm::togglePause) { Text(if (vm.videoPaused) "继续" else "暂停（散热）") }
+                        FilledTonalButton(onClick = vm::togglePause) { Text(if (vm.videoPaused) "继续" else "暂停（散热）") }
                     }
                     Spacer(Modifier.height(8.dp))
                     val p = vm.progress
@@ -152,7 +155,7 @@ fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
                         Text(
                             "${(p * 100).toInt()}%",
                             Modifier.align(Alignment.End),
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -160,7 +163,10 @@ fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
             }
         }
         if (zoom != 1f || pan != Offset.Zero) {
-            TextButton(onClick = { zoom = 1f; pan = Offset.Zero }, Modifier.align(Alignment.TopEnd)) { Text("复位视图") }
+            FilledTonalButton(
+                onClick = { zoom = 1f; pan = Offset.Zero },
+                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+            ) { Text("复位视图") }
         }
     }
 }

@@ -1,3 +1,13 @@
+## 0.6.0：Material 3 Expressive 化
+
+- **主题**：改用 `MaterialExpressiveTheme` + Expressive `MotionScheme`；回退配色补全所有颜色角色（含 surfaceContainer 五级），不再混入基线紫色；形状换回 M3 官方刻度 4/8/12/16/28，大小由组件角色决定，不再全部大圆角。Monet 动态取色保持。
+- **层级**：卡片统一 surfaceContainer + large 圆角，嵌套控件用 surfaceContainerHigh；顶栏随滚动过渡到 surfaceContainer；导航栏/侧栏用默认容器色；画布边框、面板描边改用 outlineVariant。
+- **文字**：标题 titleMedium 加重，辅助文字 bodyMedium + onSurfaceVariant，分组小标题 labelLarge + 主色。
+- **按钮与点击区域**：生成按钮改为 56dp 的 Expressive 主操作按钮，按下圆角形变（28→12dp），颜色用 onPrimary / errorContainer（修复深色取色下白字配浅底）；图标按钮恢复 48dp 触控区域；固定高度改为最小高度，适配系统字体放大；开关行整行可点。
+- **商店**：Expressive 分段列表（行距 2dp、两端大圆角、相邻小圆角）；当前使用的模型用 secondaryContainer；操作按钮分强弱（下载/使用=Tonal，暂停=Outlined，删除=error 文字）；下载进度用波浪进度条；运行库卡片需要操作时用 primaryContainer 强调。
+- **动效**：按压、进场、页面切换、尺寸变化全部改用 MotionScheme 的空间弹簧（位置/大小）与效果弹簧（透明度，不回弹）。
+- 重复的“新画布”按钮从提示词面板移除（顶栏左侧已有），功能不变。
+
 ## CI 签名与发布加固
 
 - Secrets 改名为 `SIGNING_KEY`（keystore 的 base64）、`KEY_ALIAS`、`KEY_STORE_PASSWORD`、`KEY_PASSWORD`；旧的 `PD_*` 名字仍兼容。别名仍是 `Pixel_Dream_Shirakawa`，签名身份不变。

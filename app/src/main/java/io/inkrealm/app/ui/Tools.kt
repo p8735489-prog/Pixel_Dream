@@ -26,8 +26,8 @@ import kotlin.math.roundToInt
 @Composable
 fun ToolsPanel(vm: MainViewModel) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         InpaintCard(vm)
         OutpaintCard(vm)
@@ -49,7 +49,7 @@ fun ToolsPanel(vm: MainViewModel) {
                 vm.subseedText,
                 { text -> vm.subseedText = text.filter(Char::isDigit).take(10) },
                 Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("变体种子，留空不用") },
-                shape = RoundedCornerShape(12.dp),
+                shape = MaterialTheme.shapes.medium,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
             Text("强度 ${(vm.subseedStrength * 100).roundToInt()}%", style = MaterialTheme.typography.bodySmall)
@@ -182,16 +182,6 @@ private fun UpscaleCard(vm: MainViewModel) {
     }
 }
 
+/** 与设置页共用同一种卡片（surfaceContainer、large 圆角、titleMedium 标题），整个应用的卡片层级保持一致。 */
 @Composable
-private fun ToolCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Surface(
-        Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            content()
-        }
-    }
-}
+private fun ToolCard(title: String, content: @Composable ColumnScope.() -> Unit) = Section(title, content)

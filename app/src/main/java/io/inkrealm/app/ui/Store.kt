@@ -15,7 +15,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.inkrealm.app.core.Catalog
 import io.inkrealm.app.core.DitCatalog
@@ -46,16 +50,18 @@ fun StorePanel(vm: MainViewModel) {
     val installed = vm.models.map { it.id }.toSet()
     val shown = filterStore(entries, query, family, onlyRunnable, installed)
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Spacer(Modifier.height(4.dp)); RuntimeCard(vm) }
+    // 列表行之间只隔 2dp（分段列表）；分组之间的留白由各个 item 自己的 padding 提供
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        item { Box(Modifier.padding(top = 8.dp)) { RuntimeCard(vm) } }
         item {
             OutlinedTextField(
-                query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
+                query, { query = it }, Modifier.fillMaxWidth().padding(top = 12.dp), singleLine = true,
+                shape = MaterialTheme.shapes.extraLarge,
                 placeholder = { Text("搜索模型") }, leadingIcon = { Icon(Icons.Outlined.Search, null) },
             )
         }
         item {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.padding(top = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(family == null, { family = null }, label = { Text("全部") })
                 Family.entries.forEach { f ->
                     FilterChip(family == f, { family = if (family == f) null else f }, label = { Text(f.label) })
@@ -63,16 +69,19 @@ fun StorePanel(vm: MainViewModel) {
             }
         }
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("只看本机能跑的", Modifier.weight(1f))
-                Switch(onlyRunnable, { onlyRunnable = it })
+            Row(
+                Modifier.padding(top = 4.dp).fillMaxWidth().heightIn(min = 48.dp)
+                    .toggleable(onlyRunnable, role = Role.Switch) { onlyRunnable = it },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("只看本机能跑的", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Switch(onlyRunnable, null)
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(
                     onClick = { importer.launch(arrayOf("application/zip")) },
                     enabled = vm.downloadingId == null,
                 ) { Text(if (vm.downloadingId == "import") "正在导入…" else "导入本地 zip") }
-                Spacer(Modifier.width(8.dp))
                 OutlinedButton(
                     onClick = { pickingDit = true },
                     enabled = vm.downloadingId == null,
@@ -80,26 +89,42 @@ fun StorePanel(vm: MainViewModel) {
             }
         }
         if (vm.models.isNotEmpty() && query.isEmpty() && family == null) {
-            item { Text("已安装（${vm.models.size}）", style = MaterialTheme.typography.titleSmall) }
-            items(vm.models, key = { "i-" + it.id }) { m ->
+            item { GroupHeader("已安装（${vm.models.size}）") }
+            // 分段列表（Expressive）：行与行只隔 2dp，外侧圆角大、相邻处圆角小
+            itemsIndexed(vm.models, key = { _, m -> "i-" + m.id }) { i, m ->
+                val current = vm.model?.id == m.id
                 ListItem(
-                    modifier = Modifier.animateItem().enterRise(),
-                    headlineContent = { Text(m.label) },
-                    supportingContent = { Text(if (vm.model?.id == m.id) "当前使用 · ${m.type.flag}" else m.type.flag) },
+                    modifier = Modifier.animateItem().enterRise()
+                        .clip(segmentedShape(i, vm.models.size)),
+                    colors = if (current) ListItemDefaults.colors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        headlineColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        supportingColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ) else ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    headlineContent = { Text(m.label, style = MaterialTheme.typography.titleMedium) },
+                    supportingContent = { Text(if (current) "当前使用 · ${m.type.flag}" else m.type.flag) },
                     trailingContent = {
-                        Row {
-                            if (vm.model?.id != m.id) TextButton(onClick = { vm.select(m) }, enabled = !vm.busy) { Text("使用") }
-                            TextButton(onClick = { vm.delete(m) }, enabled = !vm.busy) { Text("删除") }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (!current) FilledTonalButton(onClick = { vm.select(m) }, enabled = !vm.busy) { Text("使用") }
+                            TextButton(
+                                onClick = { vm.delete(m) }, enabled = !vm.busy,
+                                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                            ) { Text("删除") }
                         }
                     },
                 )
             }
         }
-        item { Text("可下载（${shown.size}）", style = MaterialTheme.typography.titleSmall) }
+        item { GroupHeader("可下载（${shown.size}）") }
         itemsIndexed(shown, key = { _, e -> "s-" + e.id }) { i, entry ->
-            Box(Modifier.animateItem().softEnter(i)) { StoreRow(vm, entry) }
+            Box(Modifier.animateItem().softEnter(i)) { StoreRow(vm, entry, segmentedShape(i, shown.size)) }
         }
-        if (shown.isEmpty()) item { Text("没有符合条件的模型。试试关掉“只看本机能跑的”。") }
+        if (shown.isEmpty()) item {
+            Text(
+                "没有符合条件的模型。试试关掉“只看本机能跑的”。", Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         item { Spacer(Modifier.height(24.dp)) }
     }
 
@@ -132,10 +157,12 @@ fun StorePanel(vm: MainViewModel) {
 }
 
 @Composable
-private fun StoreRow(vm: MainViewModel, e: StoreEntry) {
+private fun StoreRow(vm: MainViewModel, e: StoreEntry, shape: Shape) {
     val active = vm.downloadingId == e.id
     ListItem(
-        headlineContent = { Text(e.label) },
+        modifier = Modifier.clip(shape),
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        headlineContent = { Text(e.label, style = MaterialTheme.typography.titleMedium) },
         supportingContent = {
             Column {
                 val tags = buildList {
@@ -144,15 +171,18 @@ private fun StoreRow(vm: MainViewModel, e: StoreEntry) {
                     if (e.needsNpu) add("需 NPU 运行库")
                     if (!e.runnable) add("本机不支持")
                 }
-                Text(tags.joinToString(" · "))
+                Text(
+                    tags.joinToString(" · "),
+                    color = if (e.runnable) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                )
                 if (active) DownloadProgress(vm)
             }
         },
         trailingContent = {
             if (active) {
-                TextButton(onClick = vm::cancelDownload) { Text("暂停") }
+                OutlinedButton(onClick = vm::cancelDownload) { Text("暂停") }
             } else {
-                TextButton(
+                FilledTonalButton(
                     onClick = {
                         if (e.family == Family.DIT || e.family == Family.VIDEO) DitCatalog.byId(e.id)?.let(vm::downloadDit)
                         else Catalog.byId(e.id)?.let(vm::download)
@@ -168,11 +198,7 @@ private fun StoreRow(vm: MainViewModel, e: StoreEntry) {
 @Composable
 private fun DownloadProgress(vm: MainViewModel) {
     Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-        LinearProgressIndicator(
-            progress = { vm.downloadProgress },
-            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-            trackColor = MaterialTheme.colorScheme.surfaceVariant,
-        )
+        SmoothLinearWavyProgressIndicator(vm.downloadProgress, Modifier.fillMaxWidth())
         Spacer(Modifier.height(4.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -196,37 +222,65 @@ private fun DownloadProgress(vm: MainViewModel) {
     }
 }
 
-/** 告诉用户这台手机要不要高通 NPU 文件、缺多少、能不能提前下载。 */
+/** 告诉用户这台手机要不要高通 NPU 文件、缺多少、能不能提前下载。需要用户动手时用 primaryContainer 强调。 */
 @Composable
 fun RuntimeCard(vm: MainViewModel) {
     val chip = vm.chip
-    OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("高通 NPU 运行库", style = MaterialTheme.typography.titleSmall)
+    val needsAction = chip.qualcomm && vm.runtimeMissing != 0L
+    val container = if (needsAction) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer
+    val onContainer = if (needsAction) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+    Card(
+        Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = container, contentColor = onContainer),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("高通 NPU 运行库", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             val soc = chip.soc.ifEmpty { "未知" }
             when {
                 !chip.qualcomm -> Text(
                     "本机芯片 $soc 不是骁龙，NPU 模型用不了，也不需要这些文件。CPU/GPU（MNN）格式的模型可以直接用。",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                 )
                 vm.runtimeMissing == 0L -> Text(
                     "已就绪 ✅ $soc · Hexagon v${chip.arch}，共 ${formatBytes(vm.runtimeNeeded)}。",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                 )
                 else -> {
                     Text(
                         "NPU 模型必须先有这套文件，还缺 ${formatBytes(vm.runtimeMissing)}（$soc · Hexagon v${chip.arch}，只下本机对应版本）。" +
                             "下载一次后可离线使用。DiT 模型另需约 23 MB 的 DiT 引擎，首次使用时自动下载。",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                     )
                     if (vm.runtimeBusy) {
-                        LinearProgressIndicator(progress = { vm.runtimeProgress }, Modifier.fillMaxWidth())
-                        TextButton(onClick = vm::cancelRuntime) { Text("暂停") }
+                        SmoothLinearWavyProgressIndicator(vm.runtimeProgress, Modifier.fillMaxWidth())
+                        OutlinedButton(onClick = vm::cancelRuntime) { Text("暂停") }
                     } else {
                         Button(onClick = vm::downloadRuntime, enabled = !vm.busy) { Text("现在下载") }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun GroupHeader(text: String) {
+    Text(
+        text, Modifier.padding(start = 4.dp, top = 16.dp, bottom = 6.dp),
+        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+    )
+}
+
+/** Expressive 分段列表：整组两端用 large(16) 圆角，相邻处用 extraSmall(4) 圆角，行距靠外层 2dp 呈现。 */
+@Composable
+private fun segmentedShape(index: Int, count: Int): Shape {
+    val big = MaterialTheme.shapes.large.topStart   // 取 16dp 的角
+    val small = MaterialTheme.shapes.extraSmall.topStart
+    return when {
+        count <= 1 -> MaterialTheme.shapes.large
+        index == 0 -> RoundedCornerShape(topStart = big, topEnd = big, bottomStart = small, bottomEnd = small)
+        index == count - 1 -> RoundedCornerShape(topStart = small, topEnd = small, bottomStart = big, bottomEnd = big)
+        else -> MaterialTheme.shapes.extraSmall
     }
 }

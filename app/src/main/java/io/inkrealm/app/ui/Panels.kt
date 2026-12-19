@@ -27,7 +27,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -56,19 +59,20 @@ fun PanelContent(panel: Panel, vm: MainViewModel) {
     }
 }
 
-/** 参考图里的设置卡片：实心深色、圆角 18、无描边。 */
+/** 设置卡片：surfaceContainer 底、large 圆角；标题用 titleMedium 加重，和正文拉开层级。 */
 @Composable
-private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        Modifier.fillMaxWidth().enterRise().animateContentSize(),
-        shape = RoundedCornerShape(20.dp),   // TagAI 卡片圆角 20
+        Modifier.fillMaxWidth().enterRise()
+            .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()),
+        shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = MaterialTheme.typography.titleSmall)
-            }
-            Spacer(Modifier.height(10.dp))
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
             content()
         }
     }
@@ -79,15 +83,18 @@ private fun Picker(current: String, options: List<Pair<String, () -> Unit>>) {
     var open by remember { mutableStateOf(false) }
     Box {
         Surface(
-            Modifier.fillMaxWidth().clickable { open = true },
-            shape = RoundedCornerShape(12.dp),
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { open = true },
+            shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Row(
-                Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
+                Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(current, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    current, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
                 Icon(
                     Icons.Outlined.KeyboardArrowDown, null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -105,8 +112,8 @@ private fun Picker(current: String, options: List<Pair<String, () -> Unit>>) {
 @Composable
 private fun SettingsPanel(vm: MainViewModel) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Section("模型") {
             Picker(vm.model?.label ?: "还没有模型", vm.models.map { m -> m.label to { vm.select(m) } })
@@ -132,16 +139,20 @@ private fun SettingsPanel(vm: MainViewModel) {
             OutlinedTextField(
                 vm.seedText, { text -> vm.seedText = text.filter(Char::isDigit).take(10) },
                 Modifier.fillMaxWidth(), placeholder = { Text("留空为随机") }, singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+                shape = MaterialTheme.shapes.medium,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
         }
         val type = vm.model?.type
         if (type == EngineType.SD15_CPU || type == EngineType.SDXL_MNN) {
             Section("运行设备") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("使用 GPU（OpenCL）", Modifier.weight(1f))
-                    Switch(vm.useGpu, { vm.useGpu = it })
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .toggleable(vm.useGpu, role = Role.Switch) { vm.useGpu = it },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("使用 GPU（OpenCL）", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    Switch(vm.useGpu, null)
                 }
             }
         }
@@ -151,14 +162,20 @@ private fun SettingsPanel(vm: MainViewModel) {
 @Composable
 private fun HistoryPanel(vm: MainViewModel) {
     if (vm.history.isEmpty()) {
-        Text("还没有作品，去生成第一张吧 🎨", Modifier.padding(16.dp))
+        Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+            Text(
+                "还没有作品，去生成第一张吧 🎨",
+                style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         return
     }
     // 点缩略图进入全屏查看（捏合缩放、拖动、上一张/下一张），和 Local Dream 的相册一致
     var viewing by rememberSaveable { mutableStateOf<Int?>(null) }
     LazyVerticalGrid(
-        GridCells.Adaptive(100.dp), Modifier.fillMaxSize().padding(8.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+        GridCells.Adaptive(104.dp), Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         itemsIndexed(vm.history, key = { _, f -> f.name }) { index, file -> Thumbnail(file, index) { viewing = index } }
     }
@@ -201,7 +218,7 @@ private fun Thumbnail(file: File, index: Int, onClick: () -> Unit) {
             BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = 4 })
         }
     }
-    Box(Modifier.aspectRatio(1f).softEnter(index).pressScale(0.94f).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick)) {
+    Box(Modifier.aspectRatio(1f).softEnter(index).pressScale(0.94f).clip(MaterialTheme.shapes.medium).clickable(onClick = onClick)) {
         bitmap?.let { Image(it.asImageBitmap(), "历史作品", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
     }
 }
@@ -214,7 +231,10 @@ private fun LoraSection(vm: MainViewModel) {
     }
     Section("LoRA") {
         if (vm.userLoras.isEmpty()) {
-            Text("还没有导入 LoRA。需与当前模型同一家族训练，否则效果不对。", style = MaterialTheme.typography.bodySmall)
+            Text(
+                "还没有导入 LoRA。需与当前模型同一家族训练，否则效果不对。",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         vm.userLoras.forEach { f ->
             val strength = vm.loraOn[f.name]
@@ -230,6 +250,6 @@ private fun LoraSection(vm: MainViewModel) {
                 }
             }
         }
-        OutlinedButton(onClick = { pick.launch(arrayOf("*/*")) }) { Text("导入 LoRA（.safetensors）") }
+        FilledTonalButton(onClick = { pick.launch(arrayOf("*/*")) }) { Text("导入 LoRA（.safetensors）") }
     }
 }

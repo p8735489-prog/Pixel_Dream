@@ -2,6 +2,15 @@ package io.inkrealm.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -22,12 +31,12 @@ import androidx.compose.ui.unit.dp
 fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier) {
     Surface(
         modifier,
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.extraLarge,
         // 噩梦式镂空：面板没有实心底，只留一圈描边，画布透过它露出来
-        color = androidx.compose.ui.graphics.Color.Transparent,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)),
+        color = Color.Transparent,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column(Modifier.padding(14.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             // 反向提示词行：左边输入、右边两个小图标（参考图布局）
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
@@ -38,11 +47,9 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier) {
                 Box(Modifier.weight(1f)) {
                     Field(vm.negative, { vm.negative = it }, "添加反向提示词", 1, true)
                 }
-                IconButton(onClick = openPicker, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Outlined.AttachFile, "添加参考图", Modifier.size(18.dp))
-                }
-                IconButton(onClick = vm::newCanvas, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Outlined.NoteAdd, "新画布", Modifier.size(18.dp))
+                // 「新画布」已在顶栏左侧，这里不再重复
+                IconButton(onClick = openPicker) {
+                    Icon(Icons.Outlined.AttachFile, "添加参考图", Modifier.size(20.dp))
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -54,11 +61,11 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier) {
             QuickParams(vm)
             // 撤销/重做 + 强度滑块
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = vm::undo, enabled = vm.canUndo && !vm.busy, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.AutoMirrored.Outlined.Undo, "撤销", Modifier.size(19.dp))
+                IconButton(onClick = vm::undo, enabled = vm.canUndo && !vm.busy) {
+                    Icon(Icons.AutoMirrored.Outlined.Undo, "撤销")
                 }
-                IconButton(onClick = vm::redo, enabled = vm.canRedo && !vm.busy, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.AutoMirrored.Outlined.Redo, "重做", Modifier.size(19.dp))
+                IconButton(onClick = vm::redo, enabled = vm.canRedo && !vm.busy) {
+                    Icon(Icons.AutoMirrored.Outlined.Redo, "重做")
                 }
                 // 强度只在图生图时有意义
                 Slider(
@@ -71,61 +78,78 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            // 底部：图生图开关 + 橙色生成按钮（带批量数字）
+            // 底部：图生图 / 重绘开关 + 主操作按钮。芯片放在可滚动区里，系统字体放大时不会挤掉按钮
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FilterChip(
-                    selected = vm.useAsReference && vm.image != null,
-                    enabled = vm.image != null,
-                    onClick = { vm.useAsReference = !vm.useAsReference },
-                    label = { Text("图生图") },
-                )
-                Spacer(Modifier.width(6.dp))
-                FilterChip(
-                    selected = vm.maskMode,
-                    enabled = vm.image != null && !vm.busy,
-                    onClick = {
-                        vm.maskMode = !vm.maskMode
-                        if (vm.maskMode) vm.useAsReference = true
-                    },
-                    label = { Text("重绘") },
-                )
-                Spacer(Modifier.weight(1f))
-                // 生成按钮：橙红实心、圆角 18，右边接批量张数
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.height(44.dp).pressScale(0.94f).clickable {
-                        if (vm.busy) vm.stopGenerating() else vm.generate()
-                    },
+                Row(
+                    Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        Modifier.padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            if (vm.busy) Icons.Outlined.Stop else Icons.Outlined.AutoAwesome,
-                            null, Modifier.size(19.dp), tint = Color.White,
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            if (vm.busy) "停止" else "生成",
-                            style = MaterialTheme.typography.labelLarge, color = Color.White,
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Box(
-                            Modifier
-                                .background(Color(0x33FFFFFF), RoundedCornerShape(10.dp))
-                                .clickable(enabled = !vm.busy) {
-                                    vm.batch = if (vm.batch >= 8) 1 else vm.batch + 1
-                                }
-                                .padding(horizontal = 9.dp, vertical = 4.dp),
-                        ) {
-                            Text(
-                                "×${vm.batch}", style = MaterialTheme.typography.labelMedium, color = Color.White,
-                            )
-                        }
-                    }
+                    FilterChip(
+                        selected = vm.useAsReference && vm.image != null,
+                        enabled = vm.image != null,
+                        onClick = { vm.useAsReference = !vm.useAsReference },
+                        label = { Text("图生图") },
+                    )
+                    FilterChip(
+                        selected = vm.maskMode,
+                        enabled = vm.image != null && !vm.busy,
+                        onClick = {
+                            vm.maskMode = !vm.maskMode
+                            if (vm.maskMode) vm.useAsReference = true
+                        },
+                        label = { Text("重绘") },
+                    )
                 }
+                Spacer(Modifier.width(12.dp))
+                GenerateButton(vm)
+            }
+        }
+    }
+}
+
+/**
+ * 主操作按钮（Expressive 的 Medium 尺寸：高 56dp，全圆角）。
+ * 按下时圆角从 28dp 收到 12dp 再弹回，这是 Expressive 按钮的“按压形变”；
+ * 文字和图标用 onPrimary，深浅色、Monet 取色下都保证对比度。
+ */
+@Composable
+private fun GenerateButton(vm: MainViewModel) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val corner by animateDpAsState(
+        if (pressed) 12.dp else 28.dp,
+        MaterialTheme.motionScheme.fastSpatialSpec(), label = "generateCorner",
+    )
+    val container = if (vm.busy) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primary
+    val content = if (vm.busy) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimary
+    Surface(
+        onClick = { if (vm.busy) vm.stopGenerating() else vm.generate() },
+        modifier = Modifier.heightIn(min = 56.dp),   // 用 min 而不是固定高度：字体放大时可以长高
+        shape = RoundedCornerShape(corner),
+        color = container,
+        contentColor = content,
+        interactionSource = source,
+    ) {
+        Row(
+            Modifier.padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(if (vm.busy) Icons.Outlined.Stop else Icons.Outlined.AutoAwesome, null, Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(if (vm.busy) "停止" else "生成", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.width(12.dp))
+            // 批量张数：单独一块可点区域，用内容色的 16% 做底（等同 M3 的 state layer 比例）
+            Box(
+                Modifier
+                    .heightIn(min = 32.dp)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(content.copy(alpha = 0.16f))
+                    .clickable(enabled = !vm.busy) { vm.batch = if (vm.batch >= 8) 1 else vm.batch + 1 }
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("×${vm.batch}", style = MaterialTheme.typography.labelLarge)
             }
         }
     }

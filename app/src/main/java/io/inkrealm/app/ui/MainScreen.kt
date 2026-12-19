@@ -8,8 +8,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -33,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -86,11 +85,13 @@ fun MainScreen(vm: MainViewModel) {
         )
     ) {
         val wide = maxWidth >= 600.dp
+        val motion = MaterialTheme.motionScheme
+        val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
         val topBar: @Composable () -> Unit = {
             MainTopBar(vm, dest, advanced, openPicker,
                 onBack = { advanced = false },
                 onStore = { select(Dest.STORE) },
-                onAdvanced = { advanced = true })
+                onAdvanced = { advanced = true }, scrollBehavior = scrollBehavior)
         }
         val content: @Composable (PaddingValues, Boolean) -> Unit = { padding, isWide ->
             Box(
@@ -102,8 +103,8 @@ fun MainScreen(vm: MainViewModel) {
                     transitionSpec = {
                         // 切换一级页面：按左右顺序滑入 + 淡入淡出；进入「高级」同理
                         val dir = if (targetState > initialState) 1 else -1
-                        (slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = 380f)) { it / 8 * dir } + fadeIn(tween(220))) togetherWith
-                            (slideOutHorizontally(tween(180)) { -it / 8 * dir } + fadeOut(tween(120)))
+                        (slideInHorizontally(motion.defaultSpatialSpec()) { it / 8 * dir } + fadeIn(motion.defaultEffectsSpec())) togetherWith
+                            (slideOutHorizontally(motion.fastSpatialSpec()) { -it / 8 * dir } + fadeOut(motion.fastEffectsSpec()))
                     },
                     label = "destination",
                 ) { target ->
@@ -119,7 +120,7 @@ fun MainScreen(vm: MainViewModel) {
         if (wide) {
             // 平板：左侧 NavigationRail + 内容（绘画页内部再分「画布 | 设置」两栏，类似 NiA 的列表-详情）
             Row(Modifier.fillMaxSize()) {
-                NavigationRail(containerColor = Color.Transparent) {
+                NavigationRail {
                     Spacer(Modifier.weight(1f))
                     Dest.entries.forEach { d ->
                         NavigationRailItem(
@@ -132,6 +133,7 @@ fun MainScreen(vm: MainViewModel) {
                     Spacer(Modifier.weight(1f))
                 }
                 Scaffold(
+                    modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                     containerColor = Color.Transparent,
                     contentWindowInsets = WindowInsets(0, 0, 0, 0),
                     topBar = topBar,
@@ -140,11 +142,12 @@ fun MainScreen(vm: MainViewModel) {
         } else {
             // 手机：顶部透明居中标题栏 + 底部 NavigationBar
             Scaffold(
+                modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
                 containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 topBar = topBar,
                 bottomBar = {
-                    NavigationBar(containerColor = Color.Transparent) {
+                    NavigationBar {
                         Dest.entries.forEach { d ->
                             val selected = !advanced && d == dest
                             NavigationBarItem(
@@ -198,6 +201,7 @@ private fun DrawPage(vm: MainViewModel, openPicker: () -> Unit, wide: Boolean) {
 private fun MainTopBar(
     vm: MainViewModel, dest: Dest, advanced: Boolean, openPicker: () -> Unit,
     onBack: () -> Unit, onStore: () -> Unit, onAdvanced: () -> Unit,
+    scrollBehavior: TopAppBarScrollBehavior,
 ) {
     var menu by remember { mutableStateOf(false) }
     CenterAlignedTopAppBar(
@@ -248,6 +252,10 @@ private fun MainTopBar(
                 }
             }
         },
-        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = Color.Transparent),
+        scrollBehavior = scrollBehavior,
+        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+            containerColor = Color.Transparent,
+            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+        ),
     )
 }
