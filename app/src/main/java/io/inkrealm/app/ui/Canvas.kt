@@ -137,7 +137,7 @@ fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
             ) {
                 Column(Modifier.widthIn(min = 240.dp, max = 320.dp).padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        MorphingBlobLoader(size = 28.dp)
+                        LoadingIndicator(Modifier.size(32.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(vm.status ?: "准备中", style = MaterialTheme.typography.labelLarge)
                     }

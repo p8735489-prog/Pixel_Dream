@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material.icons.outlined.Brush
+import androidx.compose.material.icons.outlined.Collections
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Share
@@ -59,20 +60,17 @@ fun PanelContent(panel: Panel, vm: MainViewModel) {
     }
 }
 
-/** 设置卡片：surfaceContainer 底、large 圆角；标题用 titleMedium 加重，和正文拉开层级。 */
+/** 设置卡片：ElevatedCard（surfaceContainer 底、large 圆角），标题 titleMedium，和 Local Dream 的卡片一致。 */
 @Composable
 internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Surface(
+    ElevatedCard(
         Modifier.fillMaxWidth().enterRise()
             .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()),
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             content()
         }
     }
@@ -162,11 +160,21 @@ private fun SettingsPanel(vm: MainViewModel) {
 @Composable
 private fun HistoryPanel(vm: MainViewModel) {
     if (vm.history.isEmpty()) {
-        Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-            Text(
-                "还没有作品，去生成第一张吧 🎨",
-                style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.TopCenter) {
+            ElevatedCard(shape = MaterialTheme.shapes.large) {
+                Column(
+                    Modifier.padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(Icons.Outlined.Collections, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
+                    Text("还没有作品", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "回到「绘画」页写好提示词，点生成，作品会出现在这里 🎨",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
         return
     }

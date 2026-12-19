@@ -17,7 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -50,7 +50,7 @@ fun StorePanel(vm: MainViewModel) {
     val installed = vm.models.map { it.id }.toSet()
     val shown = filterStore(entries, query, family, onlyRunnable, installed)
 
-    // 列表行之间只隔 2dp（分段列表）；分组之间的留白由各个 item 自己的 padding 提供
+    // 行间距由各个 item 自己的 padding 提供
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item { Box(Modifier.padding(top = 8.dp)) { RuntimeCard(vm) } }
         item {
@@ -90,17 +90,12 @@ fun StorePanel(vm: MainViewModel) {
         }
         if (vm.models.isNotEmpty() && query.isEmpty() && family == null) {
             item { GroupHeader("已安装（${vm.models.size}）") }
-            // 分段列表（Expressive）：行与行只隔 2dp，外侧圆角大、相邻处圆角小
-            itemsIndexed(vm.models, key = { _, m -> "i-" + m.id }) { i, m ->
+            // 每个模型一张 ElevatedCard；当前使用的用 secondaryContainer（Local Dream 的"选中"配色）
+            items(vm.models, key = { "i-" + it.id }) { m ->
                 val current = vm.model?.id == m.id
+                ModelCard(Modifier.animateItem().enterRise().padding(bottom = 10.dp), selected = current) {
                 ListItem(
-                    modifier = Modifier.animateItem().enterRise()
-                        .clip(segmentedShape(i, vm.models.size)),
-                    colors = if (current) ListItemDefaults.colors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        headlineColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        supportingColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    ) else ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     headlineContent = { Text(m.label, style = MaterialTheme.typography.titleMedium) },
                     supportingContent = { Text(if (current) "当前使用 · ${m.type.flag}" else m.type.flag) },
                     trailingContent = {
@@ -113,11 +108,12 @@ fun StorePanel(vm: MainViewModel) {
                         }
                     },
                 )
+                }
             }
         }
         item { GroupHeader("可下载（${shown.size}）") }
         itemsIndexed(shown, key = { _, e -> "s-" + e.id }) { i, entry ->
-            Box(Modifier.animateItem().softEnter(i)) { StoreRow(vm, entry, segmentedShape(i, shown.size)) }
+            Box(Modifier.animateItem().softEnter(i).padding(bottom = 10.dp)) { StoreRow(vm, entry) }
         }
         if (shown.isEmpty()) item {
             Text(
@@ -157,11 +153,11 @@ fun StorePanel(vm: MainViewModel) {
 }
 
 @Composable
-private fun StoreRow(vm: MainViewModel, e: StoreEntry, shape: Shape) {
+private fun StoreRow(vm: MainViewModel, e: StoreEntry) {
     val active = vm.downloadingId == e.id
+    ModelCard(Modifier, selected = false) {
     ListItem(
-        modifier = Modifier.clip(shape),
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         headlineContent = { Text(e.label, style = MaterialTheme.typography.titleMedium) },
         supportingContent = {
             Column {
@@ -192,6 +188,7 @@ private fun StoreRow(vm: MainViewModel, e: StoreEntry, shape: Shape) {
             }
         },
     )
+    }
 }
 
 /** 下载进度条：百分比、已下载/总大小、实时速度，多文件时显示第几个。 */
@@ -229,13 +226,13 @@ fun RuntimeCard(vm: MainViewModel) {
     val needsAction = chip.qualcomm && vm.runtimeMissing != 0L
     val container = if (needsAction) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer
     val onContainer = if (needsAction) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-    Card(
+    ElevatedCard(
         Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = container, contentColor = onContainer),
+        colors = CardDefaults.elevatedCardColors(containerColor = container, contentColor = onContainer),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("高通 NPU 运行库", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text("高通 NPU 运行库", style = MaterialTheme.typography.titleMedium)
             val soc = chip.soc.ifEmpty { "未知" }
             when {
                 !chip.qualcomm -> Text(
@@ -272,15 +269,15 @@ private fun GroupHeader(text: String) {
     )
 }
 
-/** Expressive 分段列表：整组两端用 large(16) 圆角，相邻处用 extraSmall(4) 圆角，行距靠外层 2dp 呈现。 */
+/** 模型卡片：ElevatedCard + large 圆角（Local Dream 模型列表同款）；选中时用 secondaryContainer。 */
 @Composable
-private fun segmentedShape(index: Int, count: Int): Shape {
-    val big = MaterialTheme.shapes.large.topStart   // 取 16dp 的角
-    val small = MaterialTheme.shapes.extraSmall.topStart
-    return when {
-        count <= 1 -> MaterialTheme.shapes.large
-        index == 0 -> RoundedCornerShape(topStart = big, topEnd = big, bottomStart = small, bottomEnd = small)
-        index == count - 1 -> RoundedCornerShape(topStart = small, topEnd = small, bottomStart = big, bottomEnd = big)
-        else -> MaterialTheme.shapes.extraSmall
-    }
+private fun ModelCard(modifier: Modifier, selected: Boolean, content: @Composable () -> Unit) {
+    ElevatedCard(
+        modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+            contentColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+        ),
+    ) { content() }
 }

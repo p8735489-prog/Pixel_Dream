@@ -86,7 +86,10 @@ fun MainScreen(vm: MainViewModel) {
     ) {
         val wide = maxWidth >= 600.dp
         val motion = MaterialTheme.motionScheme
-        val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+        // 首页用固定的小标题栏；其他页用会折叠的大标题栏（两种行为各建一个，按页面选用）
+        val pinnedBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+        val collapsingBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+        val scrollBehavior = if (advanced || dest != Dest.DRAW) collapsingBehavior else pinnedBehavior
         val topBar: @Composable () -> Unit = {
             MainTopBar(vm, dest, advanced, openPicker,
                 onBack = { advanced = false },
@@ -193,9 +196,11 @@ private fun DrawPage(vm: MainViewModel, openPicker: () -> Unit, wide: Boolean) {
 }
 
 /**
- * 顶栏照 NiA 的 NiaTopAppBar：透明背景的居中标题栏。
- * 绘画页：标题是当前模型名（点开去商店），左边「新画布」，右边导入图片 + 溢出菜单（保存/分享/高级）；
- * 其他页：标题是页名，右边溢出菜单；高级页左边是返回键。
+ * 顶栏：
+ * · 绘画页（首页，布局保持不变）：透明的居中小标题栏，标题是当前模型名（点开去商店），左边「新画布」，
+ *   右边导入图片 + 溢出菜单（保存/分享/高级）。
+ * · 其他页（项目/工具/商店/设置/高级）：照 Local Dream 用 LargeTopAppBar，往下滑折叠成小标题；
+ *   高级页左边是返回键，其余页右边是溢出菜单。
  */
 @Composable
 private fun MainTopBar(
@@ -204,14 +209,55 @@ private fun MainTopBar(
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
     var menu by remember { mutableStateOf(false) }
-    CenterAlignedTopAppBar(
-        title = {
-            when {
-                advanced -> Text("高级", fontWeight = FontWeight.Bold)
-                dest == Dest.DRAW -> Row(
-                    Modifier.clickable(onClick = onStore),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+    val large = advanced || dest != Dest.DRAW
+    val title = if (advanced) "高级" else dest.label
+
+    val navIcon: @Composable () -> Unit = {
+        when {
+            advanced -> IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回") }
+            dest == Dest.DRAW -> IconButton(onClick = vm::newCanvas) { Icon(Icons.Outlined.NoteAdd, "新画布") }
+        }
+    }
+    val actions: @Composable RowScope.() -> Unit = {
+        if (dest == Dest.DRAW && !advanced) {
+            IconButton(onClick = openPicker) { Icon(Icons.Outlined.AddPhotoAlternate, "导入图片") }
+        }
+        if (!advanced) Box {
+            IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "更多") }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                if (dest == Dest.DRAW) {
+                    DropdownMenuItem(
+                        text = { Text("保存") }, leadingIcon = { Icon(Icons.Outlined.FileDownload, null) },
+                        enabled = vm.image != null, onClick = { menu = false; vm.save() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("分享") }, leadingIcon = { Icon(Icons.Outlined.Share, null) },
+                        enabled = vm.image != null, onClick = { menu = false; vm.share() },
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text("高级") }, leadingIcon = { Icon(Icons.Outlined.Build, null) },
+                    onClick = { menu = false; onAdvanced() },
+                )
+            }
+        }
+    }
+
+    if (large) {
+        LargeTopAppBar(
+            title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            navigationIcon = navIcon,
+            actions = actions,
+            scrollBehavior = scrollBehavior,
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.surface,
+                scrolledContainerColor = MaterialTheme.colorScheme.surface,
+            ),
+        )
+    } else {
+        CenterAlignedTopAppBar(
+            title = {
+                Row(Modifier.clickable(onClick = onStore), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         vm.model?.label ?: "点这里去商店下载模型",
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -219,43 +265,14 @@ private fun MainTopBar(
                     )
                     Icon(Icons.Outlined.ArrowDropDown, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                else -> Text(dest.label, fontWeight = FontWeight.Bold)
-            }
-        },
-        navigationIcon = {
-            when {
-                advanced -> IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回") }
-                dest == Dest.DRAW -> IconButton(onClick = vm::newCanvas) { Icon(Icons.Outlined.NoteAdd, "新画布") }
-            }
-        },
-        actions = {
-            if (dest == Dest.DRAW && !advanced) {
-                IconButton(onClick = openPicker) { Icon(Icons.Outlined.AddPhotoAlternate, "导入图片") }
-            }
-            if (!advanced) Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "更多") }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    if (dest == Dest.DRAW) {
-                        DropdownMenuItem(
-                            text = { Text("保存") }, leadingIcon = { Icon(Icons.Outlined.FileDownload, null) },
-                            enabled = vm.image != null, onClick = { menu = false; vm.save() },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("分享") }, leadingIcon = { Icon(Icons.Outlined.Share, null) },
-                            enabled = vm.image != null, onClick = { menu = false; vm.share() },
-                        )
-                    }
-                    DropdownMenuItem(
-                        text = { Text("高级") }, leadingIcon = { Icon(Icons.Outlined.Build, null) },
-                        onClick = { menu = false; onAdvanced() },
-                    )
-                }
-            }
-        },
-        scrollBehavior = scrollBehavior,
-        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-            containerColor = Color.Transparent,
-            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-        ),
-    )
+            },
+            navigationIcon = navIcon,
+            actions = actions,
+            scrollBehavior = scrollBehavior,
+            colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                containerColor = Color.Transparent,
+                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            ),
+        )
+    }
 }

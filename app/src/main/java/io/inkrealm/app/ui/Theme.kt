@@ -1,6 +1,17 @@
 package io.inkrealm.app.ui
 
+import android.app.Activity
+import android.content.Context
 import android.os.Build
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.Modifier
@@ -68,33 +79,83 @@ private val FallbackDark = darkColorScheme(
     surfaceContainerHighest = Color(0xFF33353A),
 )
 
-// M3 官方默认形状刻度：extraSmall 4 / small 8 / medium 12 / large 16 / extraLarge 28。
-// 组件按角色取用：小控件用 small/medium，卡片用 medium/large，大型容器和按钮用 extraLarge。
+// 形状刻度参考 Local Dream（Expressive 把圆角整体抬高一档）：
+// extraSmall→芯片/提示条 8，small→输入框/菜单 12，medium→普通卡片 16，large→主要卡片 20，extraLarge→弹窗/大面板/主按钮 28。
+// 按组件角色取用，不是所有东西都用同一个大圆角。
 private val M3Shapes = Shapes(
-    extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(16.dp),
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
     extraLarge = RoundedCornerShape(28.dp),
 )
+
+enum class DarkMode(val label: String) { SYSTEM("跟随系统"), LIGHT("浅色"), DARK("深色") }
+
+data class ThemeState(val dynamicColor: Boolean = true, val darkMode: DarkMode = DarkMode.SYSTEM)
+
+/** 外观设置：保存在 SharedPreferences，设置页通过 LocalThemeController 读写。 */
+class ThemeController(initial: ThemeState, private val persist: (ThemeState) -> Unit) {
+    var state by mutableStateOf(initial)
+        private set
+
+    fun update(transform: (ThemeState) -> ThemeState) {
+        val next = transform(state)
+        if (next != state) {
+            state = next
+            persist(next)
+        }
+    }
+}
+
+val LocalThemeController = compositionLocalOf<ThemeController?> { null }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun InkTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
     val context = LocalContext.current
+    val controller = remember {
+        val prefs = context.getSharedPreferences("theme", Context.MODE_PRIVATE)
+        ThemeController(
+            ThemeState(
+                dynamicColor = prefs.getBoolean("dynamic", true),
+                darkMode = DarkMode.entries.getOrElse(prefs.getInt("dark", 0)) { DarkMode.SYSTEM },
+            ),
+        ) { st -> prefs.edit().putBoolean("dynamic", st.dynamicColor).putInt("dark", st.darkMode.ordinal).apply() }
+    }
+    val st = controller.state
+    val dark = when (st.darkMode) {
+        DarkMode.SYSTEM -> isSystemInDarkTheme()
+        DarkMode.LIGHT -> false
+        DarkMode.DARK -> true
+    }
     val scheme = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+        st.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         dark -> FallbackDark
         else -> FallbackLight
     }
-    MaterialExpressiveTheme(
-        colorScheme = scheme,
-        motionScheme = MotionScheme.expressive(),
-        shapes = M3Shapes,
-        content = content,
-    )
+    // 手动选了与系统相反的明暗时，状态栏/导航栏图标颜色要跟着变，否则看不清
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window
+            if (window != null) {
+                val insets = WindowCompat.getInsetsController(window, view)
+                insets.isAppearanceLightStatusBars = !dark
+                insets.isAppearanceLightNavigationBars = !dark
+            }
+        }
+    }
+    CompositionLocalProvider(LocalThemeController provides controller) {
+        MaterialExpressiveTheme(
+            colorScheme = scheme,
+            motionScheme = MotionScheme.expressive(),
+            shapes = M3Shapes,
+            typography = InkTypography,
+            content = content,
+        )
+    }
 }
 
 /**

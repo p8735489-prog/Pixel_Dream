@@ -1,3 +1,14 @@
+## 0.6.1：对齐 Local Dream 的 M3 设计取舍
+
+- **形状**：改为 8 / 12 / 16 / 20 / 28（Expressive 整体抬高一档），按组件角色取用：卡片 20、输入与菜单 12、芯片 8、弹窗/大面板/主按钮 28。
+- **字阶**：自定义 Typography——Display/Headline 用 Bold/SemiBold，Title/Body/Label 保持安静，只有 labelLarge 用 SemiBold；全部是 sp，跟随系统字体缩放。
+- **页面骨架**：除绘画首页外，项目/工具/商店/设置/高级改用 `LargeTopAppBar`（下滑折叠）；卡片统一为 `ElevatedCard`；商店每个模型一张卡片，当前使用的用 secondaryContainer。
+- **加载**：忙碌面板改用 Expressive 的 `LoadingIndicator`。
+- **空状态**：相册空状态改为卡片（图标 + 标题 + 说明）。
+- **外观设置**（高级页）：动态取色开关、深色模式（跟随系统/浅色/深色），手动切换时同步状态栏/导航栏图标明暗。
+
+> 设计参考 Local Dream（CC BY-NC 4.0，https://github.com/xororz/localdream 的作者 xororz）。仅参考其设计取舍，代码为自行实现。
+
 ## 0.6.0：Material 3 Expressive 化
 
 - **主题**：改用 `MaterialExpressiveTheme` + Expressive `MotionScheme`；回退配色补全所有颜色角色（含 surfaceContainer 五级），不再混入基线紫色；形状换回 M3 官方刻度 4/8/12/16/28，大小由组件角色决定，不再全部大圆角。Monet 动态取色保持。
