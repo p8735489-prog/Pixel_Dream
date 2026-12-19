@@ -38,7 +38,11 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+    kotlinOptions {
+        jvmTarget = "17"
+        // M3 Expressive 的 API（MotionScheme、波浪进度条等）目前都标记为实验性，统一在这里声明使用
+        freeCompilerArgs += listOf("-opt-in=androidx.compose.material3.ExperimentalMaterial3ExpressiveApi")
+    }
     buildFeatures { compose = true }
     // 引擎是伪装成 .so 的可执行文件，必须解压到 nativeLibraryDir 才能运行
     packaging { jniLibs { useLegacyPackaging = true } }
