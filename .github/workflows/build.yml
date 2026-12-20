@@ -66,7 +66,7 @@ jobs:
           path: |
             app/src/main/jniLibs
             app/src/main/assets/ditlibs
-          key: engine-v2-${{ env.NIGHTMARE_COMMIT }}
+          key: engine-v3-${{ env.NIGHTMARE_COMMIT }}
 
       - name: 编译引擎
         if: steps.engine.outputs.cache-hit != 'true'
