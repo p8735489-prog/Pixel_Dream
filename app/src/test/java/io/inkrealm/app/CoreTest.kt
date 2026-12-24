@@ -166,7 +166,9 @@ class CoreTest {
         check(kl.env["DIT_MAX_VRAM"] == "2.75" && "--lowram" in kl.args && "all=disk" in kl.args)
         check(kleinWholeBytes(1024, 1024) in 5_800_000_000L..5_900_000_000L)
         // MOSS 的 DiT 空闲内存够就留住
-        check(m8.env["NM_KEEP_DIT"] == "1" && "NM_KEEP_DIT" !in ditLaunch(moss, s4, 12L shl 30, 4_000_000_000L).env)
+        check("NM_KEEP_DIT" !in m8.env)   // v79 以下不保留
+        check(ditLaunch(moss, elite, 16L shl 30, 12L shl 30).env["NM_KEEP_DIT"] == "1")
+        check("NM_KEEP_DIT" !in ditLaunch(moss, elite, 12L shl 30, 7_000_000_000L).env)   // 分段加载时不保留
         check(lowArchOpFilter(73) == "CONV_2D_UPSCALE|CONCAT|SWIGLU|SITU" && lowArchOpFilter(75) == "CONV_2D_UPSCALE|CONCAT")
 
         // Chroma 导入检查点：带 distilled_guidance_layer. 的拒绝

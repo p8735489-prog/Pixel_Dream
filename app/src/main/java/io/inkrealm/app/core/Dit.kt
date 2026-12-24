@@ -162,7 +162,7 @@ fun ditLaunch(
         if (chip.arch in DIT_SKEL_ARCHES) put("GGML_HEXAGON_ARCH", chip.arch.toString())
         putAll(hmxEnv(spec, chip, runOn, int8Hmx, int8Helps))
         // MOSS 的 DiT 不再每张图后丢掉重读（引擎 dit/171）：只在空闲内存放得下 DiT 再加 2.5 GB 时
-        if (spec.family == "moss" && !old && runOn != RunOn.CPU) {
+        if (spec.family == "moss" && budget == null && !old && runOn != RunOn.CPU) {
             val dit = spec.builds.firstOrNull()?.files?.firstOrNull { it.name.startsWith("dit.") }?.bytes ?: 0L
             if (dit > 0 && availBytes >= dit + 2_500_000_000L) put("NM_KEEP_DIT", "1")
         }
