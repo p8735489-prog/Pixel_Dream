@@ -3,10 +3,16 @@ package io.inkrealm.app.core
 // 本文件由脚本从 Nightmare 的 ModelCatalog.kt 提取生成，文件大小用于校验下载完整性。
 
 /** convert 非空表示下载的是 safetensors 源文件（sourceBytes 大小），要在本机转成 bytes 大小的 GGUF。 */
-data class RemoteFile(val url: String, val name: String, val bytes: Long, val sourceBytes: Long = 0L, val convert: String? = null)
+data class RemoteFile(val url: String, val name: String, val bytes: Long, val sourceBytes: Long = 0L, val convert: String? = null,
+                      /** 主地址失败（非取消）时再试的备用地址；同样的字节，同样的大小校验。 */
+                      val fallbackUrl: String? = null)
 
 /** DiT 模型针对不同芯片/内存的一套文件。 */
-data class DitBuild(val minArch: Int, val minRamBytes: Long, val files: List<RemoteFile>)
+/**
+ * noFp16MinArch：没有 NPU fp16 的芯片（8s Gen 3 / 8s Gen 4）可用的更低架构门槛，0 表示不开放。
+ * 上游 Build.noFp16MinArch，目前只有 MOSS 用（走 INT8 矩阵单元路线）。
+ */
+data class DitBuild(val minArch: Int, val minRamBytes: Long, val files: List<RemoteFile>, val noFp16MinArch: Int = 0)
 
 data class DitSpec(
     val id: String,
@@ -99,7 +105,7 @@ object DitCatalog {
                 RemoteFile("https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/Qwen3.5-9B-Q4_0.gguf", "llm.gguf", 5379417312L),
                 RemoteFile("https://huggingface.co/realrebelai/MOSS-Image_GGUFs/resolve/main/MOSS-VAE.safetensors", "vae.safetensors", 249521372L),
                 RemoteFile("https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base/resolve/main/tokenizer/tokenizer.json", "tokenizer.json", 19989325L),
-            )),
+            ), noFp16MinArch = 73),
         )),
         DitSpec("fibo2_dev", "Fibo 2.0 Dev", EngineType.KREA2, "fibo2", 30, 5.0f, listOf(
             DitBuild(75, 10737418240L, listOf(
@@ -155,6 +161,14 @@ object DitCatalog {
                 RemoteFile("https://huggingface.co/Qwen/Qwen3-0.6B-Base/resolve/main/tokenizer.json", "tokenizer.json", 7031645L),
             )),
         ), ownLora = null),
+        DitSpec("anima_turbo_1_2b", "Anima Turbo 1.2b", EngineType.KREA2, "anima_dit", 10, 1.0f, listOf(
+            DitBuild(69, 0L, listOf(
+                RemoteFile("https://huggingface.co/circlestone-labs/Anima/resolve/main/split_files/diffusion_models/anima-turbo-v1.2b.safetensors", "dit.gguf", 2276712576L, sourceBytes = 4182230656L, convert = "anima"),
+                RemoteFile("https://huggingface.co/mradermacher/Qwen3-0.6B-Base-GGUF/resolve/main/Qwen3-0.6B-Base.Q8_0.gguf", "llm.gguf", 639447232L),
+                RemoteFile("https://huggingface.co/circlestone-labs/Anima/resolve/main/split_files/vae/qwen_image_vae.safetensors", "vae.safetensors", 253806246L),
+                RemoteFile("https://huggingface.co/Qwen/Qwen3-0.6B-Base/resolve/main/tokenizer.json", "tokenizer.json", 7031645L),
+            )),
+        ), ownLora = null),
         DitSpec("anima_29b_preview", "Anima 2.9B (preview)", EngineType.KREA2, "anima_dit", 8, 1.0f, listOf(
             DitBuild(69, 0L, listOf(
                 RemoteFile("https://huggingface.co/Gazingstars123/Anima-2.9B/resolve/main/Anima-2.9B-preview-v1.safetensors", "dit.gguf", 3159131808L, sourceBytes = 5843204206L, convert = "anima"),
@@ -178,7 +192,7 @@ object DitCatalog {
                 RemoteFile("https://huggingface.co/realrebelai/MOSS-Image_GGUFs/resolve/main/MOSS-VAE.safetensors", "vae.safetensors", 249521372L),
                 RemoteFile("https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base/resolve/main/tokenizer/tokenizer.json", "tokenizer.json", 19989325L),
                 RemoteFile("https://huggingface.co/lodestones/MOSS-Image-SFT-8-steps-dmd/resolve/f95df83b5e90ae91ea412434b3f9b7f1c8c6314f/lora_latest.safetensors", "lora_latest.safetensors", 1189176800L),
-            )),
+            ), noFp16MinArch = 73),
         ), ownLora = "lora_latest.safetensors"),
         DitSpec("moss_image_4step", "MOSS-Image SFT (4 steps)", EngineType.KREA2, "moss", 4, 1.0f, listOf(
             DitBuild(75, 0L, listOf(
@@ -187,7 +201,7 @@ object DitCatalog {
                 RemoteFile("https://huggingface.co/realrebelai/MOSS-Image_GGUFs/resolve/main/MOSS-VAE.safetensors", "vae.safetensors", 249521372L),
                 RemoteFile("https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base/resolve/main/tokenizer/tokenizer.json", "tokenizer.json", 19989325L),
                 RemoteFile("https://huggingface.co/akhaliq/MOSS-Image-SFT-4-steps/resolve/main/moss_image_sft_4step_v2.0.safetensors", "dmd8.safetensors", 1189176752L),
-            )),
+            ), noFp16MinArch = 73),
         ), ownLora = "dmd8.safetensors"),
         DitSpec("moss_image_base", "MOSS-Image Base (8 steps)", EngineType.KREA2, "moss", 8, 1.0f, listOf(
             DitBuild(75, 0L, listOf(
@@ -196,7 +210,7 @@ object DitCatalog {
                 RemoteFile("https://huggingface.co/realrebelai/MOSS-Image_GGUFs/resolve/main/MOSS-VAE.safetensors", "vae.safetensors", 249521372L),
                 RemoteFile("https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base/resolve/main/tokenizer/tokenizer.json", "tokenizer.json", 19989325L),
                 RemoteFile("https://huggingface.co/lodestones/MOSS-Image-Base-8-steps-dmd/resolve/main/lora.safetensors", "dmd8.safetensors", 1189176800L),
-            )),
+            ), noFp16MinArch = 73),
         ), ownLora = "dmd8.safetensors"),
         DitSpec("fibo2_edit_turbo", "Fibo 2.0 Edit Turbo", EngineType.KREA2, "fibo2", 4, 1.0f, listOf(
             DitBuild(75, 12L shl 30, listOf(
@@ -231,7 +245,7 @@ object DitCatalog {
             DitBuild(75, 0L, listOf(
                 RemoteFile("https://huggingface.co/hum-ma/Wan2.2-TI2V-5B-Turbo-GGUF/resolve/main/Wan2_2-TI2V-5B-Turbo-Q4_0.gguf", "dit.gguf", 3033897696L),
                 RemoteFile("https://huggingface.co/city96/umt5-xxl-encoder-gguf/resolve/main/umt5-xxl-encoder-Q4_K_M.gguf", "umt5.gguf", 3655145312L),
-                RemoteFile("https://raw.githubusercontent.com/madebyollin/taehv/fa579a9a726b0a55951998d73e309bfdf0abd342/safetensors/taew2_2.safetensors", "tae.safetensors", 22848048L),
+                RemoteFile("https://huggingface.co/AbrahamPJ/nightmare-dit-engine/resolve/main/taehv/taew2_2.safetensors", "tae.safetensors", 22848048L, fallbackUrl = "https://raw.githubusercontent.com/madebyollin/taehv/fa579a9a726b0a55951998d73e309bfdf0abd342/safetensors/taew2_2.safetensors"),
             )),
         )),
     )

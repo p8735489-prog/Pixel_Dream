@@ -6,6 +6,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- Android 17：目标 SDK 37 的应用要声明它才能用 NPU（骁龙 8 Elite Gen 6 否则所有 QNN 任务失败）；不是必需，无 NPU 的手机照常安装 -->
+    <uses-feature android:name="android.hardware.npu" android:required="false" />
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"

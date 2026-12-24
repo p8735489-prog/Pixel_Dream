@@ -47,9 +47,9 @@ class CoreTest {
         check(got == listOf("progress" to "{\"step\":1}", "complete" to "{}"))
         // Anima 与 DiT
         check(Catalog.all.count { it.type == EngineType.ANIMA } == 9)
-        check(DitCatalog.all.size == 21)
+        check(DitCatalog.all.size == 22)
         // 需要转换的模型：转换后大小必须小于源文件，且源大小已填
-        for (id in listOf("anima_turbo_1_1", "anima_29b_preview", "iris_3b_turbo")) {
+        for (id in listOf("anima_turbo_1_1", "anima_turbo_1_2b", "anima_29b_preview", "iris_3b_turbo")) {
             val f = DitCatalog.byId(id)!!.builds.first().files.first { it.convert != null }
             check(f.sourceBytes > f.bytes && f.name == "dit.gguf")
         }
@@ -86,6 +86,7 @@ class CoreTest {
         // ⚠ 转换器和清单的大小契约：转换器自己声明的成品字节数必须等于清单里写的大小，
         // 否则每次下载转完都会在最后一步报"转换结果大小不对"。
         check(AnimaGguf.TURBO_11_BYTES == DitCatalog.byId("anima_turbo_1_1")!!.builds.first().files.first { it.convert == "anima" }.bytes)
+        check(AnimaGguf.TURBO_11_BYTES == DitCatalog.byId("anima_turbo_1_2b")!!.builds.first().files.first { it.convert == "anima" }.bytes)
         check(AnimaGguf.ANIMA_29_PREVIEW_BYTES == DitCatalog.byId("anima_29b_preview")!!.builds.first().files.first { it.convert == "anima" }.bytes)
         check(IrisGguf.TURBO_BYTES == DitCatalog.byId("iris_3b_turbo")!!.builds.first().files.first { it.convert == "iris" }.bytes)
         // 清单里用到的每个转换器名字都必须认得，否则下载到一半才报"不认识的转换器"
@@ -103,5 +104,76 @@ class CoreTest {
         check(QnnFiles.bytesFor(g3) == 4_158_224L + 4_125_232L + 13_432_060L + 12_997_844L + 802_632L)
         check(QnnFiles.bytesFor(Chips.describe("MT6989", "Mediatek")) == 0L)
         check(formatBytes(3_753_226_114L) == "3.8 GB" && formatBytes(23_000_000L) == "23 MB")
+
+        // ---- 搬运自 Nightmare 1.6.430 ----
+        // Anima Turbo 1.2b：和 1.1 同一张图，同样的编码器 / VAE / 步数
+        val a11 = DitCatalog.byId("anima_turbo_1_1")!!
+        val a12 = DitCatalog.byId("anima_turbo_1_2b")!!
+        check(a12.family == "anima_dit" && a12.steps == 10 && a12.builds.first().minArch == 69)
+        check(a12.builds.first().files.drop(1).map { it.url } == a11.builds.first().files.drop(1).map { it.url })
+        check(a12.builds.first().files.first().sourceBytes == 4_182_230_656L)
+        // TAEHV 先走 Hugging Face，再回退 GitHub，大小一致
+        val tae = wan.builds.first().files.first { it.name == "tae.safetensors" }
+        check(tae.url.startsWith("https://huggingface.co/") && tae.fallbackUrl!!.startsWith("https://raw.githubusercontent.com/") && tae.bytes == 22_848_048L)
+
+        // 8s Gen 4 / 8s Gen 3：v73、无 fp16；SM8845 是 v81；8s Gen 3 只有 4 MB VTCM
+        val s4 = Chips.describe("SM8735", "QTI")
+        val s3 = Chips.describe("SM8635", "QTI")
+        check(Chips.noFp16(s4) && Chips.noFp16(s3) && !Chips.noFp16(g3))
+        check(Chips.describe("SM8845", "QTI").arch == 81 && s3.vtcmMb == 4 && s4.vtcmMb == 8)
+        // MOSS 只在 8s 系放宽到 v73，普通 8 Gen 2 仍然不行；Iris 在 8s 系被拒；v69 仍不开放
+        val g2 = Chips.describe("SM8550", "QTI")
+        for (id in listOf("moss_image", "moss_image_4step", "moss_image_base", "moss_image_turbo")) {
+            val m = DitCatalog.byId(id)!!
+            check(m.buildFor(s4, 12L shl 30) != null && m.buildFor(s3, 12L shl 30) != null && m.buildFor(g2, 12L shl 30) == null) { id }
+        }
+        check(DitCatalog.byId("iris_3b_turbo")!!.buildFor(s4, 12L shl 30) == null && DitCatalog.byId("iris_3b_turbo")!!.buildFor(g2, 12L shl 30) != null)
+        check(klein.buildFor(s4, 12L shl 30)!!.minArch == 73)
+        check(klein.buildFor(g1, 12L shl 30) == null)
+        // 8s 系：INT8 矩阵单元 + 只留 INT8；MOSS 的解码留在 NPU，其它家族解码放 CPU
+        val moss = DitCatalog.byId("moss_image_turbo")!!
+        val m8 = ditLaunch(moss, s4, 12L shl 30, 12L shl 30)
+        check(m8.env["GGML_HEXAGON_W8A8"] == "1" && m8.env["GGML_HEXAGON_HMX_I8ONLY"] == "1" && "NM_DIT_BACKEND" !in m8.env)
+        check(m8.env["GGML_HEXAGON_OPFILTER"] == "CONCAT|SWIGLU" && m8.env["GGML_HEXAGON_ARCH"] == "73")
+        val k8 = ditLaunch(klein, s4, 12L shl 30, 12L shl 30)
+        check(k8.env["NM_DIT_BACKEND"] == BACKEND_CPU_VAE && k8.env["GGML_HEXAGON_HMX_I8ONLY"] == "1")
+        // 关掉 INT8 矩阵单元：退回关闭矩阵单元的老路线
+        val off = ditLaunch(klein, s4, 12L shl 30, 12L shl 30, int8Hmx = false)
+        check(off.env["GGML_HEXAGON_NHMX"] == "0" && "GGML_HEXAGON_W8A8" !in off.env)
+        // 运行方式：8 Gen 3（v75，有 fp16）上自动 = INT8；选 16 位不开；强制 INT8；CPU 覆盖后端
+        val a = DitCatalog.byId("anima_turbo_1_1")!!
+        check(ditLaunch(moss, g3, 12L shl 30, 12L shl 30).env["GGML_HEXAGON_W8A8"] == "1")
+        check("GGML_HEXAGON_W8A8" !in ditLaunch(moss, g3, 12L shl 30, 12L shl 30, RunOn.NPU).env)
+        check(ditLaunch(a, g3, 12L shl 30, 12L shl 30, RunOn.NPU_INT8).env["GGML_HEXAGON_W8A8"] == "1")
+        check(ditLaunch(a, g3, 12L shl 30, 12L shl 30, RunOn.CPU).env["NM_DIT_BACKEND"] == BACKEND_CPU_ALL)
+        // 没验收过 INT8 的家族（Qwen 2.1）自动模式不开；不支持 INT8 的权重（int8Helps=false）也不开
+        check("GGML_HEXAGON_W8A8" !in ditLaunch(DitCatalog.byId("qwen_image_2_1")!!, elite, 16L shl 30, 12L shl 30).env)
+        check("GGML_HEXAGON_W8A8" !in ditLaunch(moss, g3, 12L shl 30, 12L shl 30, int8Helps = false).env)
+        check(RunOn.fromName("NPU_INT8") == RunOn.NPU_INT8 && RunOn.fromName("乱写") == RunOn.AUTO)
+        // 视频限 4 个 HVX 线程
+        check(ditLaunch(wan, elite, 12L shl 30, 8L shl 30).env["GGML_HEXAGON_NHVX"] == "4")
+        // Krea 2 内存：12GB 机型整个加载要 7.7 + 1.5 GB 空闲，5 GiB 档要 5.4 + 1.5；16GB 机型 7.4 + 2.0 / 4.6 + 2.0
+        val krea = DitCatalog.byId("krea2_turbo")!!
+        check("DIT_MAX_VRAM" !in ditLaunch(krea, elite, 12L shl 30, 9_300_000_000L).env)
+        check(ditLaunch(krea, elite, 12L shl 30, 9_100_000_000L).env["DIT_MAX_VRAM"] == "5")
+        check(ditLaunch(krea, elite, 12L shl 30, 6_800_000_000L).env["DIT_MAX_VRAM"] == "4")
+        check(ditLaunch(krea, elite, 16L shl 30, 6_700_000_000L).env["DIT_MAX_VRAM"] == "5")
+        // Klein 4B：空闲内存放不下整个模型就分段（2.75 GiB）；te=disk 总是开
+        val kl = ditLaunch(klein, elite, 12L shl 30, 7_000_000_000L)
+        check(kl.env["DIT_MAX_VRAM"] == "2.75" && "--lowram" in kl.args && "all=disk" in kl.args)
+        check(kleinWholeBytes(1024, 1024) in 5_800_000_000L..5_900_000_000L)
+        // MOSS 的 DiT 空闲内存够就留住
+        check(m8.env["NM_KEEP_DIT"] == "1" && "NM_KEEP_DIT" !in ditLaunch(moss, s4, 12L shl 30, 4_000_000_000L).env)
+        check(lowArchOpFilter(73) == "CONV_2D_UPSCALE|CONCAT|SWIGLU|SITU" && lowArchOpFilter(75) == "CONV_2D_UPSCALE|CONCAT")
+
+        // Chroma 导入检查点：带 distilled_guidance_layer. 的拒绝
+        check(DitImport.isChroma("{\"distilled_guidance_layer.in_proj.weight\":{}}") && DitImport.chromaProblem("{\"double_blocks.0\":{}}") == null)
+        // fp8：Krea 2 文本融合的逐层权重转 F16（精确），其余 fp8 规则不变
+        check(io.inkrealm.app.convert.Fp8Widen.batchedInput("txtfusion.layerwise_blocks.0.attn.q.weight"))
+        check(io.inkrealm.app.convert.Fp8Widen.actOf("txtfusion.layerwise_blocks.0.w", "F8_E4M3", listOf(2560L, 2560L)) == io.inkrealm.app.convert.Fp8Widen.Act.F16)
+        check(io.inkrealm.app.convert.Fp8Widen.actOf("blocks.0.w", "F8_E4M3", listOf(2560L, 2560L)) == null)
+        val half = io.inkrealm.app.convert.Fp8Widen.toF16(byteArrayOf(0x38, 0x7E.toByte(), 0xB8.toByte(), 0x01))   // E4M3: 1.0, 448, -1.0, 2^-9
+        check(half.size == 8 && half[0] == 0.toByte() && half[1] == 0x3C.toByte() && half[3] == 0x5F.toByte() && half[5] == 0xBC.toByte() && half[6] == 0.toByte() && half[7] == 0x18.toByte())
+        check(io.inkrealm.app.convert.Fp8Widen.grows("{\"txtfusion.layerwise_blocks.0.w\":{\"dtype\":\"F8_E4M3\",\"shape\":[64,64],\"data_offsets\":[0,4096]}}") == 4096L)
     }
 }

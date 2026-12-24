@@ -52,4 +52,30 @@ object DitImport {
             org.json.JSONObject().put("family", family.name).put("type", family.type.flag).toString(),
         )
     }
+
+    /**
+     * Chroma（Chroma1-HD 等）是 FLUX.1 的分支：用 `distilled_guidance_layer.` 换掉 time_in / vector_in / guidance_in，
+     * 所以只剩 FLUX.2 的四个名字，会被误认成 Klein 4B，白拷几个 GB 后启动才崩（上游 GitHub #201）。引擎跑不了，导入时直接拒绝。
+     */
+    fun isChroma(header: String): Boolean = "distilled_guidance_layer." in header
+
+    /** 导入包里的 safetensors 头是 Chroma 时返回提示，否则 null。 */
+    fun chromaProblem(header: String): String? =
+        if (isChroma(header)) "这看起来是 Chroma 检查点，目前引擎跑不了，无法导入" else null
+
+    /** 读 safetensors 文件头的 JSON 文本；不是 safetensors 或头太大（超过 16 MB）返回 null。 */
+    fun safetensorsHeader(file: File): String? = runCatching {
+        file.inputStream().use { input ->
+            val len = ByteArray(8)
+            var got = 0
+            while (got < 8) { val n = input.read(len, got, 8 - got); if (n < 0) return null; got += n }
+            var n = 0L
+            for (i in 7 downTo 0) n = (n shl 8) or (len[i].toLong() and 0xFF)
+            if (n !in 2..(16L shl 20)) return null
+            val buf = ByteArray(n.toInt())
+            var read = 0
+            while (read < buf.size) { val r = input.read(buf, read, buf.size - read); if (r < 0) return null; read += r }
+            String(buf, Charsets.UTF_8)
+        }
+    }.getOrNull()
 }
