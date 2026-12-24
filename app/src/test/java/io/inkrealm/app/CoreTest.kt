@@ -136,7 +136,10 @@ class CoreTest {
         check(m8.env["GGML_HEXAGON_W8A8"] == "1" && m8.env["GGML_HEXAGON_HMX_I8ONLY"] == "1" && "NM_DIT_BACKEND" !in m8.env)
         check(m8.env["GGML_HEXAGON_OPFILTER"] == "CONCAT|SWIGLU" && m8.env["GGML_HEXAGON_ARCH"] == "73")
         val k8 = ditLaunch(klein, s4, 12L shl 30, 12L shl 30)
-        check(k8.env["NM_DIT_BACKEND"] == BACKEND_CPU_VAE && k8.env["GGML_HEXAGON_HMX_I8ONLY"] == "1")
+        check("NM_DIT_BACKEND" !in k8.env && k8.env["GGML_HEXAGON_HMX_I8ONLY"] == "1")
+        // 其它家族（这里用 Anima）解码放 CPU
+        val n8 = ditLaunch(DitCatalog.byId("anima_turbo_1_1")!!, s4, 12L shl 30, 12L shl 30)
+        check(n8.env["NM_DIT_BACKEND"] == BACKEND_CPU_VAE)
         // 关掉 INT8 矩阵单元：退回关闭矩阵单元的老路线
         val off = ditLaunch(klein, s4, 12L shl 30, 12L shl 30, int8Hmx = false)
         check(off.env["GGML_HEXAGON_NHMX"] == "0" && "GGML_HEXAGON_W8A8" !in off.env)
