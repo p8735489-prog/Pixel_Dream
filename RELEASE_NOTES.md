@@ -1,4 +1,3 @@
-# Pixel Dream 0.8.0
+# Pixel Dream 0.8.1
 
-- 可换图标样式：像素（默认）/ Solar / 彩色贴纸 / Material（高级 → 外观）
-- 图标来自 icons-d2：Pixelarticons（MIT）、Solar © 480 Design（CC BY 4.0，经 icons-d2 调整）、withicons（MIT）
+- 桌面图标支持主题图标（莫奈取色），像素风单色图案。需要 Android 13+ 且桌面开启主题图标
