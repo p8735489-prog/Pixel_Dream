@@ -116,3 +116,6 @@ base64 -w0 pixel_dream.jks     # 把输出填进下面的 Secret
 ```
 在仓库 Settings → Secrets and variables → Actions 添加：`PD_KEYSTORE_BASE64`、`PD_STORE_PASSWORD`、`PD_KEY_ALIAS`（填 `Pixel_Dream_Shirakawa`）、`PD_KEY_PASSWORD`。
 没配置时 CI 退回 debug 签名并给出警告。**签名一旦发布就不要再换**，否则新版无法覆盖安装。
+
+## 图标
+经 [icons-d2](https://github.com/godwin159/icons-d2)：Pixelarticons © Gerrit Halfmann（MIT）、Solar © 480 Design（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，有改动）、withicons Sticker © Evergrow（MIT）。完整声明见 ICON_LICENSES.md。

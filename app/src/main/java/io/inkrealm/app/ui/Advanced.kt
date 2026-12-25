@@ -21,7 +21,7 @@ import io.inkrealm.app.core.formatBytes
 import io.inkrealm.app.engine.RunPrefs
 import kotlin.math.roundToInt
 
-const val APP_VERSION = "0.7.2"
+const val APP_VERSION = "0.8.0"
 
 /** 高级设置：内存、预览、保存、运行库、存储、日志。 */
 @Composable
@@ -149,6 +149,18 @@ private fun AppearanceSection() {
                 )
             }
         }
+        Text("图标样式", style = MaterialTheme.typography.bodyLarge)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            IconPack.entries.forEach { pack ->
+                FilterChip(
+                    selected = state.iconPack == pack,
+                    onClick = { controller.update { it.copy(iconPack = pack) } },
+                    label = { Text(pack.label) },
+                    leadingIcon = { pack.Draw(IconKey.DRAW, null, Modifier.size(18.dp)) },
+                )
+            }
+        }
+        Text("图标来自 icons-d2：Pixelarticons（MIT）、Solar © 480 Design（CC BY 4.0）、withicons（MIT）", style = MaterialTheme.typography.bodySmall)
     }
 }
 

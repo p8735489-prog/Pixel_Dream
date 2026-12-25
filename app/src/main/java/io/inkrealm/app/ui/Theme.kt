@@ -92,7 +92,7 @@ private val M3Shapes = Shapes(
 
 enum class DarkMode(val label: String) { SYSTEM("跟随系统"), LIGHT("浅色"), DARK("深色") }
 
-data class ThemeState(val dynamicColor: Boolean = true, val darkMode: DarkMode = DarkMode.SYSTEM)
+data class ThemeState(val dynamicColor: Boolean = true, val darkMode: DarkMode = DarkMode.SYSTEM, val iconPack: IconPack = IconPack.PIXEL)
 
 /** 外观设置：保存在 SharedPreferences，设置页通过 LocalThemeController 读写。 */
 class ThemeController(initial: ThemeState, private val persist: (ThemeState) -> Unit) {
@@ -120,8 +120,9 @@ fun InkTheme(content: @Composable () -> Unit) {
             ThemeState(
                 dynamicColor = prefs.getBoolean("dynamic", true),
                 darkMode = DarkMode.entries.getOrElse(prefs.getInt("dark", 0)) { DarkMode.SYSTEM },
+                iconPack = IconPack.entries.firstOrNull { it.name == prefs.getString("icons", null) } ?: IconPack.PIXEL,
             ),
-        ) { st -> prefs.edit().putBoolean("dynamic", st.dynamicColor).putInt("dark", st.darkMode.ordinal).apply() }
+        ) { st -> prefs.edit().putBoolean("dynamic", st.dynamicColor).putInt("dark", st.darkMode.ordinal).putString("icons", st.iconPack.name).apply() }
     }
     val st = controller.state
     val dark = when (st.darkMode) {
