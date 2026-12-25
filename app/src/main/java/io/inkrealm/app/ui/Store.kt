@@ -51,7 +51,7 @@ fun StorePanel(vm: MainViewModel) {
     val shown = filterStore(entries, query, family, onlyRunnable, installed)
 
     // 行间距由各个 item 自己的 padding 提供
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = LocalBarPadding.current, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item { Box(Modifier.padding(top = 8.dp)) { RuntimeCard(vm) } }
         item {
             OutlinedTextField(
@@ -93,7 +93,7 @@ fun StorePanel(vm: MainViewModel) {
             // 每个模型一张 ElevatedCard；当前使用的用 secondaryContainer（Local Dream 的"选中"配色）
             items(vm.models, key = { "i-" + it.id }) { m ->
                 val current = vm.model?.id == m.id
-                ModelCard(Modifier.animateItem().enterRise().padding(bottom = 10.dp), selected = current) {
+                ModelCard(Modifier.animateItem().padding(bottom = 10.dp), selected = current) {
                 ListItem(
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     headlineContent = { Text(m.label, style = MaterialTheme.typography.titleMedium) },
@@ -113,7 +113,7 @@ fun StorePanel(vm: MainViewModel) {
         }
         item { GroupHeader("可下载（${shown.size}）") }
         itemsIndexed(shown, key = { _, e -> "s-" + e.id }) { i, entry ->
-            Box(Modifier.animateItem().softEnter(i).padding(bottom = 10.dp)) { StoreRow(vm, entry) }
+            Box(Modifier.animateItem().padding(bottom = 10.dp)) { StoreRow(vm, entry) }
         }
         if (shown.isEmpty()) item {
             Text(

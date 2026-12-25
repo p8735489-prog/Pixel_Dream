@@ -8,6 +8,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -18,17 +23,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.filled.AutoFixHigh
-import androidx.compose.material.icons.filled.Collections
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Storefront
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.Collections
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -51,12 +58,12 @@ enum class Panel(val label: String, val icon: ImageVector) {
  * 「高级」不占导航位，从顶栏右上角溢出菜单进入（对应 NiA 顶栏右侧的设置入口）。
  */
 private enum class Dest(val label: String, val icon: ImageVector, val selectedIcon: ImageVector, val panel: Panel?) {
-    DRAW("创作", Icons.Outlined.Palette, Icons.Filled.Palette, null),
-    STORE("商店", Icons.Outlined.Storefront, Icons.Filled.Storefront, Panel.STORE),
-    PROJECTS("图库", Icons.Outlined.Collections, Icons.Filled.Collections, Panel.PROJECTS),
+    DRAW("创作", Icons.Rounded.Palette, Icons.Rounded.Palette, null),
+    STORE("商店", Icons.Rounded.Storefront, Icons.Rounded.Storefront, Panel.STORE),
+    PROJECTS("图库", Icons.Rounded.Collections, Icons.Rounded.Collections, Panel.PROJECTS),
     // 下面两个不占导航位，从右上角菜单进入
-    TOOLS("工具", Icons.Outlined.AutoFixHigh, Icons.Filled.AutoFixHigh, Panel.TOOLS),
-    SETTINGS("设置", Icons.Outlined.Tune, Icons.Filled.Tune, Panel.SETTINGS),
+    TOOLS("工具", Icons.Outlined.AutoFixHigh, Icons.Rounded.AutoFixHigh, Panel.TOOLS),
+    SETTINGS("设置", Icons.Outlined.Tune, Icons.Rounded.Tune, Panel.SETTINGS),
 }
 
 private val navDests = listOf(Dest.DRAW, Dest.STORE, Dest.PROJECTS)
@@ -99,9 +106,14 @@ fun MainScreen(vm: MainViewModel) {
                 onStore = { select(Dest.STORE) },
                 onAdvanced = { advanced = true }, onDest = select, scrollBehavior = scrollBehavior)
         }
+        // 换页时大标题栏复位为展开
+        LaunchedEffect(destIndex, advanced) {
+            collapsingBehavior.state.heightOffset = 0f
+            collapsingBehavior.state.contentOffset = 0f
+        }
         val content: @Composable (PaddingValues, Boolean) -> Unit = { padding, isWide ->
             Box(
-                Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
+                Modifier.fillMaxSize().consumeWindowInsets(padding)
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
             ) {
                 AnimatedContent(
@@ -114,10 +126,16 @@ fun MainScreen(vm: MainViewModel) {
                     },
                     label = "destination",
                 ) { target ->
-                    when {
-                        target == -1 -> PanelContent(Panel.ADVANCED, vm)
-                        Dest.entries[target] == Dest.DRAW -> DrawPage(vm, openPicker, isWide, onStore = { select(Dest.STORE) })
-                        else -> PanelContent(Dest.entries[target].panel!!, vm)
+                    // 离场页面保留自己原来的留白，切换时不会因为顶栏高度变化而跳一下
+                    var frozen by remember { mutableStateOf(padding) }
+                    if (target == (if (advanced) -1 else destIndex)) frozen = padding
+                    CompositionLocalProvider(LocalBarPadding provides frozen) {
+                        when {
+                            target == -1 -> PanelContent(Panel.ADVANCED, vm)
+                            Dest.entries[target] == Dest.DRAW ->
+                                Box(Modifier.padding(frozen)) { DrawPage(vm, openPicker, isWide, onStore = { select(Dest.STORE) }) }
+                            else -> PanelContent(Dest.entries[target].panel!!, vm)
+                        }
                     }
                 }
             }
@@ -133,7 +151,7 @@ fun MainScreen(vm: MainViewModel) {
                             selected = false,
                             enabled = !vm.busy,
                             onClick = { select(Dest.DRAW); vm.randomGenerate() },
-                            icon = { Icon(Icons.Outlined.Shuffle, null) },
+                            icon = { Icon(Icons.Rounded.Shuffle, null) },
                             label = { Text("随机") },
                         )
                         NavigationRailItem(
@@ -160,25 +178,10 @@ fun MainScreen(vm: MainViewModel) {
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 topBar = topBar,
                 bottomBar = {
-                    NavigationBar {
-                        navDests.forEach { d ->
-                            if (d == Dest.STORE) NavigationBarItem(
-                                selected = false,
-                                enabled = !vm.busy,
-                                onClick = { select(Dest.DRAW); vm.randomGenerate() },
-                                icon = { Icon(Icons.Outlined.Shuffle, null) },
-                                label = { Text("随机") },
-                            )
-                            val selected = !advanced && d == dest
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { select(d) },
-                                icon = { Icon(if (selected) d.selectedIcon else d.icon, null) },
-                                label = { Text(d.label) },
-                                alwaysShowLabel = true,
-                            )
-                        }
-                    }
+                    FloatingNavBar(
+                        selected = if (advanced) null else dest, busy = vm.busy, onSelect = select,
+                        onRandom = { select(Dest.DRAW); vm.randomGenerate() },
+                    )
                 },
             ) { padding -> content(padding, false) }
         }
@@ -247,6 +250,8 @@ private fun MainTopBar(
         }
     }
 
+    val veil = MaterialTheme.colorScheme.surface   // 浅色模式下就是白色
+    Box(Modifier.background(Brush.verticalGradient(0f to veil.copy(alpha = 0.90f), 0.55f to veil.copy(alpha = 0.60f), 1f to veil.copy(alpha = 0f)))) {
     if (large) {
         LargeTopAppBar(
             title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -254,8 +259,8 @@ private fun MainTopBar(
             actions = actions,
             scrollBehavior = scrollBehavior,
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-                scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                containerColor = Color.Transparent,
+                scrolledContainerColor = Color.Transparent,
             ),
         )
     } else {
@@ -275,8 +280,39 @@ private fun MainTopBar(
             scrollBehavior = scrollBehavior,
             colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
                 containerColor = Color.Transparent,
-                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                scrolledContainerColor = Color.Transparent,
             ),
         )
+    }
+    }
+}
+
+/** 底部悬空的胶囊 Tab 栏（M3 Expressive 的 HorizontalFloatingToolbar）。 */
+@Composable
+private fun FloatingNavBar(selected: Dest?, busy: Boolean, onSelect: (Dest) -> Unit, onRandom: () -> Unit) {
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 8.dp), contentAlignment = Alignment.Center) {
+        HorizontalFloatingToolbar(expanded = true) {
+            navDests.forEach { d ->
+                if (d == Dest.STORE) NavPill("随机", Icons.Rounded.Shuffle, false, !busy, onRandom)
+                NavPill(d.label, if (d == selected) d.selectedIcon else d.icon, d == selected, true) { onSelect(d) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NavPill(label: String, icon: ImageVector, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val motion = MaterialTheme.motionScheme
+    val scheme = MaterialTheme.colorScheme
+    val container by animateColorAsState(if (selected) scheme.secondaryContainer else Color.Transparent, motion.defaultEffectsSpec(), label = "navPill")
+    val content = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant
+    Column(
+        Modifier.pressScale(0.92f).clip(CircleShape).background(container)
+            .selectable(selected, enabled = enabled, role = Role.Tab, onClick = onClick)
+            .widthIn(min = 68.dp).padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, null, tint = content)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = content)
     }
 }
