@@ -26,7 +26,7 @@ import io.inkrealm.app.core.formatBytes
 import io.inkrealm.app.engine.RunPrefs
 import kotlin.math.roundToInt
 
-const val APP_VERSION = "0.9.0"
+const val APP_VERSION = "0.9.1"
 
 /** 高级设置：内存、预览、保存、运行库、存储、日志。 */
 @Composable
@@ -176,18 +176,6 @@ private fun AppearanceSection() {
         }
         OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }) { Text("导入字体文件（TTF / OTF）") }
         if (fontError) Text("这个文件不是可用的字体", color = MaterialTheme.colorScheme.error)
-        Text("图标样式", style = MaterialTheme.typography.bodyLarge)
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            IconPack.entries.forEach { pack ->
-                FilterChip(
-                    selected = state.iconPack == pack,
-                    onClick = { controller.update { it.copy(iconPack = pack) } },
-                    label = { Text(pack.label) },
-                    leadingIcon = { pack.Draw(IconKey.DRAW, null, Modifier.size(18.dp)) },
-                )
-            }
-        }
-        Text("图标来自 icons-d2：Pixelarticons（MIT）、Solar © 480 Design（CC BY 4.0）、withicons（MIT）", style = MaterialTheme.typography.bodySmall)
     }
 }
 

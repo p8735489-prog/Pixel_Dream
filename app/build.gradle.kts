@@ -12,8 +12,8 @@ android {
         applicationId = "io.inkrealm.app"
         minSdk = 31          // Build.SOC_MODEL 从 Android 12 开始提供
         targetSdk = 35
-        versionCode = 21
-        versionName = "0.9.0"
+        versionCode = 22
+        versionName = "0.9.1"
         ndk { abiFilters += "arm64-v8a" }
     }
     // 签名：密钥库绝不进仓库，只从环境变量（CI 里来自 GitHub Secrets）读取。
