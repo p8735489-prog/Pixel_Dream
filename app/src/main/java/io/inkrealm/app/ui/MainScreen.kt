@@ -24,12 +24,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
-import androidx.compose.material.icons.rounded.AutoFixHigh
-import androidx.compose.material.icons.rounded.Collections
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.Storefront
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -57,13 +51,13 @@ enum class Panel(val label: String, val icon: ImageVector) {
  * 选中项换成实心图标；只有第一个目的地（绘画）有渐变背景，其余页面是纯色底。
  * 「高级」不占导航位，从顶栏右上角溢出菜单进入（对应 NiA 顶栏右侧的设置入口）。
  */
-private enum class Dest(val label: String, val icon: ImageVector, val selectedIcon: ImageVector, val panel: Panel?) {
-    DRAW("创作", Icons.Rounded.Palette, Icons.Rounded.Palette, null),
-    STORE("商店", Icons.Rounded.Storefront, Icons.Rounded.Storefront, Panel.STORE),
-    PROJECTS("图库", Icons.Rounded.Collections, Icons.Rounded.Collections, Panel.PROJECTS),
+private enum class Dest(val label: String, val icon: IconKey, val panel: Panel?) {
+    DRAW("创作", IconKey.DRAW, null),
+    STORE("商店", IconKey.STORE, Panel.STORE),
+    PROJECTS("图库", IconKey.GALLERY, Panel.PROJECTS),
     // 下面两个不占导航位，从右上角菜单进入
-    TOOLS("工具", Icons.Outlined.AutoFixHigh, Icons.Rounded.AutoFixHigh, Panel.TOOLS),
-    SETTINGS("设置", Icons.Outlined.Tune, Icons.Rounded.Tune, Panel.SETTINGS),
+    TOOLS("工具", IconKey.TOOLS, Panel.TOOLS),
+    SETTINGS("设置", IconKey.SETTINGS, Panel.SETTINGS),
 }
 
 private val navDests = listOf(Dest.DRAW, Dest.STORE, Dest.PROJECTS)
@@ -151,13 +145,13 @@ fun MainScreen(vm: MainViewModel) {
                             selected = false,
                             enabled = !vm.busy,
                             onClick = { select(Dest.DRAW); vm.randomGenerate() },
-                            icon = { Icon(Icons.Rounded.Shuffle, null) },
+                            icon = { AppIcon(IconKey.SHUFFLE) },
                             label = { Text("随机") },
                         )
                         NavigationRailItem(
                             selected = !advanced && d == dest,
                             onClick = { select(d) },
-                            icon = { Icon(if (!advanced && d == dest) d.selectedIcon else d.icon, null) },
+                            icon = { AppIcon(d.icon) },
                             label = { Text(d.label) },
                         )
                     }
@@ -216,15 +210,15 @@ private fun MainTopBar(
     val navIcon: @Composable () -> Unit = {
         when {
             advanced -> IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回") }
-            dest == Dest.DRAW -> IconButton(onClick = vm::newCanvas) { Icon(Icons.Outlined.NoteAdd, "新画布") }
+            dest == Dest.DRAW -> IconButton(onClick = vm::newCanvas) { AppIcon(IconKey.NEW, "新画布") }
         }
     }
     val actions: @Composable RowScope.() -> Unit = {
         if (dest == Dest.DRAW && !advanced) {
-            IconButton(onClick = openPicker) { Icon(Icons.Outlined.AddPhotoAlternate, "导入图片") }
+            IconButton(onClick = openPicker) { AppIcon(IconKey.IMPORT, "导入图片") }
         }
         if (!advanced) Box {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "更多") }
+            IconButton(onClick = { menu = true }) { AppIcon(IconKey.MORE, "更多") }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 if (dest == Dest.DRAW) {
                     DropdownMenuItem(
@@ -238,12 +232,12 @@ private fun MainTopBar(
                 }
                 listOf(Dest.TOOLS, Dest.SETTINGS).forEach { d ->
                     DropdownMenuItem(
-                        text = { Text(d.label) }, leadingIcon = { Icon(d.icon, null) },
+                        text = { Text(d.label) }, leadingIcon = { AppIcon(d.icon) },
                         onClick = { menu = false; onDest(d) },
                     )
                 }
                 DropdownMenuItem(
-                    text = { Text("高级") }, leadingIcon = { Icon(Icons.Outlined.Build, null) },
+                    text = { Text("高级") }, leadingIcon = { AppIcon(IconKey.ADVANCED) },
                     onClick = { menu = false; onAdvanced() },
                 )
             }
@@ -293,15 +287,15 @@ private fun FloatingNavBar(selected: Dest?, busy: Boolean, onSelect: (Dest) -> U
     Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 8.dp), contentAlignment = Alignment.Center) {
         HorizontalFloatingToolbar(expanded = true) {
             navDests.forEach { d ->
-                if (d == Dest.STORE) NavPill("随机", Icons.Rounded.Shuffle, false, !busy, onRandom)
-                NavPill(d.label, if (d == selected) d.selectedIcon else d.icon, d == selected, true) { onSelect(d) }
+                if (d == Dest.STORE) NavPill("随机", IconKey.SHUFFLE, false, !busy, onRandom)
+                NavPill(d.label, d.icon, d == selected, true) { onSelect(d) }
             }
         }
     }
 }
 
 @Composable
-private fun NavPill(label: String, icon: ImageVector, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+private fun NavPill(label: String, icon: IconKey, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val motion = MaterialTheme.motionScheme
     val scheme = MaterialTheme.colorScheme
     val container by animateColorAsState(if (selected) scheme.secondaryContainer else Color.Transparent, motion.defaultEffectsSpec(), label = "navPill")
@@ -312,7 +306,7 @@ private fun NavPill(label: String, icon: ImageVector, selected: Boolean, enabled
             .widthIn(min = 68.dp).padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, null, tint = content)
+        CompositionLocalProvider(LocalContentColor provides content) { AppIcon(icon) }
         Text(label, style = MaterialTheme.typography.labelSmall, color = content)
     }
 }

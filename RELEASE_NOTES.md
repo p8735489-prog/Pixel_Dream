@@ -1,6 +1,4 @@
-# Pixel Dream 0.7.2
+# Pixel Dream 0.8.0
 
-- 底部改为悬空胶囊 Tab 栏
-- 顶部半透明白色渐变，内容半透可见
-- 导航图标换成圆角版
-- 修复模型页滑动时卡片空白、跳动
+- 可换图标样式：像素（默认）/ Solar / 彩色贴纸 / Material（高级 → 外观）
+- 图标来自 icons-d2：Pixelarticons（MIT）、Solar © 480 Design（CC BY 4.0，经 icons-d2 调整）、withicons（MIT）
