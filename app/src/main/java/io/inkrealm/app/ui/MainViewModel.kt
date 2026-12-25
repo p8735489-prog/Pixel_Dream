@@ -791,6 +791,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---- 生成 ----
+    /** 底栏「随机」：清掉固定种子，用当前提示词再画一张。 */
+    fun randomGenerate() {
+        if (busy) return
+        seedText = ""
+        generate()
+    }
+
     fun generate() {
         val m = model ?: run { error = "请先在“模型”里下载或导入一个模型"; return }
         if (busy || prompt.isBlank()) return

@@ -6,6 +6,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -28,7 +32,10 @@ import androidx.compose.ui.unit.dp
 
 /** 底部浮动面板：反向提示词、正向提示词、撤销/重做、强度滑块、生成按钮。 */
 @Composable
-fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier) {
+fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier, compact: Boolean = false) {
+    // 手机上默认只露提示词和生成按钮，其余参数点开再看，把高度让给画布
+    var more by rememberSaveable { mutableStateOf(false) }
+    val full = !compact || more
     Surface(
         modifier,
         shape = MaterialTheme.shapes.extraLarge,
@@ -37,6 +44,17 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier) {
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            if (compact) {
+                Text("提示词", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(4.dp))
+                Field(vm.prompt, { vm.prompt = it }, "输入绘画提示词……", 2, false)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { more = !more }) { Text(if (more) "收起参数" else "更多参数") }
+                    Spacer(Modifier.weight(1f))
+                    GenerateButton(vm)
+                }
+            }
+            if (full) Column(if (compact) Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()) else Modifier) {
             // 反向提示词行：左边输入、右边两个小图标（参考图布局）
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
@@ -52,8 +70,10 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier) {
                     Icon(Icons.Outlined.AttachFile, "添加参考图", Modifier.size(20.dp))
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            Field(vm.prompt, { vm.prompt = it }, "描述你想画什么（英文效果更好）", 3, false)
+            if (!compact) {
+                Spacer(Modifier.height(8.dp))
+                Field(vm.prompt, { vm.prompt = it }, "描述你想画什么（英文效果更好）", 3, false)
+            }
             HorizontalDivider(
                 Modifier.padding(vertical = 8.dp),
                 color = MaterialTheme.colorScheme.outlineVariant,
@@ -101,8 +121,11 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier) {
                         label = { Text("重绘") },
                     )
                 }
-                Spacer(Modifier.width(12.dp))
-                GenerateButton(vm)
+                if (!compact) {
+                    Spacer(Modifier.width(12.dp))
+                    GenerateButton(vm)
+                }
+            }
             }
         }
     }

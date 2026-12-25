@@ -21,7 +21,7 @@ import io.inkrealm.app.core.formatBytes
 import io.inkrealm.app.engine.RunPrefs
 import kotlin.math.roundToInt
 
-const val APP_VERSION = "0.7.0"
+const val APP_VERSION = "0.7.1"
 
 /** 高级设置：内存、预览、保存、运行库、存储、日志。 */
 @Composable

@@ -51,12 +51,15 @@ enum class Panel(val label: String, val icon: ImageVector) {
  * 「高级」不占导航位，从顶栏右上角溢出菜单进入（对应 NiA 顶栏右侧的设置入口）。
  */
 private enum class Dest(val label: String, val icon: ImageVector, val selectedIcon: ImageVector, val panel: Panel?) {
-    DRAW("绘画", Icons.Outlined.Palette, Icons.Filled.Palette, null),
-    PROJECTS("项目", Icons.Outlined.Collections, Icons.Filled.Collections, Panel.PROJECTS),
-    TOOLS("工具", Icons.Outlined.AutoFixHigh, Icons.Filled.AutoFixHigh, Panel.TOOLS),
+    DRAW("创作", Icons.Outlined.Palette, Icons.Filled.Palette, null),
     STORE("商店", Icons.Outlined.Storefront, Icons.Filled.Storefront, Panel.STORE),
+    PROJECTS("图库", Icons.Outlined.Collections, Icons.Filled.Collections, Panel.PROJECTS),
+    // 下面两个不占导航位，从右上角菜单进入
+    TOOLS("工具", Icons.Outlined.AutoFixHigh, Icons.Filled.AutoFixHigh, Panel.TOOLS),
     SETTINGS("设置", Icons.Outlined.Tune, Icons.Filled.Tune, Panel.SETTINGS),
 }
+
+private val navDests = listOf(Dest.DRAW, Dest.STORE, Dest.PROJECTS)
 
 @Composable
 fun MainScreen(vm: MainViewModel) {
@@ -94,7 +97,7 @@ fun MainScreen(vm: MainViewModel) {
             MainTopBar(vm, dest, advanced, openPicker,
                 onBack = { advanced = false },
                 onStore = { select(Dest.STORE) },
-                onAdvanced = { advanced = true }, scrollBehavior = scrollBehavior)
+                onAdvanced = { advanced = true }, onDest = select, scrollBehavior = scrollBehavior)
         }
         val content: @Composable (PaddingValues, Boolean) -> Unit = { padding, isWide ->
             Box(
@@ -113,7 +116,7 @@ fun MainScreen(vm: MainViewModel) {
                 ) { target ->
                     when {
                         target == -1 -> PanelContent(Panel.ADVANCED, vm)
-                        Dest.entries[target] == Dest.DRAW -> DrawPage(vm, openPicker, isWide)
+                        Dest.entries[target] == Dest.DRAW -> DrawPage(vm, openPicker, isWide, onStore = { select(Dest.STORE) })
                         else -> PanelContent(Dest.entries[target].panel!!, vm)
                     }
                 }
@@ -125,7 +128,14 @@ fun MainScreen(vm: MainViewModel) {
             Row(Modifier.fillMaxSize()) {
                 NavigationRail {
                     Spacer(Modifier.weight(1f))
-                    Dest.entries.forEach { d ->
+                    navDests.forEach { d ->
+                        if (d == Dest.STORE) NavigationRailItem(
+                            selected = false,
+                            enabled = !vm.busy,
+                            onClick = { select(Dest.DRAW); vm.randomGenerate() },
+                            icon = { Icon(Icons.Outlined.Shuffle, null) },
+                            label = { Text("随机") },
+                        )
                         NavigationRailItem(
                             selected = !advanced && d == dest,
                             onClick = { select(d) },
@@ -151,7 +161,14 @@ fun MainScreen(vm: MainViewModel) {
                 topBar = topBar,
                 bottomBar = {
                     NavigationBar {
-                        Dest.entries.forEach { d ->
+                        navDests.forEach { d ->
+                            if (d == Dest.STORE) NavigationBarItem(
+                                selected = false,
+                                enabled = !vm.busy,
+                                onClick = { select(Dest.DRAW); vm.randomGenerate() },
+                                icon = { Icon(Icons.Outlined.Shuffle, null) },
+                                label = { Text("随机") },
+                            )
                             val selected = !advanced && d == dest
                             NavigationBarItem(
                                 selected = selected,
@@ -176,25 +193,6 @@ fun MainScreen(vm: MainViewModel) {
     }
 }
 
-/** 绘画页：画布 + 提示词面板；平板上右侧常驻设置面板。 */
-@Composable
-private fun DrawPage(vm: MainViewModel, openPicker: () -> Unit, wide: Boolean) {
-    Row(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.weight(1f).fillMaxHeight().imePadding().padding(horizontal = 10.dp, vertical = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            CanvasArea(vm, Modifier.weight(1f).fillMaxWidth())
-            PromptPanel(vm, openPicker, Modifier.then(if (wide) Modifier.widthIn(max = 640.dp) else Modifier.fillMaxWidth()))
-        }
-        if (wide) {
-            Surface(Modifier.width(380.dp).fillMaxHeight(), color = MaterialTheme.colorScheme.surface) {
-                PanelContent(Panel.SETTINGS, vm)
-            }
-        }
-    }
-}
-
 /**
  * 顶栏：
  * · 绘画页（首页，布局保持不变）：透明的居中小标题栏，标题是当前模型名（点开去商店），左边「新画布」，
@@ -205,7 +203,7 @@ private fun DrawPage(vm: MainViewModel, openPicker: () -> Unit, wide: Boolean) {
 @Composable
 private fun MainTopBar(
     vm: MainViewModel, dest: Dest, advanced: Boolean, openPicker: () -> Unit,
-    onBack: () -> Unit, onStore: () -> Unit, onAdvanced: () -> Unit,
+    onBack: () -> Unit, onStore: () -> Unit, onAdvanced: () -> Unit, onDest: (Dest) -> Unit,
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -233,6 +231,12 @@ private fun MainTopBar(
                     DropdownMenuItem(
                         text = { Text("分享") }, leadingIcon = { Icon(Icons.Outlined.Share, null) },
                         enabled = vm.image != null, onClick = { menu = false; vm.share() },
+                    )
+                }
+                listOf(Dest.TOOLS, Dest.SETTINGS).forEach { d ->
+                    DropdownMenuItem(
+                        text = { Text(d.label) }, leadingIcon = { Icon(d.icon, null) },
+                        onClick = { menu = false; onDest(d) },
                     )
                 }
                 DropdownMenuItem(
