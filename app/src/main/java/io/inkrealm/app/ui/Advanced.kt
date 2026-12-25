@@ -1,5 +1,10 @@
 package io.inkrealm.app.ui
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -21,7 +26,7 @@ import io.inkrealm.app.core.formatBytes
 import io.inkrealm.app.engine.RunPrefs
 import kotlin.math.roundToInt
 
-const val APP_VERSION = "0.8.1"
+const val APP_VERSION = "0.9.0"
 
 /** 高级设置：内存、预览、保存、运行库、存储、日志。 */
 @Composable
@@ -149,6 +154,28 @@ private fun AppearanceSection() {
                 )
             }
         }
+        Text("字体", style = MaterialTheme.typography.bodyLarge)
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        var fontError by remember { mutableStateOf(false) }
+        val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) scope.launch {
+                val ok = withContext(Dispatchers.IO) { importFont(context, uri) }
+                fontError = !ok
+                if (ok) controller.update { it.copy(font = FontChoice.CUSTOM, fontStamp = System.currentTimeMillis()) }
+            }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FontChoice.entries.filter { it != FontChoice.CUSTOM || hasCustomFont(context) }.forEach { f ->
+                FilterChip(
+                    selected = state.font == f,
+                    onClick = { controller.update { it.copy(font = f) } },
+                    label = { Text(f.label) },
+                )
+            }
+        }
+        OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }) { Text("导入字体文件（TTF / OTF）") }
+        if (fontError) Text("这个文件不是可用的字体", color = MaterialTheme.colorScheme.error)
         Text("图标样式", style = MaterialTheme.typography.bodyLarge)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             IconPack.entries.forEach { pack ->
