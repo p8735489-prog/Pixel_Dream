@@ -49,6 +49,9 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** 顶栏和浮动底栏占的高度：滚动页面把它加在内容内边距里，内容就能从它们下面滑过。 */
+internal val LocalBarPadding = compositionLocalOf { PaddingValues(0.dp) }
+
 @Composable
 fun PanelContent(panel: Panel, vm: MainViewModel) {
     when (panel) {
@@ -110,7 +113,7 @@ private fun Picker(current: String, options: List<Pair<String, () -> Unit>>) {
 @Composable
 private fun SettingsPanel(vm: MainViewModel) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LocalBarPadding.current).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Section("模型") {
@@ -160,7 +163,7 @@ private fun SettingsPanel(vm: MainViewModel) {
 @Composable
 private fun HistoryPanel(vm: MainViewModel) {
     if (vm.history.isEmpty()) {
-        Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.fillMaxSize().padding(LocalBarPadding.current).padding(16.dp), contentAlignment = Alignment.TopCenter) {
             ElevatedCard(shape = MaterialTheme.shapes.large) {
                 Column(
                     Modifier.padding(24.dp),
@@ -182,7 +185,11 @@ private fun HistoryPanel(vm: MainViewModel) {
     var viewing by rememberSaveable { mutableStateOf<Int?>(null) }
     LazyVerticalGrid(
         GridCells.Adaptive(104.dp), Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp, end = 16.dp,
+            top = LocalBarPadding.current.calculateTopPadding() + 8.dp,
+            bottom = LocalBarPadding.current.calculateBottomPadding() + 8.dp,
+        ),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         itemsIndexed(vm.history, key = { _, f -> f.name }) { index, file -> Thumbnail(file, index) { viewing = index } }
@@ -226,7 +233,7 @@ private fun Thumbnail(file: File, index: Int, onClick: () -> Unit) {
             BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = 4 })
         }
     }
-    Box(Modifier.aspectRatio(1f).softEnter(index).pressScale(0.94f).clip(MaterialTheme.shapes.medium).clickable(onClick = onClick)) {
+    Box(Modifier.aspectRatio(1f).pressScale(0.94f).clip(MaterialTheme.shapes.medium).clickable(onClick = onClick)) {
         bitmap?.let { Image(it.asImageBitmap(), "历史作品", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
     }
 }
