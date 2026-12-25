@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 主题图标（莫奈取色）：像素画框 + 山 + 太阳 + 星光。系统只取形状，颜色跟随壁纸。 -->
+<!-- 主题图标（莫奈取色）：系统只取形状 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-  <group android:scaleX="2.25" android:scaleY="2.25" android:translateX="27" android:translateY="27">
-    <path android:fillColor="#FF000000"
-        android:pathData="M3 5h11v2H3z M3 7h2v12H3z M3 19h16v2H3z M17 10h2v9h-2z M7 9h3v3H7z M5 17h2v-2h2v-2h2v2h2v2h2v-2h2v4H5z M19 1h2v2h2v2h-2v2h-2V5h-2V3h2z" />
+  <group android:scaleX="3.5" android:scaleY="3.5" android:translateX="26" android:translateY="26">
+    <path android:fillColor="#FF000000" android:fillType="evenOdd" android:pathData="M2 2h12v1h1v10h-1v1H2v-1H1V3h1z M4 4h2v1h1v2H6v1H4V7H3V5h1z M2 13v-2h2v-1h1V9h1v1h1v1h1v-1h1V9h1V8h1V7h1v1h1v1h1v4z" />
   </group>
 </vector>
