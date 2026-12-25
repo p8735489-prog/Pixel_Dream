@@ -66,7 +66,7 @@ jobs:
           path: |
             app/src/main/jniLibs
             app/src/main/assets/ditlibs
-          key: engine-v2-${{ env.NIGHTMARE_COMMIT }}
+          key: engine-v3-${{ env.NIGHTMARE_COMMIT }}
 
       - name: 编译引擎
         if: steps.engine.outputs.cache-hit != 'true'
@@ -167,7 +167,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$CAN_SIGN" = "true" ]; then src="$SIGNED_APK"; else src=$(ls app/build/outputs/apk/debug/*.apk | head -1); fi
-          name="PixelDream-$TAG.apk"
+          name="PixelDream-${TAG//\//-}.apk"
           cp "$src" "$name"
           sha256sum "$name" | tee "${name}.sha256"
           echo "file=$name" >> "$GITHUB_OUTPUT"

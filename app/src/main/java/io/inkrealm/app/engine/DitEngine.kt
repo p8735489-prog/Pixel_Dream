@@ -7,11 +7,11 @@ import java.util.zip.ZipInputStream
 
 /** DiT 引擎（libdit_engine.so）首次使用时下载；DSP 端的 skel 文件随 APK 打包。 */
 object DitEngine {
-    private const val TAG_DIR = "dit-engine-abi111-npufail105"
+    private const val TAG_DIR = "dit-engine-abi111-fuse183"
     private const val URL = "https://github.com/AbrahamPaulJ/nightmare-mobile/releases/download/$TAG_DIR/$TAG_DIR.zip"
-    private const val ZIP_BYTES = 23_341_563L
-    private const val SO_BYTES = 56_273_488L
-    private const val SHA = "5dc7794c7c5f68b7fd7f04a5f632ed353091c8f6fbcb76bc5f222357c87c94cd"
+    private const val ZIP_BYTES = 23_450_308L
+    private const val SO_BYTES = 56_481_192L
+    private const val SHA = "972f1476716126428bf3a4df11e8405325c78223baf13d9cb81aa8c77250dc4b"
     private const val FILE = "libdit_engine.so"
 
     suspend fun prepare(context: Context, dir: File, onStatus: (String) -> Unit) {

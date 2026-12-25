@@ -32,7 +32,16 @@ object Fp8Widen {
     private const val E5M2 = "F8_E5M2"
 
     /** What the copy does to one tensor. */
-    internal enum class Act { F32, E4M3 }
+    internal enum class Act { F32, F16, E4M3 }
+
+    /**
+     * ⭐ 引擎用 3 维输入跑的 matmul 权重（Krea 2 文本融合的逐层块 `txtfusion.layerwise_blocks.`）：NPU 的 fp8 内核只收
+     * 第三维为 1 的输入，引擎改转 BF16，而 CPU 没有 fp8 的 dup，直接 abort（上游 Saved #9318，1.6.415）。
+     * F16 能精确容纳全部 E4M3 / E5M2，大小只有 F32 的一半。是名字规则，不是家族规则。
+     */
+    private val BATCHED_INPUT = Regex("""(^|\.)txtfusion\.layerwise_blocks\.""")
+
+    internal fun batchedInput(name: String): Boolean = BATCHED_INPUT.containsMatchIn(name)
 
     /** ⚠ ComfyUI's scaled-fp8 marker: the engine never reads it, so it is left exactly as it was. */
     private const val MARKER = "scaled_fp8"
@@ -52,10 +61,29 @@ object Fp8Widen {
         val matmul = shape.size == 2 && shape[1] % 32 == 0L && shape[1] > 0 && shape[0] >= 32
         return when {
             !matmul -> Act.F32
+            batchedInput(name) -> Act.F16
             dtype == E5M2 -> Act.E4M3
             else -> null
         }
     }
+
+    /** ⭐ 这次拷贝会让文件多出多少字节；0 表示原样拷贝（上游 Fp8Widen.grows，用来先查剩余空间）。 */
+    internal fun grows(headerJson: String): Long = runCatching {
+        val h = JSONObject(headerJson)
+        var grow = 0L
+        var changes = false
+        for (k in h.keys()) {
+            val t = h.optJSONObject(k) ?: continue
+            if (k == "__metadata__" || !t.has("shape")) continue
+            val act = actOf(k, t.optString("dtype"), shapeOf(t)) ?: continue
+            changes = true
+            val o = t.optJSONArray("data_offsets") ?: continue
+            val n = o.optLong(1) - o.optLong(0)
+            grow += when (act) { Act.F32 -> 3 * n; Act.F16 -> n; Act.E4M3 -> 0L }
+        }
+        // 只有 E5M2 的文件不增大但会改变：用 1 字节表示
+        if (changes) maxOf(grow, 1L) else 0L
+    }.getOrDefault(0L)
 
     /**
      * ⭐ Copies a `.safetensors` from [input] to [out], widening what [widens] says. Returns how many tensors it
@@ -116,9 +144,9 @@ object Fp8Widen {
             val (b, e) = t.getJSONArray("data_offsets").let { it.getLong(0) to it.getLong(1) }
             // ⚠ Checked before anything is written: `e < b` made a negative size, and the copy below an array of it.
             if (b < 0 || e < b) throw java.io.IOException("tensor '$name' has a broken place in the file ($b..$e)")
-            val size = if (acts[name] == Act.F32) (e - b) * 4 else e - b
+            val size = when (acts[name]) { Act.F32 -> (e - b) * 4; Act.F16 -> (e - b) * 2; else -> e - b }
             newHeader.put(name, JSONObject().apply {
-                put("dtype", when (acts[name]) { Act.F32 -> "F32"; Act.E4M3 -> F8; null -> t.getString("dtype") })
+                put("dtype", when (acts[name]) { Act.F32 -> "F32"; Act.F16 -> "F16"; Act.E4M3 -> F8; null -> t.getString("dtype") })
                 put("shape", t.getJSONArray("shape"))
                 put("data_offsets", JSONArray().put(at).put(at + size))
             })
@@ -151,6 +179,7 @@ object Fp8Widen {
                     val n = minOf(left, buf.size.toLong()).toInt()
                     if (input.readUpTo(buf, 0, n) != n) throw EOFException("the file ends inside '$name'")
                     if (act == Act.F32) out.write(toF32(buf, n, e5m2))
+                    else if (act == Act.F16) out.write(toF16(buf, n, e5m2))
                     else { for (i in 0 until n) buf[i] = E5M2_TO_E4M3[buf[i].toInt() and 0xFF]; out.write(buf, 0, n) }
                     left -= n
                     read += n
@@ -212,6 +241,31 @@ object Fp8Widen {
                 best.toByte()
             }
         }
+    }
+
+    /** fp16 能精确表示的 float（每个 E4M3 / E5M2 值都是）的 IEEE fp16 位。 */
+    private fun halfBits(v: Float): Int {
+        val bits = java.lang.Float.floatToRawIntBits(v)
+        val sign = (bits ushr 16) and 0x8000
+        if (v.isNaN()) return sign or 0x7E00
+        if (v.isInfinite()) return sign or 0x7C00
+        if (v == 0f) return sign
+        val exp = ((bits ushr 23) and 0xFF) - 127
+        val man = bits and 0x7FFFFF
+        // E5M2 的次正规数（低至 2^-16）在 fp16 里也是次正规数：2^-14 以下要把隐含的 1 移进尾数
+        if (exp < -14) return sign or ((man or 0x800000) ushr (13 + (-14 - exp)))
+        return sign or ((exp + 15) shl 10) or (man ushr 13)
+    }
+
+    private val HALF_E4M3 = ShortArray(256) { halfBits(LUT[it]).toShort() }
+    private val HALF_E5M2 = ShortArray(256) { halfBits(LUT_E5M2[it]).toShort() }
+
+    /** ⭐ fp8 字节（E4M3，[e5m2] 时为 E5M2）转小端 `F16`，精确。 */
+    internal fun toF16(raw: ByteArray, count: Int = raw.size, e5m2: Boolean = false): ByteArray {
+        val dst = ByteBuffer.allocate(count * 2).order(ByteOrder.LITTLE_ENDIAN)
+        val lut = if (e5m2) HALF_E5M2 else HALF_E4M3
+        for (i in 0 until count) dst.putShort(lut[raw[i].toInt() and 0xFF])
+        return dst.array()
     }
 
     /** ⭐ fp8 bytes (E4M3, or E5M2 when [e5m2]) as little-endian `F32`. */

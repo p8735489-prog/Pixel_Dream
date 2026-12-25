@@ -1,6 +1,7 @@
 package io.inkrealm.app.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -13,10 +14,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import io.inkrealm.app.core.Chips
+import io.inkrealm.app.core.RunOn
 import io.inkrealm.app.core.formatBytes
+import io.inkrealm.app.engine.RunPrefs
 import kotlin.math.roundToInt
 
-const val APP_VERSION = "0.6.1"
+const val APP_VERSION = "0.7.0"
 
 /** 高级设置：内存、预览、保存、运行库、存储、日志。 */
 @Composable
@@ -40,6 +45,7 @@ fun AdvancedPanel(vm: MainViewModel) {
                 }
             }
         }
+        RunOnSection(vm)
         AdvSection("生成") {
             SwitchRow("实时预览", "边画边看中间图，会略慢", vm.livePreview) { vm.livePreview = it }
             if (vm.livePreview) {
@@ -141,6 +147,34 @@ private fun AppearanceSection() {
                     onClick = { controller.update { it.copy(darkMode = mode) } },
                     label = { Text(mode.label) },
                 )
+            }
+        }
+    }
+}
+
+/** DiT 模型的运行方式：自动 / NPU 16 位 / NPU INT8 / CPU；8s Gen 3 / 4 另有 INT8 矩阵单元开关。改动在下次生成时重启引擎生效。 */
+@Composable
+private fun RunOnSection(vm: MainViewModel) {
+    val context = LocalContext.current
+    var runOn by remember { mutableStateOf(RunPrefs.runOn(context)) }
+    var int8Hmx by remember { mutableStateOf(RunPrefs.int8Hmx(context)) }
+    AdvSection("运行方式") {
+        Text("只影响 DiT 类模型（FLUX.2、Z-Image、Krea 2、MOSS、Anima 等）；改动会在下次生成时重新加载引擎。", style = MaterialTheme.typography.bodySmall)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            RunOn.entries.forEach { mode ->
+                FilterChip(
+                    selected = runOn == mode,
+                    onClick = { runOn = mode; RunPrefs.setRunOn(context, mode) },
+                    label = { Text(mode.label) },
+                    enabled = !vm.busy,
+                )
+            }
+        }
+        Text(runOn.hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (Chips.noFp16(vm.chip)) {
+            SwitchRow("INT8 矩阵单元", "8s Gen 3 / 8s Gen 4 的 NPU 没有 fp16；关掉会退回更慢的关闭矩阵单元路线", int8Hmx) {
+                int8Hmx = it
+                RunPrefs.setInt8Hmx(context, it)
             }
         }
     }

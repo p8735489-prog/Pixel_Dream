@@ -11,6 +11,7 @@ import io.inkrealm.app.core.DitImport
 import io.inkrealm.app.core.DitSpec
 import io.inkrealm.app.core.ditLaunch
 import io.inkrealm.app.core.QnnFiles
+import io.inkrealm.app.core.RunOn
 import io.inkrealm.app.core.launchCommand
 import java.io.File
 import java.io.IOException
@@ -38,15 +39,21 @@ class Backend(private val context: Context) {
     /** auto 按内存自动判断；on 强制分段加载；off 关闭（Anima 例外，始终分段）。 */
     @Volatile var lowRamMode = "auto"
 
+    /** DiT 的运行方式和 8s 系 INT8 开关：高级页写在 [RunPrefs]，这里每次启动时读。 */
+    private val runOn: RunOn get() = RunPrefs.runOn(context)
+    private val int8Hmx: Boolean get() = RunPrefs.int8Hmx(context)
+
     val ramBytes: Long get() = memory().totalMem
 
     private fun memory() = ActivityManager.MemoryInfo().also {
         (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it)
     }
 
+    private fun launchKey(model: InstalledModel) = "${model.id}|${runOn.name}|$int8Hmx"
+
     /** 确保引擎正以指定模型运行；模型没变就直接复用。 */
     suspend fun ensure(model: InstalledModel, onStatus: (String) -> Unit): Session = withContext(Dispatchers.IO) {
-        session?.let { if (key == model.id && process?.isAlive == true) return@withContext it }
+        session?.let { if (key == launchKey(model) && process?.isAlive == true) return@withContext it }
         stop()
         stopUpscaler()   // NPU 同一时刻只给一个进程用
         val nativeDir = context.applicationInfo.nativeLibraryDir
@@ -73,7 +80,7 @@ class Backend(private val context: Context) {
             ditFamily = spec.family
             DitEngine.prepare(context, libDir!!, onStatus)
             onStatus("正在加载 ${model.label}…")
-            ditLaunch(spec, chip, mem.totalMem, mem.availMem)
+            ditLaunch(spec, chip, mem.totalMem, mem.availMem, runOn, int8Hmx)
         } else {
             null
         }
@@ -131,7 +138,7 @@ class Backend(private val context: Context) {
             }
             if (healthy(s)) {
                 session = s
-                key = model.id
+                key = launchKey(model)
                 return@withContext s
             }
             delay(500)

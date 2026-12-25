@@ -61,6 +61,8 @@ object Chips {
         "SM8650" to 75, "SM8650P" to 75,
         "SM8750" to 79, "SM8750P" to 79,
         "SM8850" to 81, "SM8850P" to 81,
+        // 8 Gen 5：上游实测三次均为 v81（DeviceProbe.SOC_TO_ARCH）；不入表时按部件号会掉到 v68 最低档
+        "SM8845" to 81,
         "SM8975" to 85,
         "SM8735" to 73, "SM8635" to 73, "SM7675" to 73,
     )
@@ -75,9 +77,20 @@ object Chips {
         val qualcomm = soc in ARCH || manufacturer.uppercase().let { "QUALCOMM" in it || it == "QTI" }
         // 表里没有的骁龙按最低档处理：宁可慢，也不能加载不兼容的模型
         val arch = ARCH[soc] ?: if (qualcomm) 68 else 0
-        val vtcm = if (soc in VTCM_8MB) 8 else if (qualcomm) 2 else 0
+        val vtcm = if (soc in VTCM_8MB) 8 else if (soc in VTCM_4MB) 4 else if (qualcomm) 2 else 0
         return Chip(soc, arch, vtcm, qualcomm)
     }
+
+    /** 只有 4 MB VTCM 的芯片（8s Gen 3，实测）：高于 min 档的 2，低于 8gen2 档的 8。上游 SOC_HAS_4MB_VTCM。 */
+    private val VTCM_4MB = setOf("SM8635")
+
+    /**
+     * NPU 没有 fp16 执行单元的芯片：8s Gen 4 / 8s Gen 3（都是 v73）。
+     * 它们的 DiT 走 INT8 矩阵单元路线；上游 DeviceProbe.NO_FP16_SOCS / DIT_NO_HMX_SOCS。
+     */
+    val NO_FP16_SOCS = mapOf("SM8735" to "8s Gen 4", "SM8635" to "8s Gen 3")
+
+    fun noFp16(chip: Chip): Boolean = chip.qualcomm && chip.soc in NO_FP16_SOCS
 
     fun isKnown(chip: Chip): Boolean = chip.soc in ARCH
 }

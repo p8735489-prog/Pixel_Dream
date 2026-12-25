@@ -109,10 +109,10 @@ class ModelStore(private val context: Context) {
         build.files.forEachIndexed { index, file ->
             val target = File(dir, file.name)
             if (file.convert == null) {
-                Downloader.fetch(file.url, target, file.bytes) { onProgress(before + it, total, index, build.files.size) }
+                fetchWithFallback(file, target, file.bytes) { onProgress(before + it, total, index, build.files.size) }
             } else if (target.length() != file.bytes || Downloader.looksBlank(target)) {
                 val src = File(dir, file.name + ".src")
-                Downloader.fetch(file.url, src, file.sourceBytes) { onProgress(before + it, total, index, build.files.size) }
+                fetchWithFallback(file, src, file.sourceBytes) { onProgress(before + it, total, index, build.files.size) }
                 val conv = converterFor(file.convert) ?: throw IOException("不认识的转换器 ${file.convert}")
                 val tmp = File(dir, file.name + ".tmp")
                 try {
@@ -128,6 +128,17 @@ class ModelStore(private val context: Context) {
             onProgress(before, total, index, build.files.size)
         }
         File(dir, MARKER).writeText(spec.type.flag)
+    }
+
+    /** 主地址失败就换备用地址（TAEHV：先 Hugging Face，国内能走镜像，再回退 GitHub）；取消不算失败，不重试。 */
+    private suspend fun fetchWithFallback(file: RemoteFile, dest: File, bytes: Long, onProgress: (Long) -> Unit) {
+        try {
+            Downloader.fetch(file.url, dest, bytes, null, onProgress)
+        } catch (e: IOException) {
+            val alt = file.fallbackUrl ?: throw e
+            if (!coroutineContext.isActive) throw e
+            Downloader.fetch(alt, dest, bytes, null, onProgress)
+        }
     }
 
     /** 导入本地 zip（Local Dream / Nightmare 通用的模型打包格式）。 */
@@ -161,6 +172,10 @@ class ModelStore(private val context: Context) {
             }
             val missing = DitImport.missing(tmp.list().orEmpty().toSet(), family)
             if (missing.isNotEmpty()) throw IOException("这个包里缺少：${missing.joinToString("、")}")
+            // Chroma 长得像 FLUX.2，不拦的话会拷完才在启动时崩
+            File(tmp, "dit.safetensors").takeIf { it.isFile }?.let { f ->
+                DitImport.safetensorsHeader(f)?.let { h -> DitImport.chromaProblem(h)?.let { throw IOException(it) } }
+            }
             File(tmp, MARKER).writeText(family.type.flag)
             DitImport.writeMarker(tmp, family)
             val dst = File(root, id).apply { deleteRecursively() }
