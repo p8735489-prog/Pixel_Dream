@@ -92,7 +92,9 @@ private val M3Shapes = Shapes(
 
 enum class DarkMode(val label: String) { SYSTEM("跟随系统"), LIGHT("浅色"), DARK("深色") }
 
-data class ThemeState(val dynamicColor: Boolean = true, val darkMode: DarkMode = DarkMode.SYSTEM, val iconPack: IconPack = IconPack.PIXEL)
+data class ThemeState(val dynamicColor: Boolean = true, val darkMode: DarkMode = DarkMode.SYSTEM, val iconPack: IconPack = IconPack.PIXEL,
+    val font: FontChoice = FontChoice.SYSTEM, val fontStamp: Long = 0L,   // 换了导入的字体时变一下，触发重新加载
+)
 
 /** 外观设置：保存在 SharedPreferences，设置页通过 LocalThemeController 读写。 */
 class ThemeController(initial: ThemeState, private val persist: (ThemeState) -> Unit) {
@@ -121,10 +123,12 @@ fun InkTheme(content: @Composable () -> Unit) {
                 dynamicColor = prefs.getBoolean("dynamic", true),
                 darkMode = DarkMode.entries.getOrElse(prefs.getInt("dark", 0)) { DarkMode.SYSTEM },
                 iconPack = IconPack.entries.firstOrNull { it.name == prefs.getString("icons", null) } ?: IconPack.PIXEL,
+                font = FontChoice.entries.firstOrNull { it.name == prefs.getString("font", null) } ?: FontChoice.SYSTEM,
             ),
-        ) { st -> prefs.edit().putBoolean("dynamic", st.dynamicColor).putInt("dark", st.darkMode.ordinal).putString("icons", st.iconPack.name).apply() }
+        ) { st -> prefs.edit().putBoolean("dynamic", st.dynamicColor).putInt("dark", st.darkMode.ordinal).putString("icons", st.iconPack.name).putString("font", st.font.name).apply() }
     }
     val st = controller.state
+    val typography = remember(st.font, st.fontStamp) { InkTypography.withFont(fontFamilyFor(context, st.font)) }
     val dark = when (st.darkMode) {
         DarkMode.SYSTEM -> isSystemInDarkTheme()
         DarkMode.LIGHT -> false
@@ -153,7 +157,7 @@ fun InkTheme(content: @Composable () -> Unit) {
             colorScheme = scheme,
             motionScheme = MotionScheme.expressive(),
             shapes = M3Shapes,
-            typography = InkTypography,
+            typography = typography,
             content = content,
         )
     }

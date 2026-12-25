@@ -119,3 +119,6 @@ base64 -w0 pixel_dream.jks     # 把输出填进下面的 Secret
 
 ## 图标
 经 [icons-d2](https://github.com/godwin159/icons-d2)：Pixelarticons © Gerrit Halfmann（MIT）、Solar © 480 Design（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，有改动）、withicons Sticker © Evergrow（MIT）。完整声明见 ICON_LICENSES.md。
+
+## 字体
+内置 [缝合像素字体](https://github.com/TakWolf/fusion-pixel-font) 和 [思源宋体](https://github.com/adobe-fonts/source-han-serif)，均为 SIL OFL 1.1，许可见 licenses/。
