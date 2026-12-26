@@ -21,8 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalContentColor
 import io.inkrealm.app.ui.liquid.GlassParams
-import top.yukonga.miuix.kmp.theme.ColorSchemeMode
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
@@ -67,7 +65,7 @@ enum class ProgressStyle(val label: String) { WAVY("波浪"), LINEAR("直线"), 
 enum class DarkMode(val label: String) { SYSTEM("跟随系统"), LIGHT("浅色"), DARK("深色") }
 
 /** 界面风格。 */
-enum class UiStyle(val label: String) { M3E("Material 3 Expressive"), GLASS("液态玻璃"), MIUIX("Miuix") }
+enum class UiStyle(val label: String) { M3E("Material 3 Expressive"), GLASS("liquid glass") }
 
 data class ThemeState(
     val ui: UiStyle = UiStyle.M3E, val glass: GlassParams = GlassParams(),
@@ -150,35 +148,39 @@ fun InkTheme(content: @Composable () -> Unit) {
             }
         }
     }
-    // 始终套着 MiuixTheme，只换配色：按风格分两条组合分支的话，切换时整棵界面树会重建、状态全丢
-    val seed = st.palette.seed?.let { Color(it) }
-    val miuix = remember(seed, dark) {
-        top.yukonga.miuix.kmp.theme.ThemeController(ColorSchemeMode.MonetSystem, keyColor = seed, isDark = dark)
-    }
+    val scheme = if (st.ui == UiStyle.GLASS) iosScheme(dark) else baseScheme
     CompositionLocalProvider(LocalThemeController provides controller) {
-        MiuixTheme(controller = miuix) {
-            val m = MiuixTheme.colorScheme
-            val scheme = if (st.ui != UiStyle.MIUIX) baseScheme else baseScheme.copy(
-                primary = m.primary, onPrimary = m.onPrimary,
-                primaryContainer = m.primaryContainer, onPrimaryContainer = m.onPrimaryContainer,
-                secondaryContainer = m.secondaryContainer, onSecondaryContainer = m.onSecondaryContainer,
-                background = m.background, onBackground = m.onBackground,
-                surface = m.surface, onSurface = m.onSurface, onSurfaceVariant = m.onSurfaceVariantSummary,
-                surfaceContainerLow = m.surfaceContainer, surfaceContainer = m.surfaceContainer,
-                surfaceContainerHigh = m.surfaceContainerHigh, surfaceContainerHighest = m.surfaceContainerHighest,
-                outline = m.outline, outlineVariant = m.dividerLine, error = m.error,
-            )
-            MaterialExpressiveTheme(
-                colorScheme = scheme,
-                motionScheme = MotionScheme.expressive(),
-                shapes = remember(st.corner) { shapesFor(st.corner) },
-                typography = typography,
-            ) {
-                // 根上给默认文字颜色：不在 Surface 里的文字否则一直是黑色，深色模式看不见
-                CompositionLocalProvider(LocalContentColor provides scheme.onSurface, content = content)
-            }
+        MaterialExpressiveTheme(
+            colorScheme = scheme,
+            motionScheme = MotionScheme.expressive(),
+            shapes = remember(st.corner) { shapesFor(st.corner) },
+            typography = typography,
+        ) {
+            // 根上给默认文字颜色：不在 Surface 里的文字否则一直是黑色，深色模式看不见
+            CompositionLocalProvider(LocalContentColor provides scheme.onSurface, content = content)
         }
     }
+}
+
+/** liquid glass 固定用 iOS 系统色：纯白 / 纯黑底、灰色分组面、系统蓝。 */
+private fun iosScheme(dark: Boolean): androidx.compose.material3.ColorScheme {
+    val blue = Color(if (dark) 0xFF0A84FF else 0xFF007AFF)
+    val bg = Color(if (dark) 0xFF000000 else 0xFFFFFFFF)
+    val text = Color(if (dark) 0xFFFFFFFF else 0xFF000000)
+    val gray = Color(0xFF8E8E93)
+    val g1 = Color(if (dark) 0xFF1C1C1E else 0xFFF2F2F7)
+    val g2 = Color(if (dark) 0xFF2C2C2E else 0xFFE5E5EA)
+    val g3 = Color(if (dark) 0xFF3A3A3C else 0xFFD1D1D6)
+    val base = if (dark) darkColorScheme() else lightColorScheme()
+    return base.copy(
+        primary = blue, onPrimary = Color.White, primaryContainer = blue, onPrimaryContainer = Color.White,
+        secondary = blue, onSecondary = Color.White, secondaryContainer = g2, onSecondaryContainer = text,
+        tertiary = blue, onTertiary = Color.White, tertiaryContainer = g2, onTertiaryContainer = text,
+        background = bg, onBackground = text, surface = bg, onSurface = text, surfaceVariant = g1, onSurfaceVariant = gray,
+        surfaceContainerLowest = bg, surfaceContainerLow = g1, surfaceContainer = g1, surfaceContainerHigh = g1,
+        surfaceContainerHighest = g2, surfaceTint = bg, outline = gray, outlineVariant = g3,
+        error = Color(if (dark) 0xFFFF453A else 0xFFFF3B30), inverseSurface = text, inverseOnSurface = bg,
+    )
 }
 
 /**

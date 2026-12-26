@@ -198,11 +198,10 @@ private fun Choice(label: String, selected: Boolean, onClick: () -> Unit) {
         shape = shape,
         color = when {
             backdrop != null -> if (selected) c.primary.copy(alpha = 0.25f) else Color.Transparent
-            style == UiStyle.MIUIX -> c.surfaceContainer
             selected -> c.primaryContainer
             else -> c.surfaceContainer
         },
-        contentColor = if (style == UiStyle.MIUIX && selected) c.primary else c.onSurface,
+        contentColor = c.onSurface,
     ) {
         Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)

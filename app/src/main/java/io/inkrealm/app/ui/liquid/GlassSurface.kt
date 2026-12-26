@@ -1,5 +1,7 @@
 package io.inkrealm.app.ui.liquid
 
+import com.kyant.backdrop.highlight.Highlight
+
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.takeOrElse
 
@@ -16,11 +18,12 @@ import com.kyant.backdrop.effects.colorControls
 
 /** 把一块区域画成液态玻璃。折射需要 Android 13+，更低版本由库自动只保留模糊。 */
 @Composable
-fun Modifier.glass(backdrop: Backdrop, params: GlassParams, shape: Shape, minOpacity: Float = 0f, color: Color = Color.Unspecified): Modifier {
+fun Modifier.glass(backdrop: Backdrop, params: GlassParams, shape: Shape, minOpacity: Float = 0f, color: Color = Color.Unspecified, edge: Boolean = true): Modifier {
     val tint = color.takeOrElse { MaterialTheme.colorScheme.surfaceContainer }.copy(alpha = params.opacity.coerceAtLeast(minOpacity))
     return drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
+        highlight = if (edge) ({ Highlight.Default }) else null,
         effects = {
             colorControls(saturation = params.saturation)
             blur(params.blur.dp.toPx())
