@@ -21,10 +21,11 @@ private val style @Composable get() = LocalThemeController.current?.state?.ui ?:
 
 /** 跟随界面风格的滑块。 */
 @Composable
-fun ThemedSlider(value: Float, onChange: (Float) -> Unit, range: ClosedFloatingPointRange<Float>, modifier: Modifier = Modifier) {
-    when (style) {
-        UiStyle.M3E -> Slider(value, onChange, modifier, valueRange = range)
-        UiStyle.MIUIX -> MiuixSlider(value, onChange, modifier, valueRange = range)
+fun ThemedSlider(value: Float, onChange: (Float) -> Unit, range: ClosedFloatingPointRange<Float>, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    // 液态玻璃滑块没有禁用态，禁用时退回 M3
+    when (if (style == UiStyle.GLASS && !enabled) UiStyle.M3E else style) {
+        UiStyle.M3E -> Slider(value, onChange, modifier, enabled = enabled, valueRange = range)
+        UiStyle.MIUIX -> MiuixSlider(value, onChange, modifier, enabled = enabled, valueRange = range)
         UiStyle.GLASS -> {
             val under = MaterialTheme.colorScheme.surfaceContainer
             // raw 记手指的连续位置：调用方会取整时，慢慢拖也不会卡在原地

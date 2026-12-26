@@ -104,8 +104,7 @@ fun StorePanel(vm: MainViewModel) {
                             if (!current) AppTonalButton(onClick = { vm.select(m) }, enabled = !vm.busy) { Text(tr("使用")) }
                             AppTextButton(
                                 onClick = { vm.delete(m) }, enabled = !vm.busy,
-                                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                            ) { Text(tr("删除")) }
+                            ) { Text(tr("删除"), color = MaterialTheme.colorScheme.error) }
                         }
                     },
                 )
