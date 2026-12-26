@@ -50,7 +50,7 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier, c
                 Spacer(Modifier.height(4.dp))
                 Field(vm.prompt, { vm.prompt = it }, tr("输入绘画提示词……"), 2, false)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { more = !more }) { Text(if (more) tr("收起参数") else tr("更多参数")) }
+                    AppTextButton(onClick = { more = !more }) { Text(if (more) tr("收起参数") else tr("更多参数")) }
                     Spacer(Modifier.weight(1f))
                     GenerateButton(vm)
                 }
@@ -89,8 +89,8 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier, c
                     Icon(Icons.AutoMirrored.Outlined.Redo, tr("重做"))
                 }
                 // 强度只在图生图时有意义
-                Slider(
-                    value = vm.strength, onValueChange = { vm.strength = it }, valueRange = 0.05f..1f,
+                ThemedSlider(
+                    value = vm.strength, onChange = { vm.strength = it }, range = 0.05f..1f,
                     enabled = vm.useAsReference && vm.image != null, modifier = Modifier.weight(1f),
                 )
                 Text(
@@ -106,13 +106,13 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier, c
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    FilterChip(
+                    AppFilterChip(
                         selected = vm.useAsReference && vm.image != null,
                         enabled = vm.image != null,
                         onClick = { vm.useAsReference = !vm.useAsReference },
                         label = { Text(tr("图生图")) },
                     )
-                    FilterChip(
+                    AppFilterChip(
                         selected = vm.maskMode,
                         enabled = vm.image != null && !vm.busy,
                         onClick = {

@@ -63,9 +63,9 @@ fun StorePanel(vm: MainViewModel) {
         }
         item {
             Row(Modifier.padding(top = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(family == null, { family = null }, label = { Text(tr("全部")) })
+                AppFilterChip(family == null, { family = null }, label = { Text(tr("全部")) })
                 Family.entries.forEach { f ->
-                    FilterChip(family == f, { family = if (family == f) null else f }, label = { Text(tr(f.label)) })
+                    AppFilterChip(family == f, { family = if (family == f) null else f }, label = { Text(tr(f.label)) })
                 }
             }
         }
@@ -76,14 +76,14 @@ fun StorePanel(vm: MainViewModel) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(tr("只看本机能跑的"), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                Switch(onlyRunnable, null)
+                ThemedSwitch(onlyRunnable) { onlyRunnable = it }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(
+                AppOutlinedButton(
                     onClick = { importer.launch(arrayOf("application/zip")) },
                     enabled = vm.downloadingId == null,
                 ) { Text(if (vm.downloadingId == "import") tr("正在导入…") else tr("导入本地 zip")) }
-                OutlinedButton(
+                AppOutlinedButton(
                     onClick = { pickingDit = true },
                     enabled = vm.downloadingId == null,
                 ) { Text(tr("导入 DiT")) }
@@ -101,8 +101,8 @@ fun StorePanel(vm: MainViewModel) {
                     supportingContent = { Text(if (current) tr("当前使用 · {0}", m.type.flag) else m.type.flag) },
                     trailingContent = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (!current) FilledTonalButton(onClick = { vm.select(m) }, enabled = !vm.busy) { Text(tr("使用")) }
-                            TextButton(
+                            if (!current) AppTonalButton(onClick = { vm.select(m) }, enabled = !vm.busy) { Text(tr("使用")) }
+                            AppTextButton(
                                 onClick = { vm.delete(m) }, enabled = !vm.busy,
                                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                             ) { Text(tr("删除")) }
@@ -126,7 +126,7 @@ fun StorePanel(vm: MainViewModel) {
     }
 
     if (pickingDit) {
-        AlertDialog(
+        AppAlertDialog(
             onDismissRequest = { pickingDit = false },
             title = { Text(tr("这个 DiT 模型属于哪个家族？")) },
             text = {
@@ -137,7 +137,7 @@ fun StorePanel(vm: MainViewModel) {
                     )
                     Spacer(Modifier.height(8.dp))
                     DitFamily.entries.forEach { f ->
-                        TextButton(
+                        AppTextButton(
                             onClick = {
                                 pickingDit = false
                                 pendingFamily = f
@@ -148,7 +148,7 @@ fun StorePanel(vm: MainViewModel) {
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { pickingDit = false }) { Text(tr("取消")) } },
+            confirmButton = { AppTextButton(onClick = { pickingDit = false }) { Text(tr("取消")) } },
         )
     }
 }
@@ -177,9 +177,9 @@ private fun StoreRow(vm: MainViewModel, e: StoreEntry) {
         },
         trailingContent = {
             if (active) {
-                OutlinedButton(onClick = vm::cancelDownload) { Text(tr("暂停")) }
+                AppOutlinedButton(onClick = vm::cancelDownload) { Text(tr("暂停")) }
             } else {
-                FilledTonalButton(
+                AppTonalButton(
                     onClick = {
                         if (e.family == Family.DIT || e.family == Family.VIDEO) DitCatalog.byId(e.id)?.let(vm::downloadDit)
                         else Catalog.byId(e.id)?.let(vm::download)

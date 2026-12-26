@@ -55,7 +55,7 @@ fun AppearancePanel() {
     @Composable
     fun <T> Chips(options: List<T>, selected: T, label: (T) -> String, onPick: (T) -> Unit) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            options.forEach { o -> FilterChip(o == selected, { onPick(o) }, label = { Text(label(o)) }) }
+            options.forEach { o -> AppFilterChip(o == selected, { onPick(o) }, label = { Text(label(o)) }) }
         }
     }
 
@@ -86,7 +86,7 @@ fun AppearancePanel() {
                     ThemedSwitch(g.dispersion) { v -> controller.update { it.copy(glass = it.glass.copy(dispersion = v)) } }
                 }
                 if (android.os.Build.VERSION.SDK_INT < 33) Text(tr("折射需要 Android 13 以上，本机只显示模糊"))
-                TextButton(onClick = { controller.update { it.copy(glass = io.inkrealm.app.ui.liquid.GlassParams()) } }) { Text(tr("恢复默认")) }
+                AppTextButton(onClick = { controller.update { it.copy(glass = io.inkrealm.app.ui.liquid.GlassParams()) } }) { Text(tr("恢复默认")) }
             }
         }
         val context0 = LocalContext.current
@@ -123,14 +123,14 @@ fun AppearancePanel() {
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FontChoice.entries.filter { it != FontChoice.CUSTOM || hasCustomFont(context) }.forEach { f ->
-                FilterChip(
+                AppFilterChip(
                     selected = state.font == f,
                     onClick = { controller.update { it.copy(font = f) } },
                     label = { Text(tr(f.label)) },
                 )
             }
         }
-        OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }) { Text(tr("导入字体文件（TTF / OTF）")) }
+        AppOutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }) { Text(tr("导入字体文件（TTF / OTF）")) }
         if (fontError) Text(tr("这个文件不是可用的字体"), color = MaterialTheme.colorScheme.error)
         }
     }

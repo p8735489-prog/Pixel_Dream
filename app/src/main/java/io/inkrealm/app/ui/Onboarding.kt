@@ -24,6 +24,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import io.inkrealm.app.ui.liquid.glass
+import io.inkrealm.app.ui.liquid.GlassParams
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -49,45 +57,58 @@ fun Onboarding(vm: MainViewModel, onDone: () -> Unit) {
     BackHandler(enabled = page > 0) { page-- }
     val accent = MaterialTheme.colorScheme.primary
     val bg = MaterialTheme.colorScheme.surface
-    Box(
-        Modifier.fillMaxSize().background(bg)
-            .background(Brush.linearGradient(0f to Color.Transparent, 0.62f to Color.Transparent, 1f to accent.copy(alpha = 0.55f))),
-    ) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 28.dp)) {
-            AnimatedContent(
-                page, Modifier.weight(1f).fillMaxWidth(), label = "onboarding",
-                transitionSpec = {
-                    val dir = if (targetState > initialState) 1 else -1
-                    (slideInHorizontally { it / 3 * dir } + fadeIn()) togetherWith (slideOutHorizontally { -it / 3 * dir } + fadeOut())
-                },
-            ) { p ->
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                    Spacer(Modifier.height(48.dp))
-                    when (p) {
-                        0 -> Welcome()
-                        1 -> Language()
-                        2 -> Runtime(vm)
-                        else -> Finished()
+    val backdrop = rememberLayerBackdrop()
+    val glass = uiStyle() == UiStyle.GLASS
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.fillMaxSize().then(if (glass) Modifier.layerBackdrop(backdrop) else Modifier).background(bg)
+                .background(Brush.linearGradient(0f to Color.Transparent, 0.55f to Color.Transparent, 1f to accent.copy(alpha = 0.35f))),
+        )
+        CompositionLocalProvider(LocalGlassBackdrop provides backdrop.takeIf { glass }) {
+            Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 28.dp)) {
+                Box(Modifier.height(56.dp).offset(x = (-12).dp), contentAlignment = Alignment.CenterStart) {
+                    if (page > 0) IconButton(onClick = { page-- }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, tr("返回")) }
+                }
+                AnimatedContent(
+                    page,
+                    // 内容滚到底部时渐隐，不再被按钮区齐头切断
+                    Modifier.weight(1f).fillMaxWidth()
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            drawRect(
+                                Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = size.height - 40.dp.toPx(), endY = size.height),
+                                blendMode = BlendMode.DstIn,
+                            )
+                        },
+                    label = "onboarding",
+                    transitionSpec = {
+                        val dir = if (targetState > initialState) 1 else -1
+                        (slideInHorizontally { it / 3 * dir } + fadeIn()) togetherWith (slideOutHorizontally { -it / 3 * dir } + fadeOut())
+                    },
+                ) { p ->
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                        when (p) {
+                            0 -> Welcome()
+                            1 -> Language()
+                            2 -> Runtime(vm)
+                            else -> Finished()
+                        }
+                        Spacer(Modifier.height(48.dp))
                     }
-                    Spacer(Modifier.height(24.dp))
                 }
-            }
-            Row(Modifier.fillMaxWidth().padding(bottom = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                repeat(PAGES) { i ->
-                    val width by animateDpAsState(if (i == page) 28.dp else 16.dp, label = "dash")
-                    val color by animateColorAsState(MaterialTheme.colorScheme.onSurface.copy(alpha = if (i == page) 1f else 0.25f), label = "dashColor")
-                    Box(Modifier.padding(end = 8.dp).size(width, 5.dp).background(color, CircleShape))
+                Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.Center) {
+                    repeat(PAGES) { i ->
+                        val width by animateDpAsState(if (i == page) 24.dp else 8.dp, label = "dot")
+                        val color by animateColorAsState(MaterialTheme.colorScheme.onSurface.copy(alpha = if (i == page) 1f else 0.2f), label = "dotColor")
+                        Box(Modifier.padding(horizontal = 4.dp).size(width, 8.dp).background(color, CircleShape))
+                    }
                 }
-                Spacer(Modifier.weight(1f))
-                Surface(
+                AppButton(
                     onClick = { if (page < PAGES - 1) page++ else onDone() },
-                    shape = CircleShape, color = bg,
-                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface),
-                ) {
-                    Box(Modifier.size(96.dp, 52.dp), contentAlignment = Alignment.Center) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowForward, if (page < PAGES - 1) tr("下一步") else tr("开始使用"))
-                    }
-                }
+                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                ) { Text(if (page < PAGES - 1) tr("下一步") else tr("开始使用"), style = MaterialTheme.typography.titleMedium) }
+                Spacer(Modifier.height(16.dp))
             }
         }
         // 引导页里下载运行库失败也要让人看到
@@ -132,10 +153,10 @@ private fun Tiles() {
 
 @Composable
 private fun Welcome() {
-    Headline(tr("欢迎使用\n像素梦"), Icons.Outlined.AutoAwesome, tr("开源项目 · 在手机上本地画图、生成视频，图片不上传"))
+    Headline(tr("欢迎使用\nPixel Dream"), Icons.Outlined.AutoAwesome, tr("开源的端侧 AI 影像创作工具 · 本地推理，数据不离开设备"))
     Tiles()
     val controller = LocalThemeController.current ?: return
-    Text(tr("选一个界面风格，之后能在设置里改"), style = MaterialTheme.typography.labelLarge)
+    Text(tr("界面风格"), style = MaterialTheme.typography.labelLarge)
     Spacer(Modifier.height(8.dp))
     UiStyle.entries.forEach { s ->
         Choice(tr(s.label), controller.state.ui == s) { controller.update { it.copy(ui = s) } }
@@ -145,31 +166,43 @@ private fun Welcome() {
 @Composable
 private fun Language() {
     val context = LocalContext.current
-    Headline(tr("选择语言"), Icons.Outlined.Translate, tr("默认跟随安卓系统"))
+    Headline(tr("选择语言"), Icons.Outlined.Translate, tr("默认跟随系统语言"))
     Lang.entries.forEach { l -> Choice(languageName(l), I18n.lang == l) { I18n.choose(context, l) } }
 }
 
 @Composable
 private fun Runtime(vm: MainViewModel) {
-    Headline(tr("高通运行库"), Icons.Outlined.Memory, tr("请问是否下载高通运行库前置？"))
+    Headline(tr("高通运行库"), Icons.Outlined.Memory, tr("NPU 推理所需的前置组件"))
     RuntimeCard(vm)
     Spacer(Modifier.height(12.dp))
-    Text(tr("不想现在下也可以直接下一步，之后在商店里下载。开始下载后可以继续往后走。"), style = MaterialTheme.typography.bodyMedium)
+    Text(tr("支持后台下载，亦可稍后在商店中获取。"), style = MaterialTheme.typography.bodyMedium)
 }
 
 @Composable
 private fun Finished() {
-    Headline(tr("设置完成\n欢迎使用"), Icons.Outlined.Check, tr("去商店下载一个模型，就能开始画了"))
+    Headline(tr("配置完成\n欢迎使用"), Icons.Outlined.Check, tr("从商店获取首个模型，开启创作"))
     Tiles()
 }
 
 @Composable
 private fun Choice(label: String, selected: Boolean, onClick: () -> Unit) {
+    val style = uiStyle()
+    val c = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(if (style == UiStyle.GLASS) 32.dp else 16.dp)
+    val backdrop = LocalGlassBackdrop.current
+    val params = LocalThemeController.current?.state?.glass ?: GlassParams()
     Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        shape = MaterialTheme.shapes.large,
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+            .then(if (backdrop != null) Modifier.glass(backdrop, params, shape) else Modifier),
+        shape = shape,
+        color = when {
+            backdrop != null -> if (selected) c.primary.copy(alpha = 0.25f) else Color.Transparent
+            style == UiStyle.MIUIX -> c.surfaceContainer
+            selected -> c.primaryContainer
+            else -> c.surfaceContainer
+        },
+        contentColor = if (style == UiStyle.MIUIX && selected) c.primary else c.onSurface,
     ) {
         Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)

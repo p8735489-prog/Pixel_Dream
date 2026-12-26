@@ -22,8 +22,8 @@ fun QuickParams(vm: MainViewModel) {
     var editing by remember { mutableStateOf<Editing?>(null) }
     val type = vm.model?.type ?: return
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        AssistChip(onClick = { editing = Editing.STEPS }, label = { Text(tr("步数 {0}", vm.steps)) })
-        AssistChip(onClick = { editing = Editing.CFG }, label = { Text("CFG ${"%.1f".format(vm.cfg)}") })
+        AppAssistChip(onClick = { editing = Editing.STEPS }, label = { Text(tr("步数 {0}", vm.steps)) })
+        AppAssistChip(onClick = { editing = Editing.CFG }, label = { Text("CFG ${"%.1f".format(vm.cfg)}") })
         MenuChip("${vm.size.first}×${vm.size.second}", sizesFor(type).map { s -> "${s.first}×${s.second}" to { vm.size = s } })
         val samplers = samplersFor(type)
         MenuChip(
@@ -38,7 +38,7 @@ fun QuickParams(vm: MainViewModel) {
             )
             MenuChip("${vm.videoFps} fps", listOf(16, 24).map { f -> "$f fps" to { vm.videoFps = f } })
         }
-        AssistChip(onClick = { editing = Editing.SEED }, label = { Text(tr("种子 {0}", vm.seedText.ifEmpty { tr("随机") })) })
+        AppAssistChip(onClick = { editing = Editing.SEED }, label = { Text(tr("种子 {0}", vm.seedText.ifEmpty { tr("随机") })) })
     }
 
     when (editing) {
@@ -53,8 +53,8 @@ fun QuickParams(vm: MainViewModel) {
 private fun MenuChip(current: String, options: List<Pair<String, () -> Unit>>) {
     var open by remember { mutableStateOf(false) }
     Box {
-        AssistChip(onClick = { open = true }, label = { Text(current) })
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        AppAssistChip(onClick = { open = true }, label = { Text(current) })
+        AppDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { (label, action) ->
                 DropdownMenuItem(text = { Text(label) }, onClick = { open = false; action() })
             }
@@ -75,7 +75,7 @@ private fun NumberDialog(
     fun format(v: Float) = if (integer) v.roundToInt().toString() else ((v * 10).roundToInt() / 10f).toString()
     var text by remember { mutableStateOf(format(initial)) }
     val value = text.toFloatOrNull()?.coerceIn(range.start, range.endInclusive)
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onClose,
         title = { Text(title) },
         text = {
@@ -84,19 +84,19 @@ private fun NumberDialog(
                     text, { text = it.take(5) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
-                Slider(value ?: initial, { text = format(it) }, valueRange = range)
+                ThemedSlider(value ?: initial, { text = format(it) }, range)
             }
         },
         confirmButton = {
-            TextButton(onClick = { value?.let(onConfirm); onClose() }, enabled = value != null) { Text(tr("确定")) }
+            AppTextButton(onClick = { value?.let(onConfirm); onClose() }, enabled = value != null) { Text(tr("确定")) }
         },
-        dismissButton = { TextButton(onClick = onClose) { Text(tr("取消")) } },
+        dismissButton = { AppTextButton(onClick = onClose) { Text(tr("取消")) } },
     )
 }
 
 @Composable
 private fun SeedDialog(vm: MainViewModel, onClose: () -> Unit) {
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onClose,
         title = { Text(tr("种子")) },
         text = {
@@ -106,12 +106,12 @@ private fun SeedDialog(vm: MainViewModel, onClose: () -> Unit) {
                     singleLine = true, placeholder = { Text(tr("留空为随机")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
-                TextButton(onClick = { vm.seedText = "" }) { Text(tr("改为随机")) }
+                AppTextButton(onClick = { vm.seedText = "" }) { Text(tr("改为随机")) }
                 vm.lastSeed?.let { seed ->
-                    TextButton(onClick = { vm.seedText = seed.toString() }) { Text(tr("沿用上次 {0}", seed)) }
+                    AppTextButton(onClick = { vm.seedText = seed.toString() }) { Text(tr("沿用上次 {0}", seed)) }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text(tr("确定")) } },
+        confirmButton = { AppTextButton(onClick = onClose) { Text(tr("确定")) } },
     )
 }
