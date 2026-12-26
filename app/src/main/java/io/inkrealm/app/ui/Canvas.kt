@@ -65,6 +65,7 @@ fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
                 .graphicsLayer(scaleX = zoom, scaleY = zoom, translationX = pan.x, translationY = pan.y)
                 .aspectRatio(w.toFloat() / h)
                 .clip(MaterialTheme.shapes.medium)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
                 .pointerInput(vm.maskMode) {
                     if (vm.maskMode) {
                         // 坐标是相对这张图框的，正好换算成 0..1
@@ -94,16 +95,18 @@ fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
                 }
             }
             if (vm.image == null && vm.previewImage == null) {
-                PixelPicture(Modifier.align(Alignment.Center))
-            } else {
                 Text(
-                    tr("生成区域 {0}×{1}", w, h),
-                    Modifier.padding(8.dp)
-                        .background(MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f), MaterialTheme.shapes.small)
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.labelMedium,
+                    tr("写好提示词，点底部“生成”"), Modifier.align(Alignment.Center),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge,
                 )
             }
+            Text(
+                tr("生成区域 {0}×{1}", w, h),
+                Modifier.padding(8.dp)
+                    .background(MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f), MaterialTheme.shapes.small)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.labelMedium,
+            )
         }
         // 视频模型：生成完直接在画布里循环播放
         vm.videoFile?.takeIf { vm.isVideoModel }?.let { file ->
@@ -175,17 +178,4 @@ fun VideoPlayer(file: java.io.File, modifier: Modifier = Modifier) {
             if (view.tag != file.path) { view.tag = file.path; view.setVideoPath(file.path); view.start() }
         },
     )
-}
-
-/** 空画布上的像素风图片图标。 */
-@Composable
-private fun PixelPicture(modifier: Modifier) {
-    val ink = MaterialTheme.colorScheme.outline
-    androidx.compose.foundation.Canvas(modifier.size(64.dp, 56.dp)) {
-        val u = size.width / 16f
-        fun block(x: Int, y: Int, w: Int, h: Int) = drawRect(ink, Offset(x * u, y * u), androidx.compose.ui.geometry.Size(w * u, h * u))
-        block(1, 0, 14, 1); block(1, 13, 14, 1); block(0, 1, 1, 12); block(15, 1, 1, 12)
-        // 山形：每一列的高度
-        intArrayOf(2, 2, 3, 4, 3, 2, 3, 4, 5, 6, 5, 4).forEachIndexed { i, h -> block(2 + i, 12 - h, 1, h) }
-    }
 }

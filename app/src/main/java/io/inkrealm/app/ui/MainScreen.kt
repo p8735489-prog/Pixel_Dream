@@ -25,8 +25,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import com.kyant.backdrop.backdrops.rememberCanvasBackdrop
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -102,7 +100,7 @@ fun MainScreen(vm: MainViewModel) {
                 CanvasArea(vm, Modifier.weight(1f).fillMaxWidth())
             }
             PromptPill(vm, Modifier.widthIn(max = 640.dp).fillMaxWidth(), paper.takeIf { isGlass }) { tab = SettingsTab.PARAMS; sheetName = Sheet.SETTINGS.name }
-            Spacer(Modifier.height(if (theme.ui == UiStyle.M3E) 56.dp else 80.dp))   // 给悬浮标签栏留位置
+            Spacer(Modifier.height(if (theme.ui == UiStyle.M3E) 64.dp else 80.dp))   // 给悬浮标签栏留位置
         }
         }
 
@@ -159,27 +157,21 @@ fun MainScreen(vm: MainViewModel) {
             }
         }
 
-        val tabIndex = when (sheet) { Sheet.GALLERY -> 1; Sheet.STORE -> 2; else -> 0 }
-        val onTab = { i: Int ->
-            sheetName = when (i) { 1 -> Sheet.GALLERY.name; 2 -> Sheet.STORE.name; else -> null }
-        }
-        // 外面套一层 Box 定位：Miuix 导航栏会忽略传给它的对齐方式，曾经跑到左上角
-        Box(Modifier.align(Alignment.BottomCenter)) {
-            when (theme.ui) {
-                UiStyle.M3E -> TextTabs(tabIndex, Modifier, onTab)
-                UiStyle.GLASS -> GlassTabs(
-                    tabs.map { tr(it.first) }, tabIndex,
-                    Modifier.navigationBarsPadding().padding(horizontal = 40.dp, vertical = 8.dp).widthIn(max = 420.dp),
-                    workbench, theme.glass, onTab,
-                )
-                UiStyle.MIUIX -> FloatingNavigationBar(
-                    items = tabs.map { NavigationItem(tr(it.first), it.second) },
-                    selected = tabIndex,
-                    onClick = onTab,
+        val tabsModifier = Modifier.align(Alignment.BottomCenter)
+        when (theme.ui) {
+            UiStyle.M3E -> FloatingTabs(sheet, tabsModifier, open)
+            UiStyle.GLASS -> GlassTabs(sheet, tabsModifier, workbench, theme.glass, open)
+            UiStyle.MIUIX -> Box(tabsModifier) {
+                // 库里把 modifier 用在内层，对齐会丢失（标签栏跑到左上角），外面套一层定位
+                FloatingNavigationBar(
+                    items = tabs.map { NavigationItem(tr(it.first.title), it.second) },
+                    selected = tabs.indexOfFirst { it.first == sheet },   // -1 表示没有选中
+                    onClick = { open(tabs[it].first) },
                     mode = FloatingNavigationBarMode.IconAndText,
                 )
             }
         }
+
         vm.error?.let { message -> AppNotice(message, workbench.takeIf { isGlass }) { vm.error = null } }
     }
 }
@@ -201,20 +193,16 @@ private fun Modifier.gridPaper(): Modifier {
 @Composable
 private fun TopRow(vm: MainViewModel, open: (Sheet) -> Unit, openPicker: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).clickable { open(Sheet.MODEL) }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                vm.model?.label ?: tr("未选择模型"), Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Icon(Icons.Outlined.ExpandMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(vm.model?.label ?: tr("未选择模型"), Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+            Icon(Icons.Outlined.ExpandMore, null)
         }
+        IconButton(onClick = { open(Sheet.GALLERY) }) { AppIcon(IconKey.GALLERY, tr("图库")) }
+        IconButton(onClick = { open(Sheet.TOOLS) }) { AppIcon(IconKey.TOOLS, tr("工具")) }
         Box {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.Menu, tr("更多")) }
+            IconButton(onClick = { menu = true }) { AppIcon(IconKey.MORE, tr("更多")) }
             AppDropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem({ Text(tr("设置")) }, { menu = false; open(Sheet.SETTINGS) })
-                DropdownMenuItem({ Text(tr("工具")) }, { menu = false; open(Sheet.TOOLS) })
-                DropdownMenuItem({ Text(tr("随机")) }, { menu = false; vm.randomGenerate() }, enabled = !vm.busy)
                 DropdownMenuItem({ Text(tr("新画布")) }, { menu = false; vm.newCanvas() })
                 DropdownMenuItem({ Text(tr("导入图片")) }, { menu = false; openPicker() })
                 DropdownMenuItem({ Text(tr("保存")) }, { menu = false; vm.save() }, enabled = vm.image != null)
@@ -224,66 +212,96 @@ private fun TopRow(vm: MainViewModel, open: (Sheet) -> Unit, openPicker: () -> U
     }
 }
 
-/** 胶囊输入框：左侧 ＋ 打开参数，右侧圆形箭头生成。 */
+/** 胶囊输入框：＋ 打开参数面板，右侧生成（带张数）。 */
 @Composable
 private fun PromptPill(vm: MainViewModel, modifier: Modifier, backdrop: Backdrop?, onMore: () -> Unit) {
-    val shape = RoundedCornerShape(50)
+    val shape = MaterialTheme.shapes.extraLarge
     val params = LocalThemeController.current?.state?.glass ?: GlassParams()
-    val c = MaterialTheme.colorScheme
     Surface(
         if (backdrop != null) modifier.glass(backdrop, params, shape) else modifier,
         shape = shape,
-        color = if (backdrop != null) Color.Transparent else c.surface,
-        contentColor = c.onSurface,
-        border = if (backdrop != null) null else BorderStroke(1.dp, c.outlineVariant),
+        color = if (backdrop != null) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
-        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onMore) { Icon(Icons.Outlined.Add, tr("参数")) }
+        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp)) {
+            val color = MaterialTheme.colorScheme.onSurface
             BasicTextField(
-                vm.prompt, { vm.prompt = it }, Modifier.weight(1f).padding(horizontal = 4.dp),
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = c.onSurface),
-                cursorBrush = SolidColor(c.primary), maxLines = 3,
+                vm.prompt, { vm.prompt = it }, Modifier.fillMaxWidth(),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = color),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), maxLines = 3,
                 decorationBox = { inner ->
                     Box {
-                        if (vm.prompt.isEmpty()) Text(tr("描述画面"), color = c.onSurfaceVariant)
+                        if (vm.prompt.isEmpty()) Text(tr("描述画面"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         inner()
                     }
                 },
             )
-            Surface(
-                onClick = { if (vm.busy) vm.stopGenerating() else vm.generate() },
-                modifier = Modifier.size(52.dp), shape = CircleShape,
-                color = c.onSurface, contentColor = c.surface,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(if (vm.busy) Icons.Outlined.Stop else Icons.Outlined.ArrowUpward, if (vm.busy) tr("停止") else tr("生成"))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onMore) { Icon(Icons.Outlined.Add, tr("参数")) }
+                IconButton(onClick = vm::randomGenerate, enabled = !vm.busy) { AppIcon(IconKey.SHUFFLE, tr("随机")) }
+                Spacer(Modifier.weight(1f))
+                GenerateButton(vm)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FloatingTabs(selected: Sheet?, modifier: Modifier, open: (Sheet) -> Unit) {
+    Surface(
+        modifier.navigationBarsPadding().padding(bottom = 8.dp),
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        shadowElevation = 6.dp,
+    ) {
+        Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf(Sheet.MODEL, Sheet.STORE, Sheet.SETTINGS).forEach { s ->
+                val on = s == selected
+                Surface(
+                    onClick = { open(s) },
+                    shape = RoundedCornerShape(50),
+                    color = if (on) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+                ) {
+                    Text(tr(s.title), Modifier.padding(horizontal = 24.dp, vertical = 12.dp), style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
     }
 }
 
-/** 底部三个文字标签：创作 / 图库 / 商店。 */
+private val tabs = listOf(
+    Sheet.MODEL to Icons.Outlined.Memory, Sheet.STORE to Icons.Outlined.Storefront, Sheet.SETTINGS to Icons.Outlined.Tune,
+)
+
+/** 液态玻璃标签栏：按住放大、可左右拖动、指示器带形变。 */
 @Composable
-private fun TextTabs(index: Int, modifier: Modifier, onTab: (Int) -> Unit) {
-    Row(modifier.navigationBarsPadding().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-        tabs.forEachIndexed { i, tab ->
-            Text(
-                tr(tab.first),
-                Modifier.clickable(remember { MutableInteractionSource() }, indication = null) { onTab(i) }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                style = MaterialTheme.typography.titleSmall,
-                color = if (i == index) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-            )
+private fun GlassTabs(selected: Sheet?, modifier: Modifier, backdrop: Backdrop, params: GlassParams, open: (Sheet) -> Unit) {
+    val index = tabs.indexOfFirst { it.first == selected }
+    var last by remember { mutableIntStateOf(0) }
+    if (index >= 0) last = index
+    // 组件内部只记住第一次传入的回调
+    val current by rememberUpdatedState(selected)
+    val openTab by rememberUpdatedState(open)
+    LiquidBottomTabs(
+        selectedTabIndex = remember { { last } },
+        onTabSelected = remember { { i -> if (tabs[i].first != current) openTab(tabs[i].first) } },
+        backdrop = backdrop,
+        tabsCount = tabs.size,
+        modifier = modifier.navigationBarsPadding().padding(horizontal = 32.dp, vertical = 8.dp).widthIn(max = 420.dp),
+        glass = params,
+    ) {
+        tabs.forEach { (s, icon) ->
+            LiquidBottomTab({ open(s) }) {
+                Icon(icon, null, tint = MaterialTheme.colorScheme.onSurface)
+                Text(tr(s.title), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelSmall)
+            }
         }
     }
 }
 
-private val tabs = listOf("创作" to Icons.Outlined.Brush, "图库" to Icons.Outlined.Collections, "商店" to Icons.Outlined.Storefront)
-
 /** 液态玻璃分段标签：按住放大、可拖动。 */
 @Composable
-private fun GlassTabs(labels: List<String>, index: Int, modifier: Modifier, backdrop: Backdrop, params: GlassParams, onTab: (Int) -> Unit) {
+private fun GlassSegments(labels: List<String>, index: Int, modifier: Modifier, backdrop: Backdrop, params: GlassParams, onTab: (Int) -> Unit) {
     var shown by remember { mutableIntStateOf(index) }
     shown = index
     // 组件内部只记住第一次传入的回调
@@ -336,7 +354,7 @@ private fun SettingsSheet(vm: MainViewModel, openPicker: () -> Unit, tab: Settin
             )
         } else if (LocalThemeController.current?.state?.ui == UiStyle.GLASS) {
             val under = MaterialTheme.colorScheme.surface
-            GlassTabs(
+            GlassSegments(
                 SettingsTab.entries.map { tr(it.label) }, tab.ordinal, Modifier.padding(horizontal = 12.dp),
                 rememberCanvasBackdrop { drawRect(under) }, LocalThemeController.current?.state?.glass ?: GlassParams(),
             ) { onTab(SettingsTab.entries[it]) }
