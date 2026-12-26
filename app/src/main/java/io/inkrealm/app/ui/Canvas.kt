@@ -35,7 +35,7 @@ fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
 
     Box(
         modifier
-            .padding(vertical = 8.dp)
+            .padding(vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         if (empty && vm.videoFile == null) EmptyCanvas()
