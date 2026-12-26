@@ -137,7 +137,7 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier, c
  * 文字和图标用 onPrimary，深浅色、Monet 取色下都保证对比度。
  */
 @Composable
-private fun GenerateButton(vm: MainViewModel) {
+internal fun GenerateButton(vm: MainViewModel) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val corner by animateDpAsState(

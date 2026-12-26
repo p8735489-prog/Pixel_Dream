@@ -26,7 +26,7 @@ import io.inkrealm.app.core.formatBytes
 import io.inkrealm.app.engine.RunPrefs
 import kotlin.math.roundToInt
 
-const val APP_VERSION = "0.9.1"
+const val APP_VERSION = "0.10.0"
 
 /** 高级设置：内存、预览、保存、运行库、存储、日志。 */
 @Composable
@@ -39,7 +39,6 @@ fun AdvancedPanel(vm: MainViewModel) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LocalBarPadding.current).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        AppearanceSection()
         RuntimeCard(vm)
 
         AdvSection("内存模式") {
@@ -132,50 +131,6 @@ private fun SwitchRow(title: String, hint: String, value: Boolean, onChange: (Bo
         }
         Spacer(Modifier.width(16.dp))
         Switch(value, null)
-    }
-}
-
-/** 外观：动态取色开关 + 深色模式三选一（跟随系统 / 浅色 / 深色）。 */
-@Composable
-private fun AppearanceSection() {
-    val controller = LocalThemeController.current ?: return
-    val state = controller.state
-    AdvSection("外观") {
-        SwitchRow("动态取色", "跟随壁纸生成配色（Android 12+）", state.dynamicColor) { on ->
-            controller.update { it.copy(dynamicColor = on) }
-        }
-        Text("深色模式", style = MaterialTheme.typography.bodyLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DarkMode.entries.forEach { mode ->
-                FilterChip(
-                    selected = state.darkMode == mode,
-                    onClick = { controller.update { it.copy(darkMode = mode) } },
-                    label = { Text(mode.label) },
-                )
-            }
-        }
-        Text("字体", style = MaterialTheme.typography.bodyLarge)
-        val context = LocalContext.current
-        val scope = rememberCoroutineScope()
-        var fontError by remember { mutableStateOf(false) }
-        val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) scope.launch {
-                val ok = withContext(Dispatchers.IO) { importFont(context, uri) }
-                fontError = !ok
-                if (ok) controller.update { it.copy(font = FontChoice.CUSTOM, fontStamp = System.currentTimeMillis()) }
-            }
-        }
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FontChoice.entries.filter { it != FontChoice.CUSTOM || hasCustomFont(context) }.forEach { f ->
-                FilterChip(
-                    selected = state.font == f,
-                    onClick = { controller.update { it.copy(font = f) } },
-                    label = { Text(f.label) },
-                )
-            }
-        }
-        OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }) { Text("导入字体文件（TTF / OTF）") }
-        if (fontError) Text("这个文件不是可用的字体", color = MaterialTheme.colorScheme.error)
     }
 }
 

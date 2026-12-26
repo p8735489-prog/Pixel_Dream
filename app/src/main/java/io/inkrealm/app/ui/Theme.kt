@@ -1,5 +1,7 @@
 package io.inkrealm.app.ui
 
+import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamicColorScheme
 import android.app.Activity
 import android.content.Context
 import android.os.Build
@@ -37,63 +39,34 @@ import androidx.compose.ui.unit.dp
 // ③ 动效：使用 Expressive 的 MotionScheme（空间弹簧 + 效果弹簧）。
 
 // 以下数值取自 M3 官方蓝色基线色板（Theme Builder 的标准输出），只作回退。
-private val FallbackLight = lightColorScheme(
-    primary = Color(0xFF0061A4), onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFD1E4FF), onPrimaryContainer = Color(0xFF001D36),
-    secondary = Color(0xFF535F70), onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFD7E3F8), onSecondaryContainer = Color(0xFF101C2B),
-    tertiary = Color(0xFF6B5778), onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFF2DAFF), onTertiaryContainer = Color(0xFF251431),
-    error = Color(0xFFBA1A1A), onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFFFDAD6), onErrorContainer = Color(0xFF410002),
-    background = Color(0xFFFDFCFF), onBackground = Color(0xFF1A1C1E),
-    surface = Color(0xFFFDFCFF), onSurface = Color(0xFF1A1C1E),
-    surfaceVariant = Color(0xFFDFE2EB), onSurfaceVariant = Color(0xFF43474E),
-    outline = Color(0xFF73777F), outlineVariant = Color(0xFFC3C7CF),
-    inverseSurface = Color(0xFF2F3033), inverseOnSurface = Color(0xFFF1F0F4), inversePrimary = Color(0xFF9ECAFF),
-    surfaceTint = Color(0xFF0061A4), scrim = Color(0xFF000000),
-    surfaceBright = Color(0xFFFDFCFF), surfaceDim = Color(0xFFDCDCDF),
-    surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFF7F7FA),
-    surfaceContainer = Color(0xFFF1F1F4), surfaceContainerHigh = Color(0xFFECEBEE),
-    surfaceContainerHighest = Color(0xFFE6E6E9),
+/** 形状按一个基准圆角等比缩放，0 就是直角。 */
+private fun shapesFor(corner: Float) = Shapes(
+    extraSmall = RoundedCornerShape((corner * 0.3f).dp),
+    small = RoundedCornerShape((corner * 0.45f).dp),
+    medium = RoundedCornerShape((corner * 0.6f).dp),
+    large = RoundedCornerShape((corner * 0.75f).dp),
+    extraLarge = RoundedCornerShape(corner.dp),
 )
 
-private val FallbackDark = darkColorScheme(
-    primary = Color(0xFF9ECAFF), onPrimary = Color(0xFF003258),
-    primaryContainer = Color(0xFF00497D), onPrimaryContainer = Color(0xFFD1E4FF),
-    secondary = Color(0xFFBBC7DB), onSecondary = Color(0xFF253140),
-    secondaryContainer = Color(0xFF3B4858), onSecondaryContainer = Color(0xFFD7E3F8),
-    tertiary = Color(0xFFD6BEE4), onTertiary = Color(0xFF3B2948),
-    tertiaryContainer = Color(0xFF523F5F), onTertiaryContainer = Color(0xFFF2DAFF),
-    error = Color(0xFFFFB4AB), onError = Color(0xFF690005),
-    errorContainer = Color(0xFF93000A), onErrorContainer = Color(0xFFFFDAD6),
-    background = Color(0xFF111418), onBackground = Color(0xFFE2E2E6),
-    surface = Color(0xFF111418), onSurface = Color(0xFFE2E2E6),
-    surfaceVariant = Color(0xFF43474E), onSurfaceVariant = Color(0xFFC3C7CF),
-    outline = Color(0xFF8D9199), outlineVariant = Color(0xFF43474E),
-    inverseSurface = Color(0xFFE2E2E6), inverseOnSurface = Color(0xFF2F3033), inversePrimary = Color(0xFF0061A4),
-    surfaceTint = Color(0xFF9ECAFF), scrim = Color(0xFF000000),
-    surfaceBright = Color(0xFF37393E), surfaceDim = Color(0xFF111418),
-    surfaceContainerLowest = Color(0xFF0C0E11), surfaceContainerLow = Color(0xFF191C20),
-    surfaceContainer = Color(0xFF1D2024), surfaceContainerHigh = Color(0xFF282A2F),
-    surfaceContainerHighest = Color(0xFF33353A),
-)
+/** 取色来源：壁纸，或固定的种子色。 */
+enum class Palette(val label: String, val seed: Long?) {
+    WALLPAPER("跟随壁纸", null), BLUE("海蓝", 0xFF4F6BED), GREEN("苔绿", 0xFF4C7A3F),
+    PINK("樱粉", 0xFFD4537E), ORANGE("暖橙", 0xFFD9730D), GRAY("石墨", 0xFF6B7280),
+}
 
-// 形状刻度参考 Local Dream（Expressive 把圆角整体抬高一档）：
-// extraSmall→芯片/提示条 8，small→输入框/菜单 12，medium→普通卡片 16，large→主要卡片 20，extraLarge→弹窗/大面板/主按钮 28。
-// 按组件角色取用，不是所有东西都用同一个大圆角。
-private val M3Shapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(28.dp),
-)
+enum class Intensity(val label: String, val style: PaletteStyle) {
+    SOFT("柔和", PaletteStyle.Neutral), BALANCED("均衡", PaletteStyle.TonalSpot), VIVID("鲜艳", PaletteStyle.Vibrant),
+}
+
+enum class ProgressStyle(val label: String) { WAVY("波浪"), LINEAR("直线"), CIRCLE("圆环") }
 
 enum class DarkMode(val label: String) { SYSTEM("跟随系统"), LIGHT("浅色"), DARK("深色") }
 
-data class ThemeState(val dynamicColor: Boolean = true, val darkMode: DarkMode = DarkMode.SYSTEM, 
+data class ThemeState(
+    val darkMode: DarkMode = DarkMode.SYSTEM,
     val font: FontChoice = FontChoice.SYSTEM, val fontStamp: Long = 0L,   // 换了导入的字体时变一下，触发重新加载
+    val palette: Palette = Palette.WALLPAPER, val intensity: Intensity = Intensity.BALANCED,
+    val corner: Float = 28f, val progress: ProgressStyle = ProgressStyle.WAVY,
 )
 
 /** 外观设置：保存在 SharedPreferences，设置页通过 LocalThemeController 读写。 */
@@ -120,11 +93,15 @@ fun InkTheme(content: @Composable () -> Unit) {
         val prefs = context.getSharedPreferences("theme", Context.MODE_PRIVATE)
         ThemeController(
             ThemeState(
-                dynamicColor = prefs.getBoolean("dynamic", true),
+                palette = Palette.entries.firstOrNull { it.name == prefs.getString("palette", null) } ?: Palette.WALLPAPER,
+                intensity = Intensity.entries.firstOrNull { it.name == prefs.getString("intensity", null) } ?: Intensity.BALANCED,
+                corner = prefs.getFloat("corner", 28f),
+                progress = ProgressStyle.entries.firstOrNull { it.name == prefs.getString("progress", null) } ?: ProgressStyle.WAVY,
                 darkMode = DarkMode.entries.getOrElse(prefs.getInt("dark", 0)) { DarkMode.SYSTEM },
                 font = FontChoice.entries.firstOrNull { it.name == prefs.getString("font", null) } ?: FontChoice.SYSTEM,
             ),
-        ) { st -> prefs.edit().putBoolean("dynamic", st.dynamicColor).putInt("dark", st.darkMode.ordinal).putString("font", st.font.name).apply() }
+        ) { st -> prefs.edit().putString("palette", st.palette.name).putString("intensity", st.intensity.name)
+                .putFloat("corner", st.corner).putString("progress", st.progress.name).putInt("dark", st.darkMode.ordinal).putString("font", st.font.name).apply() }
     }
     val st = controller.state
     val typography = remember(st.font, st.fontStamp) { InkTypography.withFont(fontFamilyFor(context, st.font)) }
@@ -133,11 +110,14 @@ fun InkTheme(content: @Composable () -> Unit) {
         DarkMode.LIGHT -> false
         DarkMode.DARK -> true
     }
-    val scheme = when {
-        st.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+    // 壁纸 + 均衡 用系统原生的动态配色；其它组合从种子色生成
+    val scheme = remember(st.palette, st.intensity, dark) {
+        if (st.palette == Palette.WALLPAPER && st.intensity == Intensity.BALANCED) {
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        dark -> FallbackDark
-        else -> FallbackLight
+        } else {
+            val seed = st.palette.seed?.let { Color(it) } ?: Color(context.getColor(android.R.color.system_accent1_500))
+            dynamicColorScheme(seedColor = seed, isDark = dark, isAmoled = false, style = st.intensity.style)
+        }
     }
     // 手动选了与系统相反的明暗时，状态栏/导航栏图标颜色要跟着变，否则看不清
     val view = LocalView.current
@@ -155,7 +135,7 @@ fun InkTheme(content: @Composable () -> Unit) {
         MaterialExpressiveTheme(
             colorScheme = scheme,
             motionScheme = MotionScheme.expressive(),
-            shapes = M3Shapes,
+            shapes = remember(st.corner) { shapesFor(st.corner) },
             typography = typography,
             content = content,
         )
