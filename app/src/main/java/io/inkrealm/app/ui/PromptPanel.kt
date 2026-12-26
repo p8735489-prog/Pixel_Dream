@@ -1,5 +1,7 @@
 package io.inkrealm.app.ui
 
+import io.inkrealm.app.ui.liquid.glass
+
 import io.inkrealm.app.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,9 +39,12 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier, c
     // 手机上默认只露提示词和生成按钮，其余参数点开再看，把高度让给画布
     var more by rememberSaveable { mutableStateOf(false) }
     val full = !compact || more
+    val backdrop = LocalGlassBackdrop.current
+    val shape = MaterialTheme.shapes.extraLarge
+    val params = LocalThemeController.current?.state?.glass ?: io.inkrealm.app.ui.liquid.GlassParams()
     Surface(
-        modifier,
-        shape = MaterialTheme.shapes.extraLarge,
+        if (backdrop != null) modifier.glass(backdrop, params, shape) else modifier,
+        shape = shape,
         // 噩梦式镂空：面板没有实心底，只留一圈描边，画布透过它露出来
         color = Color.Transparent,
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),

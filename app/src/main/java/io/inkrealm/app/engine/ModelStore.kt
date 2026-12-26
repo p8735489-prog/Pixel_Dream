@@ -1,5 +1,7 @@
 package io.inkrealm.app.engine
 
+import kotlinx.coroutines.ensureActive
+
 import io.inkrealm.app.i18n.tr
 import android.content.Context
 import android.net.Uri
@@ -38,6 +40,9 @@ data class InstalledModel(
     val canImg2Img: Boolean
         get() = !type.isDit && (File(dir, "vae_encoder.bin").isFile || File(dir, "vae_encoder.mnn").isFile)
 }
+
+/** 扫描结果。type 为空表示认不出，不支持导入。 */
+data class FoundModel(val dir: File, val type: EngineType?, val family: DitFamily?, val installed: Boolean)
 
 /** 模型目录管理。每个模型一个文件夹，里面的 type.txt 记录引擎类型（有它才算安装完成）。 */
 class ModelStore(private val context: Context) {
@@ -180,6 +185,43 @@ class ModelStore(private val context: Context) {
             File(tmp, MARKER).writeText(family.type.flag)
             DitImport.writeMarker(tmp, family)
             val dst = File(root, id).apply { deleteRecursively() }
+            if (!tmp.renameTo(dst)) throw IOException(tr("无法安装模型"))
+        } finally {
+            tmp.deleteRecursively()
+        }
+    }
+
+    /** 扫描一个目录下的模型文件夹（目录本身就是模型也行）。读不到返回 null。 */
+    fun scan(folder: File): List<FoundModel>? {
+        val children = folder.listFiles() ?: return null
+        val dirs = if (children.any { it.isFile }) listOf(folder) else children.filter { it.isDirectory }
+        return dirs.map { dir ->
+            val names = dir.list().orEmpty().toSet()
+            val marked = File(dir, MARKER).takeIf { it.isFile }?.let { EngineType.fromFlag(it.readText().trim()) }
+            val known = Catalog.byId(dir.name)?.type ?: DitCatalog.byId(dir.name)?.type
+            val family = DitImport.familyOf(dir)
+            val type = (marked ?: known ?: family?.type ?: Catalog.detectType(names))?.takeIf { t ->
+                // DiT 要知道家族（清单里有，或带 dit.json），不然启动参数对不上
+                !t.isDit || family != null || DitCatalog.byId(dir.name) != null
+            }
+            FoundModel(dir, type, family, File(root, dir.name).exists())
+        }.sortedBy { it.dir.name }
+    }
+
+    suspend fun importFolder(found: FoundModel) = withContext(Dispatchers.IO) {
+        val type = found.type ?: return@withContext
+        val files = found.dir.listFiles().orEmpty().filter { it.isFile }
+        if (root.usableSpace < files.sumOf { it.length() } + 500_000_000L) throw IOException(tr("存储空间不足"))
+        val dst = File(root, found.dir.name)
+        if (dst.exists()) return@withContext
+        val tmp = File(root, found.dir.name + ".tmp").apply { deleteRecursively(); mkdirs() }
+        try {
+            files.forEach { f ->
+                coroutineContext.ensureActive()
+                f.copyTo(File(tmp, f.name))
+            }
+            File(tmp, MARKER).writeText(type.flag)
+            found.family?.let { DitImport.writeMarker(tmp, it) }
             if (!tmp.renameTo(dst)) throw IOException(tr("无法安装模型"))
         } finally {
             tmp.deleteRecursively()

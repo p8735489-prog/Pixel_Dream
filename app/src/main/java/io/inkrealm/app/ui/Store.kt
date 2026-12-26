@@ -1,5 +1,10 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+
 import io.inkrealm.app.i18n.tr
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -78,6 +83,9 @@ fun StorePanel(vm: MainViewModel) {
                 Text(tr("只看本机能跑的"), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 ThemedSwitch(onlyRunnable) { onlyRunnable = it }
             }
+            var fromApps by remember { mutableStateOf(false) }
+            AppOutlinedButton(onClick = { fromApps = true }, enabled = vm.downloadingId == null) { Text(tr("从其他应用导入")) }
+            if (fromApps) ImportFromApps(vm) { fromApps = false }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 AppOutlinedButton(
                     onClick = { importer.launch(arrayOf("application/zip")) },

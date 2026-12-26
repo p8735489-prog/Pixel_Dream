@@ -1,5 +1,10 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.runtime.LaunchedEffect
+import io.inkrealm.app.engine.DownloadTier
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.*
@@ -48,7 +53,7 @@ import io.inkrealm.app.i18n.tr
 /** 语言名称：各语言用自己的文字，只有“跟随系统”随当前语言翻译。 */
 fun languageName(lang: Lang): String = if (lang == Lang.SYSTEM) tr("跟随系统") else lang.selfName
 
-private const val PAGES = 4
+private const val PAGES = 5
 
 /** 首次启动引导：欢迎和风格 → 语言 → 高通运行库 → 完成。 */
 @Composable
@@ -91,7 +96,8 @@ fun Onboarding(vm: MainViewModel, onDone: () -> Unit) {
                         when (p) {
                             0 -> Welcome()
                             1 -> Language()
-                            2 -> Runtime(vm)
+                            2 -> Network(vm)
+                            3 -> Runtime(vm)
                             else -> Finished()
                         }
                         Spacer(Modifier.height(48.dp))
@@ -112,7 +118,7 @@ fun Onboarding(vm: MainViewModel, onDone: () -> Unit) {
             }
         }
         // 引导页里下载运行库失败也要让人看到
-        vm.error?.let { AppNotice(it, null) { vm.error = null } }
+        vm.error?.let { AppNotice(it, null, onShareLog = vm::shareLog) { vm.error = null } }
     }
 }
 
@@ -168,6 +174,25 @@ private fun Language() {
     val context = LocalContext.current
     Headline(tr("选择语言"), Icons.Outlined.Translate, tr("默认跟随系统语言"))
     Lang.entries.forEach { l -> Choice(languageName(l), I18n.lang == l) { I18n.choose(context, l) } }
+}
+
+@Composable
+private fun Network(vm: MainViewModel) {
+    Headline(tr("下载设置"), Icons.Outlined.Public, tr("按所在地区选择下载源，并设定下载线程"))
+    // 没选过时按系统地区预选
+    LaunchedEffect(Unit) {
+        if (!vm.mirrorChosen) vm.updateMirror(android.content.res.Resources.getSystem().configuration.locales[0].country == "CN")
+    }
+    Choice(tr("中国大陆 · hf-mirror.com 镜像"), vm.mirror) { vm.updateMirror(true) }
+    Choice(tr("其他地区 · huggingface.co 官方"), !vm.mirror) { vm.updateMirror(false) }
+    Spacer(Modifier.height(16.dp))
+    Text(tr("下载线程"), style = MaterialTheme.typography.labelLarge)
+    Spacer(Modifier.height(8.dp))
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        DownloadTier.entries.filter { it <= vm.downloadTier }.flatMap { it.options }.forEach { n ->
+            AppFilterChip(vm.downloadThreads == n, { vm.updateThreads(n) }, label = { Text(tr("{0}线程", n)) })
+        }
+    }
 }
 
 @Composable

@@ -1,5 +1,8 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+
 import androidx.compose.animation.Crossfade
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Storefront
@@ -70,7 +73,7 @@ enum class Panel(val label: String, val icon: ImageVector) {
 /** 半展开面板。整个应用只有一个工作台界面，其它功能都从底部升起。 */
 private enum class Sheet(val title: String) { MODEL("模型"), STORE("商店"), SETTINGS("设置"), GALLERY("图库"), TOOLS("工具") }
 
-private enum class SettingsTab(val label: String) { PARAMS("参数"), OUTPUT("出图"), LOOK("外观"), ADVANCED("高级") }
+private enum class SettingsTab(val label: String) { OUTPUT("出图"), LOOK("外观"), ADVANCED("高级") }
 
 @Composable
 fun MainScreen(vm: MainViewModel) {
@@ -80,7 +83,7 @@ fun MainScreen(vm: MainViewModel) {
     val openPicker = { pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
     var sheetName by rememberSaveable { mutableStateOf<String?>(null) }
-    var tab by rememberSaveable { mutableStateOf(SettingsTab.PARAMS) }
+    var tab by rememberSaveable { mutableStateOf(SettingsTab.OUTPUT) }
     val sheet = sheetName?.let(Sheet::valueOf)
     val open = { s: Sheet -> sheetName = if (sheetName == s.name) null else s.name }
     val close = { sheetName = null }
@@ -112,6 +115,7 @@ fun MainScreen(vm: MainViewModel) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // 面板高度固定为屏幕的七成左右，永远不盖住顶部状态栏
         val sheetHeight = maxHeight * 0.68f
+        val screenHeight = maxHeight
         Box(Modifier.fillMaxSize().then(if (isGlass) Modifier.layerBackdrop(workbench) else Modifier)) {
         Box(Modifier.fillMaxSize().then(if (isGlass) Modifier.layerBackdrop(paper) else Modifier).background(paperColor))
         Column(
@@ -123,8 +127,12 @@ fun MainScreen(vm: MainViewModel) {
             CompositionLocalProvider(LocalGlassBackdrop provides paper.takeIf { isGlass }) {
                 CanvasArea(vm, Modifier.weight(1f).fillMaxWidth())
             }
-            if (isGlass) IosPromptBar(vm, paper) { tab = SettingsTab.PARAMS; sheetName = Sheet.SETTINGS.name }
-            else PromptPill(vm, Modifier.padding(horizontal = 12.dp).widthIn(max = 640.dp).fillMaxWidth(), paper.takeIf { isGlass }) { tab = SettingsTab.PARAMS; sheetName = Sheet.SETTINGS.name }
+            CompositionLocalProvider(LocalGlassBackdrop provides paper.takeIf { isGlass }) {
+                // 键盘弹出或小屏时面板自己滚动，不把画布挤没
+                Box(Modifier.padding(horizontal = 12.dp).widthIn(max = 640.dp).heightIn(max = screenHeight * 0.52f).verticalScroll(rememberScrollState())) {
+                    PromptPanel(vm, openPicker, Modifier.fillMaxWidth())
+                }
+            }
             Spacer(Modifier.height(80.dp))   // 给悬浮标签栏留位置
         }
         }
@@ -231,7 +239,7 @@ fun MainScreen(vm: MainViewModel) {
             }
         }
 
-        vm.error?.let { message -> AppNotice(message, workbench.takeIf { isGlass }) { vm.error = null } }
+        vm.error?.let { message -> AppNotice(message, workbench.takeIf { isGlass }, onShareLog = vm::shareLog) { vm.error = null } }
     }
 }
 
@@ -287,92 +295,39 @@ private fun Modifier.fadeTop(): Modifier = graphicsLayer { compositingStrategy =
         drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = 0f, endY = 20.dp.toPx()), blendMode = BlendMode.DstIn)
     }
 
-/** 胶囊输入框：＋ 打开参数面板，右侧生成（带张数）。 */
-@Composable
-private fun PromptPill(vm: MainViewModel, modifier: Modifier, backdrop: Backdrop?, onMore: () -> Unit) {
-    val shape = MaterialTheme.shapes.extraLarge
-    val params = LocalThemeController.current?.state?.glass ?: GlassParams()
-    Surface(
-        if (backdrop != null) modifier.glass(backdrop, params, shape) else modifier,
-        shape = shape,
-        color = if (backdrop != null) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-    ) {
-        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp)) {
-            val color = MaterialTheme.colorScheme.onSurface
-            BasicTextField(
-                vm.prompt, { vm.prompt = it }, Modifier.fillMaxWidth(),
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = color),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), maxLines = 3,
-                decorationBox = { inner ->
-                    Box {
-                        if (vm.prompt.isEmpty()) Text(tr("描述画面"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        inner()
-                    }
-                },
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onMore) { Icon(Icons.Outlined.Add, tr("参数")) }
-                IconButton(onClick = vm::randomGenerate, enabled = !vm.busy) { AppIcon(IconKey.SHUFFLE, tr("随机")) }
-                Spacer(Modifier.weight(1f))
-                GenerateButton(vm)
-            }
-        }
-    }
-}
-
-@Composable
-private fun IosPromptBar(vm: MainViewModel, backdrop: Backdrop, onMore: () -> Unit) {
-    val params = LocalThemeController.current?.state?.glass ?: GlassParams()
-    val color = MaterialTheme.colorScheme.onSurface
-    Row(Modifier.padding(horizontal = 12.dp).widthIn(max = 640.dp).fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-        IconButton(onClick = onMore, modifier = Modifier.size(52.dp).glass(backdrop, params, CircleShape)) {
-            Icon(Icons.Outlined.Add, tr("参数"), tint = color)
-        }
-        Spacer(Modifier.width(8.dp))
-        Row(
-            Modifier.weight(1f).heightIn(min = 52.dp).glass(backdrop, params, RoundedCornerShape(26.dp)).padding(start = 18.dp, end = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BasicTextField(
-                vm.prompt, { vm.prompt = it }, Modifier.weight(1f).padding(vertical = 12.dp),
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = color),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), maxLines = 3,
-                decorationBox = { inner ->
-                    Box {
-                        if (vm.prompt.isEmpty()) Text(tr("描述画面"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        inner()
-                    }
-                },
-            )
-            IconButton(onClick = vm::randomGenerate, enabled = !vm.busy) { AppIcon(IconKey.SHUFFLE, tr("随机")) }
-            GenerateButton(vm)
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun FloatingTabs(selected: Sheet?, modifier: Modifier, open: (Sheet) -> Unit) {
+    val motion = MaterialTheme.motionScheme
     Surface(
-        modifier.navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 8.dp).widthIn(max = 420.dp),
-        shape = RoundedCornerShape(32.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shadowElevation = 6.dp,
+        modifier.navigationBarsPadding().padding(bottom = 10.dp),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 3.dp,
     ) {
-        ShortNavigationBar(containerColor = Color.Transparent, windowInsets = WindowInsets(0.dp)) {
+        Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             tabs.forEach { (s, icon) ->
                 val on = s == selected
-                ShortNavigationBarItem(
-                    selected = on,
-                    onClick = { open(s) },
-                    icon = {
-                        Crossfade(on, label = "tabIcon") { filled ->
-                            Icon(if (filled) filledTab(s) else icon, null)
-                        }
-                    },
-                    label = { Text(tr(s.title)) },
+                val fill by animateColorAsState(
+                    if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                    motion.defaultEffectsSpec(), label = "tabFill",
                 )
+                Surface(
+                    onClick = { open(s) },
+                    shape = CircleShape,
+                    color = fill,
+                    contentColor = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                ) {
+                    Row(
+                        Modifier.height(48.dp).animateContentSize(motion.defaultSpatialSpec()).padding(horizontal = 20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Crossfade(on, label = "tabIcon") { filled -> Icon(if (filled) filledTab(s) else icon, tr(s.title)) }
+                        if (on) {
+                            Spacer(Modifier.width(8.dp))
+                            Text(tr(s.title), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                        }
+                    }
+                }
             }
         }
     }
@@ -477,9 +432,6 @@ private fun SettingsSheet(vm: MainViewModel, openPicker: () -> Unit, tab: Settin
             (fadeIn() + expandVertically()) togetherWith fadeOut()
         }) { t ->
             when (t) {
-                SettingsTab.PARAMS -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LocalBarPadding.current).padding(12.dp)) {
-                    PromptPanel(vm, openPicker, Modifier.fillMaxWidth())
-                }
                 SettingsTab.OUTPUT -> PanelContent(Panel.SETTINGS, vm)
                 SettingsTab.LOOK -> AppearancePanel()
                 SettingsTab.ADVANCED -> PanelContent(Panel.ADVANCED, vm)
