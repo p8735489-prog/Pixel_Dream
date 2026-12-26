@@ -38,8 +38,8 @@ fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
     var pan by remember { mutableStateOf(Offset.Zero) }
     val (w, h) = vm.size
     // 涂遮罩时把视图复位，否则手指落点和图上的位置对不上
-    LaunchedEffect(vm.maskMode) {
-        if (vm.maskMode) {
+    LaunchedEffect(vm.maskMode, vm.image == null) {
+        if (vm.maskMode || vm.image == null) {
             zoom = 1f
             pan = Offset.Zero
         }
@@ -49,8 +49,8 @@ fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
         modifier
             .padding(vertical = 8.dp)
             .clipToBounds()
-            .pointerInput(vm.maskMode) {
-                if (!vm.maskMode) {
+            .pointerInput(vm.maskMode, vm.image == null) {
+                if (!vm.maskMode && vm.image != null) {
                     detectTransformGestures { _, drag, scale, _ ->
                         zoom = (zoom * scale).coerceIn(0.5f, 6f)
                         pan += drag

@@ -163,7 +163,7 @@ private fun SettingsPanel(vm: MainViewModel) {
 private fun HistoryPanel(vm: MainViewModel) {
     if (vm.history.isEmpty()) {
         Box(Modifier.fillMaxSize().padding(LocalBarPadding.current).padding(16.dp), contentAlignment = Alignment.TopCenter) {
-            ElevatedCard(shape = MaterialTheme.shapes.large) {
+            GlassCard {
                 Column(
                     Modifier.padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,

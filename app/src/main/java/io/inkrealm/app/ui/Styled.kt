@@ -1,5 +1,7 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.ui.graphics.Shape
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -61,6 +63,8 @@ fun ThemedButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
 fun ThemedCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     if (uiStyle() == UiStyle.MIUIX) {
         MiuixCard(modifier, insideMargin = PaddingValues(16.dp), content = content)
+    } else if (uiStyle() == UiStyle.GLASS) {
+        GlassCard(modifier) { Column(Modifier.padding(16.dp), content = content) }
     } else {
         Surface(modifier, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
             Column(Modifier.padding(16.dp), content = content)
@@ -101,5 +105,27 @@ fun AppNotice(message: String, backdrop: Backdrop?, onDismiss: () -> Unit) {
             text = { Text(message) },
             confirmButton = { TextButton(onClick = onDismiss) { Text(tr("知道了")) } },
         )
+    }
+}
+
+/** 浮层 / 卡片容器：液态玻璃风格是真玻璃（取样背后的画面），其它风格是不透明面 + 轻阴影。 */
+@Composable
+fun GlassCard(
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.surfaceContainer,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    shape: Shape = MaterialTheme.shapes.large,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val backdrop = LocalGlassBackdrop.current
+    if (uiStyle() == UiStyle.GLASS && backdrop != null) {
+        val params = LocalThemeController.current?.state?.glass ?: GlassParams()
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
+            Column(modifier.glass(backdrop, params, shape, color = color), content = content)
+        }
+    } else {
+        Surface(modifier, shape = shape, color = color, contentColor = contentColor, shadowElevation = 2.dp) {
+            Column(content = content)
+        }
     }
 }

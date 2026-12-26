@@ -158,11 +158,7 @@ fun InkTheme(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalThemeController provides controller) {
         MiuixTheme(controller = miuix) {
             val m = MiuixTheme.colorScheme
-            val scheme = if (st.ui == UiStyle.GLASS) baseScheme.copy(
-                surfaceContainerLow = baseScheme.surfaceContainerLow.copy(alpha = 0.55f),
-                surfaceContainer = baseScheme.surfaceContainer.copy(alpha = 0.55f),
-                surfaceContainerHigh = baseScheme.surfaceContainerHigh.copy(alpha = 0.6f),
-            ) else if (st.ui != UiStyle.MIUIX) baseScheme else baseScheme.copy(
+            val scheme = if (st.ui != UiStyle.MIUIX) baseScheme else baseScheme.copy(
                 primary = m.primary, onPrimary = m.onPrimary,
                 primaryContainer = m.primaryContainer, onPrimaryContainer = m.onPrimaryContainer,
                 secondaryContainer = m.secondaryContainer, onSecondaryContainer = m.onSecondaryContainer,

@@ -226,11 +226,7 @@ fun RuntimeCard(vm: MainViewModel) {
     val needsAction = chip.qualcomm && vm.runtimeMissing != 0L
     val container = if (needsAction) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer
     val onContainer = if (needsAction) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-    ElevatedCard(
-        Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.elevatedCardColors(containerColor = container, contentColor = onContainer),
-    ) {
+    GlassCard(Modifier.fillMaxWidth(), color = container, contentColor = onContainer    ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(tr("高通 NPU 运行库"), style = MaterialTheme.typography.titleMedium)
             val soc = chip.soc.ifEmpty { tr("未知") }
@@ -272,12 +268,10 @@ private fun GroupHeader(text: String) {
 /** 模型卡片：ElevatedCard + large 圆角（Local Dream 模型列表同款）；选中时用 secondaryContainer。 */
 @Composable
 private fun ModelCard(modifier: Modifier, selected: Boolean, content: @Composable () -> Unit) {
-    ElevatedCard(
+    val c = MaterialTheme.colorScheme
+    GlassCard(
         modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-            contentColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
-        ),
+        color = if (selected) c.secondaryContainer else c.surfaceContainer,
+        contentColor = if (selected) c.onSecondaryContainer else c.onSurface,
     ) { content() }
 }
