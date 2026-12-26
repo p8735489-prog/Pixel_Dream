@@ -18,8 +18,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LocalContentColor
 import io.inkrealm.app.ui.liquid.GlassParams
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -150,14 +150,6 @@ fun InkTheme(content: @Composable () -> Unit) {
             }
         }
     }
-    @Composable
-    fun Material(scheme: ColorScheme) = MaterialExpressiveTheme(
-        colorScheme = scheme,
-        motionScheme = MotionScheme.expressive(),
-        shapes = remember(st.corner) { shapesFor(st.corner) },
-        typography = typography,
-        content = content,
-    )
     // 始终套着 MiuixTheme，只换配色：按风格分两条组合分支的话，切换时整棵界面树会重建、状态全丢
     val seed = st.palette.seed?.let { Color(it) }
     val miuix = remember(seed, dark) {
@@ -181,8 +173,10 @@ fun InkTheme(content: @Composable () -> Unit) {
                 motionScheme = MotionScheme.expressive(),
                 shapes = remember(st.corner) { shapesFor(st.corner) },
                 typography = typography,
-                content = content,
-            )
+            ) {
+                // 根上给默认文字颜色：不在 Surface 里的文字否则一直是黑色，深色模式看不见
+                CompositionLocalProvider(LocalContentColor provides scheme.onSurface, content = content)
+            }
         }
     }
 }

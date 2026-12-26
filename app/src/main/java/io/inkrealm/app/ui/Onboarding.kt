@@ -90,6 +90,8 @@ fun Onboarding(vm: MainViewModel, onDone: () -> Unit) {
                 }
             }
         }
+        // 引导页里下载运行库失败也要让人看到
+        vm.error?.let { AppNotice(it, null) { vm.error = null } }
     }
 }
 
