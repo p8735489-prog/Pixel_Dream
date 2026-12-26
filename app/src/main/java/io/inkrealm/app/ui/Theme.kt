@@ -18,7 +18,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import io.inkrealm.app.ui.liquid.GlassParams
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
@@ -106,6 +105,7 @@ fun InkTheme(content: @Composable () -> Unit) {
                     opacity = prefs.getFloat("gOpacity", 0.4f), blur = prefs.getFloat("gBlur", 8f),
                     refractionHeight = prefs.getFloat("gHeight", 24f), refractionAmount = prefs.getFloat("gAmount", 24f),
                     dispersion = prefs.getBoolean("gDispersion", false),
+                    saturation = prefs.getFloat("gSaturation", 1.5f), depth = prefs.getBoolean("gDepth", false),
                 ),
                 palette = Palette.entries.firstOrNull { it.name == prefs.getString("palette", null) } ?: Palette.WALLPAPER,
                 intensity = Intensity.entries.firstOrNull { it.name == prefs.getString("intensity", null) } ?: Intensity.BALANCED,
@@ -117,7 +117,8 @@ fun InkTheme(content: @Composable () -> Unit) {
         ) { st -> prefs.edit().putString("ui", st.ui.name)
                 .putFloat("gOpacity", st.glass.opacity).putFloat("gBlur", st.glass.blur)
                 .putFloat("gHeight", st.glass.refractionHeight).putFloat("gAmount", st.glass.refractionAmount)
-                .putBoolean("gDispersion", st.glass.dispersion).putString("palette", st.palette.name).putString("intensity", st.intensity.name)
+                .putBoolean("gDispersion", st.glass.dispersion)
+                .putFloat("gSaturation", st.glass.saturation).putBoolean("gDepth", st.glass.depth).putString("palette", st.palette.name).putString("intensity", st.intensity.name)
                 .putFloat("corner", st.corner).putString("progress", st.progress.name).putInt("dark", st.darkMode.ordinal).putString("font", st.font.name).apply() }
     }
     val st = controller.state
@@ -156,29 +157,31 @@ fun InkTheme(content: @Composable () -> Unit) {
         typography = typography,
         content = content,
     )
+    // 始终套着 MiuixTheme，只换配色：按风格分两条组合分支的话，切换时整棵界面树会重建、状态全丢
+    val seed = st.palette.seed?.let { Color(it) }
+    val miuix = remember(seed, dark) {
+        top.yukonga.miuix.kmp.theme.ThemeController(ColorSchemeMode.MonetSystem, keyColor = seed, isDark = dark)
+    }
     CompositionLocalProvider(LocalThemeController provides controller) {
-        if (st.ui != UiStyle.MIUIX) Material(baseScheme) else {
-            // Miuix 风格：Miuix 主题按同一个种子色取色，再映射给沿用 M3 组件的页面
-            val seed = st.palette.seed?.let { Color(it) }
-            val miuix = remember(seed, dark) {
-                top.yukonga.miuix.kmp.theme.ThemeController(ColorSchemeMode.MonetSystem, keyColor = seed, isDark = dark)
-            }
-            MiuixTheme(controller = miuix) {
-                val m = MiuixTheme.colorScheme
-                Material(
-                    baseScheme.copy(
-                        primary = m.primary, onPrimary = m.onPrimary,
-                        primaryContainer = m.primaryContainer, onPrimaryContainer = m.onPrimaryContainer,
-                        secondaryContainer = m.secondaryContainer, onSecondaryContainer = m.onSecondaryContainer,
-                        background = m.background, onBackground = m.onBackground,
-                        surface = m.surface, onSurface = m.onSurface,
-                        onSurfaceVariant = m.onSurfaceVariantSummary,
-                        surfaceContainerLow = m.surfaceContainer, surfaceContainer = m.surfaceContainer,
-                        surfaceContainerHigh = m.surfaceContainerHigh, surfaceContainerHighest = m.surfaceContainerHighest,
-                        outline = m.outline, outlineVariant = m.dividerLine, error = m.error,
-                    ),
-                )
-            }
+        MiuixTheme(controller = miuix) {
+            val m = MiuixTheme.colorScheme
+            val scheme = if (st.ui != UiStyle.MIUIX) baseScheme else baseScheme.copy(
+                primary = m.primary, onPrimary = m.onPrimary,
+                primaryContainer = m.primaryContainer, onPrimaryContainer = m.onPrimaryContainer,
+                secondaryContainer = m.secondaryContainer, onSecondaryContainer = m.onSecondaryContainer,
+                background = m.background, onBackground = m.onBackground,
+                surface = m.surface, onSurface = m.onSurface, onSurfaceVariant = m.onSurfaceVariantSummary,
+                surfaceContainerLow = m.surfaceContainer, surfaceContainer = m.surfaceContainer,
+                surfaceContainerHigh = m.surfaceContainerHigh, surfaceContainerHighest = m.surfaceContainerHighest,
+                outline = m.outline, outlineVariant = m.dividerLine, error = m.error,
+            )
+            MaterialExpressiveTheme(
+                colorScheme = scheme,
+                motionScheme = MotionScheme.expressive(),
+                shapes = remember(st.corner) { shapesFor(st.corner) },
+                typography = typography,
+                content = content,
+            )
         }
     }
 }

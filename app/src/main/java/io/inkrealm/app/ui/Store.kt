@@ -1,5 +1,6 @@
 package io.inkrealm.app.ui
 
+import io.inkrealm.app.i18n.tr
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
@@ -57,14 +58,14 @@ fun StorePanel(vm: MainViewModel) {
             OutlinedTextField(
                 query, { query = it }, Modifier.fillMaxWidth().padding(top = 12.dp), singleLine = true,
                 shape = MaterialTheme.shapes.extraLarge,
-                placeholder = { Text("搜索模型") }, leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                placeholder = { Text(tr("搜索模型")) }, leadingIcon = { Icon(Icons.Outlined.Search, null) },
             )
         }
         item {
             Row(Modifier.padding(top = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(family == null, { family = null }, label = { Text("全部") })
+                FilterChip(family == null, { family = null }, label = { Text(tr("全部")) })
                 Family.entries.forEach { f ->
-                    FilterChip(family == f, { family = if (family == f) null else f }, label = { Text(f.label) })
+                    FilterChip(family == f, { family = if (family == f) null else f }, label = { Text(tr(f.label)) })
                 }
             }
         }
@@ -74,22 +75,22 @@ fun StorePanel(vm: MainViewModel) {
                     .toggleable(onlyRunnable, role = Role.Switch) { onlyRunnable = it },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("只看本机能跑的", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Text(tr("只看本机能跑的"), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 Switch(onlyRunnable, null)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(
                     onClick = { importer.launch(arrayOf("application/zip")) },
                     enabled = vm.downloadingId == null,
-                ) { Text(if (vm.downloadingId == "import") "正在导入…" else "导入本地 zip") }
+                ) { Text(if (vm.downloadingId == "import") tr("正在导入…") else tr("导入本地 zip")) }
                 OutlinedButton(
                     onClick = { pickingDit = true },
                     enabled = vm.downloadingId == null,
-                ) { Text("导入 DiT") }
+                ) { Text(tr("导入 DiT")) }
             }
         }
         if (vm.models.isNotEmpty() && query.isEmpty() && family == null) {
-            item { GroupHeader("已安装（${vm.models.size}）") }
+            item { GroupHeader(tr("已安装（{0}）", vm.models.size)) }
             // 每个模型一张 ElevatedCard；当前使用的用 secondaryContainer（Local Dream 的"选中"配色）
             items(vm.models, key = { "i-" + it.id }) { m ->
                 val current = vm.model?.id == m.id
@@ -97,27 +98,27 @@ fun StorePanel(vm: MainViewModel) {
                 ListItem(
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     headlineContent = { Text(m.label, style = MaterialTheme.typography.titleMedium) },
-                    supportingContent = { Text(if (current) "当前使用 · ${m.type.flag}" else m.type.flag) },
+                    supportingContent = { Text(if (current) tr("当前使用 · {0}", m.type.flag) else m.type.flag) },
                     trailingContent = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (!current) FilledTonalButton(onClick = { vm.select(m) }, enabled = !vm.busy) { Text("使用") }
+                            if (!current) FilledTonalButton(onClick = { vm.select(m) }, enabled = !vm.busy) { Text(tr("使用")) }
                             TextButton(
                                 onClick = { vm.delete(m) }, enabled = !vm.busy,
                                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                            ) { Text("删除") }
+                            ) { Text(tr("删除")) }
                         }
                     },
                 )
                 }
             }
         }
-        item { GroupHeader("可下载（${shown.size}）") }
+        item { GroupHeader(tr("可下载（{0}）", shown.size)) }
         itemsIndexed(shown, key = { _, e -> "s-" + e.id }) { i, entry ->
             Box(Modifier.animateItem().padding(bottom = 10.dp)) { StoreRow(vm, entry) }
         }
         if (shown.isEmpty()) item {
             Text(
-                "没有符合条件的模型。试试关掉“只看本机能跑的”。", Modifier.padding(top = 8.dp),
+                tr("没有符合条件的模型。试试关掉“只看本机能跑的”。"), Modifier.padding(top = 8.dp),
                 style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -127,11 +128,11 @@ fun StorePanel(vm: MainViewModel) {
     if (pickingDit) {
         AlertDialog(
             onDismissRequest = { pickingDit = false },
-            title = { Text("这个 DiT 模型属于哪个家族？") },
+            title = { Text(tr("这个 DiT 模型属于哪个家族？")) },
             text = {
                 Column {
                     Text(
-                        "包里要有 dit.gguf（或 dit.safetensors）、llm.gguf、tokenizer.json，多数还要 vae.safetensors。",
+                        tr("包里要有 dit.gguf（或 dit.safetensors）、llm.gguf、tokenizer.json，多数还要 vae.safetensors。"),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Spacer(Modifier.height(8.dp))
@@ -143,11 +144,11 @@ fun StorePanel(vm: MainViewModel) {
                                 ditImporter.launch(arrayOf("application/zip"))
                             },
                             modifier = Modifier.fillMaxWidth(),
-                        ) { Text(f.label, Modifier.fillMaxWidth()) }
+                        ) { Text(tr(f.label), Modifier.fillMaxWidth()) }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { pickingDit = false }) { Text("取消") } },
+            confirmButton = { TextButton(onClick = { pickingDit = false }) { Text(tr("取消")) } },
         )
     }
 }
@@ -164,8 +165,8 @@ private fun StoreRow(vm: MainViewModel, e: StoreEntry) {
                 val tags = buildList {
                     add(e.family.label)
                     add(formatBytes(e.bytes))
-                    if (e.needsNpu) add("需 NPU 运行库")
-                    if (!e.runnable) add("本机不支持")
+                    if (e.needsNpu) add(tr("需 NPU 运行库"))
+                    if (!e.runnable) add(tr("本机不支持"))
                 }
                 Text(
                     tags.joinToString(" · "),
@@ -176,7 +177,7 @@ private fun StoreRow(vm: MainViewModel, e: StoreEntry) {
         },
         trailingContent = {
             if (active) {
-                OutlinedButton(onClick = vm::cancelDownload) { Text("暂停") }
+                OutlinedButton(onClick = vm::cancelDownload) { Text(tr("暂停")) }
             } else {
                 FilledTonalButton(
                     onClick = {
@@ -184,7 +185,7 @@ private fun StoreRow(vm: MainViewModel, e: StoreEntry) {
                         else Catalog.byId(e.id)?.let(vm::download)
                     },
                     enabled = e.runnable && vm.downloadingId == null,
-                ) { Text("下载") }
+                ) { Text(tr("下载")) }
             }
         },
     )
@@ -209,7 +210,7 @@ private fun DownloadProgress(vm: MainViewModel) {
                     append(formatBytes(vm.downloadBytes))
                     if (vm.downloadTotal > 0) append(" / ${formatBytes(vm.downloadTotal)}")
                     if (vm.downloadSpeed > 0) append(" · ${formatBytes(vm.downloadSpeed)}/s")
-                    if (vm.downloadFileCount > 1) append(" · 文件 ${vm.downloadFileIndex + 1}/${vm.downloadFileCount}")
+                    if (vm.downloadFileCount > 1) append(tr(" · 文件 {0}/{1}", vm.downloadFileIndex + 1, vm.downloadFileCount))
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -232,28 +233,28 @@ fun RuntimeCard(vm: MainViewModel) {
         colors = CardDefaults.elevatedCardColors(containerColor = container, contentColor = onContainer),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("高通 NPU 运行库", style = MaterialTheme.typography.titleMedium)
-            val soc = chip.soc.ifEmpty { "未知" }
+            Text(tr("高通 NPU 运行库"), style = MaterialTheme.typography.titleMedium)
+            val soc = chip.soc.ifEmpty { tr("未知") }
             when {
                 !chip.qualcomm -> Text(
-                    "本机芯片 $soc 不是骁龙，NPU 模型用不了，也不需要这些文件。CPU/GPU（MNN）格式的模型可以直接用。",
+                    tr("本机芯片 {0} 不是骁龙，NPU 模型用不了，也不需要这些文件。CPU/GPU（MNN）格式的模型可以直接用。", soc),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 vm.runtimeMissing == 0L -> Text(
-                    "已就绪 ✅ $soc · Hexagon v${chip.arch}，共 ${formatBytes(vm.runtimeNeeded)}。",
+                    tr("已就绪 ✅ {0} · Hexagon v{1}，共 {2}。", soc, chip.arch, formatBytes(vm.runtimeNeeded)),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 else -> {
                     Text(
-                        "NPU 模型必须先有这套文件，还缺 ${formatBytes(vm.runtimeMissing)}（$soc · Hexagon v${chip.arch}，只下本机对应版本）。" +
-                            "下载一次后可离线使用。DiT 模型另需约 23 MB 的 DiT 引擎，首次使用时自动下载。",
+                        tr("NPU 模型必须先有这套文件，还缺 {0}（{1} · Hexagon v{2}，只下本机对应版本）。", formatBytes(vm.runtimeMissing), soc, chip.arch) +
+                            tr("下载一次后可离线使用。DiT 模型另需约 23 MB 的 DiT 引擎，首次使用时自动下载。"),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     if (vm.runtimeBusy) {
                         SmoothLinearWavyProgressIndicator(vm.runtimeProgress, Modifier.fillMaxWidth())
-                        OutlinedButton(onClick = vm::cancelRuntime) { Text("暂停") }
+                        ThemedButton(tr("暂停"), vm::cancelRuntime, primary = false)
                     } else {
-                        Button(onClick = vm::downloadRuntime, enabled = !vm.busy) { Text("现在下载") }
+                        ThemedButton(tr("现在下载"), vm::downloadRuntime, enabled = !vm.busy)
                     }
                 }
             }

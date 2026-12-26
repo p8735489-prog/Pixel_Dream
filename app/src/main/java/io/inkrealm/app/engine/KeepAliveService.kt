@@ -1,5 +1,6 @@
 package io.inkrealm.app.engine
 
+import io.inkrealm.app.i18n.tr
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -20,11 +21,12 @@ class KeepAliveService : Service() {
         //   · 机型/系统版本不认 specialUse 这个类型，或通知渠道被禁用
         // 所以整段包起来：起不来就正常收尾，任务继续跑，只是不再受前台服务保护。
         val started = runCatching {
-            val manager = getSystemService(NotificationManager::class.java)
-            manager.createNotificationChannel(NotificationChannel(CHANNEL, "后台任务", NotificationManager.IMPORTANCE_LOW))
+            io.inkrealm.app.i18n.I18n.load(this)
+        val manager = getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("后台任务"), NotificationManager.IMPORTANCE_LOW))
             val notification = Notification.Builder(this, CHANNEL)
-                .setContentTitle("Pixel Dream 正在工作")
-                .setContentText("下载或生成进行中")
+                .setContentTitle(tr("Pixel Dream 正在工作"))
+                .setContentText(tr("下载或生成进行中"))
                 .setSmallIcon(android.R.drawable.stat_sys_download)
                 .build()
             if (Build.VERSION.SDK_INT >= 34) {

@@ -1,5 +1,6 @@
 package io.inkrealm.app.core
 
+import io.inkrealm.app.i18n.tr
 import java.io.File
 
 /**
@@ -35,7 +36,7 @@ object DitImport {
 
     /** 这堆文件像不像一个 DiT 模型包；返回 null 表示认不出来，否则返回缺的必需文件。 */
     fun missing(files: Set<String>, family: DitFamily): List<String> = buildList {
-        if (files.none { it in DIT_FILES }) add("dit.gguf 或 dit.safetensors")
+        if (files.none { it in DIT_FILES }) add(tr("dit.gguf 或 dit.safetensors"))
         if ("llm.gguf" !in files) add("llm.gguf")
         if ("tokenizer.json" !in files) add("tokenizer.json")
         if (family.needsVae && "vae.safetensors" !in files) add("vae.safetensors")
@@ -61,7 +62,7 @@ object DitImport {
 
     /** 导入包里的 safetensors 头是 Chroma 时返回提示，否则 null。 */
     fun chromaProblem(header: String): String? =
-        if (isChroma(header)) "这看起来是 Chroma 检查点，目前引擎跑不了，无法导入" else null
+        if (isChroma(header)) tr("这看起来是 Chroma 检查点，目前引擎跑不了，无法导入") else null
 
     /** 读 safetensors 文件头的 JSON 文本；不是 safetensors 或头太大（超过 16 MB）返回 null。 */
     fun safetensorsHeader(file: File): String? = runCatching {

@@ -1,5 +1,6 @@
 package io.inkrealm.app.ui
 
+import io.inkrealm.app.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -45,11 +46,11 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier, c
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             if (compact) {
-                Text("提示词", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("提示词"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(4.dp))
-                Field(vm.prompt, { vm.prompt = it }, "输入绘画提示词……", 2, false)
+                Field(vm.prompt, { vm.prompt = it }, tr("输入绘画提示词……"), 2, false)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { more = !more }) { Text(if (more) "收起参数" else "更多参数") }
+                    TextButton(onClick = { more = !more }) { Text(if (more) tr("收起参数") else tr("更多参数")) }
                     Spacer(Modifier.weight(1f))
                     GenerateButton(vm)
                 }
@@ -63,16 +64,16 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier, c
                 )
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.weight(1f)) {
-                    Field(vm.negative, { vm.negative = it }, "添加反向提示词", 1, true)
+                    Field(vm.negative, { vm.negative = it }, tr("添加反向提示词"), 1, true)
                 }
                 // 「新画布」已在顶栏左侧，这里不再重复
                 IconButton(onClick = openPicker) {
-                    Icon(Icons.Outlined.AttachFile, "添加参考图", Modifier.size(20.dp))
+                    Icon(Icons.Outlined.AttachFile, tr("添加参考图"), Modifier.size(20.dp))
                 }
             }
             if (!compact) {
                 Spacer(Modifier.height(8.dp))
-                Field(vm.prompt, { vm.prompt = it }, "描述你想画什么（英文效果更好）", 3, false)
+                Field(vm.prompt, { vm.prompt = it }, tr("描述你想画什么（英文效果更好）"), 3, false)
             }
             HorizontalDivider(
                 Modifier.padding(vertical = 8.dp),
@@ -82,10 +83,10 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier, c
             // 撤销/重做 + 强度滑块
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = vm::undo, enabled = vm.canUndo && !vm.busy) {
-                    Icon(Icons.AutoMirrored.Outlined.Undo, "撤销")
+                    Icon(Icons.AutoMirrored.Outlined.Undo, tr("撤销"))
                 }
                 IconButton(onClick = vm::redo, enabled = vm.canRedo && !vm.busy) {
-                    Icon(Icons.AutoMirrored.Outlined.Redo, "重做")
+                    Icon(Icons.AutoMirrored.Outlined.Redo, tr("重做"))
                 }
                 // 强度只在图生图时有意义
                 Slider(
@@ -109,7 +110,7 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier, c
                         selected = vm.useAsReference && vm.image != null,
                         enabled = vm.image != null,
                         onClick = { vm.useAsReference = !vm.useAsReference },
-                        label = { Text("图生图") },
+                        label = { Text(tr("图生图")) },
                     )
                     FilterChip(
                         selected = vm.maskMode,
@@ -118,7 +119,7 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier, c
                             vm.maskMode = !vm.maskMode
                             if (vm.maskMode) vm.useAsReference = true
                         },
-                        label = { Text("重绘") },
+                        label = { Text(tr("重绘")) },
                     )
                 }
                 if (!compact) {
@@ -138,6 +139,14 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier, c
  */
 @Composable
 internal fun GenerateButton(vm: MainViewModel) {
+    if (uiStyle() != UiStyle.M3E) {
+        // 液态玻璃 / Miuix 用各自库的按钮；批量张数在面板里设
+        ThemedButton(
+            if (vm.busy) tr("停止") else tr("生成"),
+            { if (vm.busy) vm.stopGenerating() else vm.generate() },
+        )
+        return
+    }
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val corner by animateDpAsState(
@@ -160,7 +169,7 @@ internal fun GenerateButton(vm: MainViewModel) {
         ) {
             Icon(if (vm.busy) Icons.Outlined.Stop else Icons.Outlined.AutoAwesome, null, Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text(if (vm.busy) "停止" else "生成", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Text(if (vm.busy) tr("停止") else tr("生成"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.width(12.dp))
             // 批量张数：单独一块可点区域，用内容色的 16% 做底（等同 M3 的 state layer 比例）
             Box(

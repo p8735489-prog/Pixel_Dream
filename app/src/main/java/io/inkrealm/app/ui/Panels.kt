@@ -1,5 +1,6 @@
 package io.inkrealm.app.ui
 
+import io.inkrealm.app.i18n.tr
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -66,13 +67,11 @@ fun PanelContent(panel: Panel, vm: MainViewModel) {
 /** 设置卡片：ElevatedCard（surfaceContainer 底、large 圆角），标题 titleMedium，和 Local Dream 的卡片一致。 */
 @Composable
 internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
-    ElevatedCard(
+    ThemedCard(
         Modifier.fillMaxWidth().enterRise()
             .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
             content()
         }
@@ -116,43 +115,43 @@ private fun SettingsPanel(vm: MainViewModel) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LocalBarPadding.current).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Section("模型") {
-            Picker(vm.model?.label ?: "还没有模型", vm.models.map { m -> m.label to { vm.select(m) } })
+        Section(tr("模型")) {
+            Picker(vm.model?.label ?: tr("还没有模型"), vm.models.map { m -> m.label to { vm.select(m) } })
         }
         if (vm.model?.type?.isDit == true) LoraSection(vm)
-        Section("尺寸") {
+        Section(tr("尺寸")) {
             val sizes = vm.model?.let { sizesFor(it.type) } ?: listOf(512 to 512)
             Picker("${vm.size.first} × ${vm.size.second}", sizes.map { s -> "${s.first} × ${s.second}" to { vm.size = s } })
         }
-        Section("步数 ${vm.steps}") {
+        Section(tr("步数 {0}", vm.steps)) {
             ThemedSlider(vm.steps.toFloat(), { vm.steps = it.roundToInt() }, 1f..50f)
         }
-        Section("引导强度 CFG ${"%.1f".format(vm.cfg)}") {
+        Section(tr("引导强度 CFG {0}", "%.1f".format(vm.cfg))) {
             ThemedSlider(vm.cfg, { vm.cfg = (it * 2).roundToInt() / 2f }, 1f..20f)
         }
-        Section("采样器") {
+        Section(tr("采样器")) {
             Picker(
                 samplersFor(vm.model?.type ?: EngineType.SD15_NPU).firstOrNull { it.second == vm.sampler }?.first ?: vm.sampler,
                 samplersFor(vm.model?.type ?: EngineType.SD15_NPU).map { (label, value) -> label to { vm.sampler = value } },
             )
         }
-        Section("种子") {
+        Section(tr("种子")) {
             OutlinedTextField(
                 vm.seedText, { text -> vm.seedText = text.filter(Char::isDigit).take(10) },
-                Modifier.fillMaxWidth(), placeholder = { Text("留空为随机") }, singleLine = true,
+                Modifier.fillMaxWidth(), placeholder = { Text(tr("留空为随机")) }, singleLine = true,
                 shape = MaterialTheme.shapes.medium,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
         }
         val type = vm.model?.type
         if (type == EngineType.SD15_CPU || type == EngineType.SDXL_MNN) {
-            Section("运行设备") {
+            Section(tr("运行设备")) {
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         .toggleable(vm.useGpu, role = Role.Switch) { vm.useGpu = it },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("使用 GPU（OpenCL）", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    Text(tr("使用 GPU（OpenCL）"), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                     Switch(vm.useGpu, null)
                 }
             }
@@ -171,9 +170,9 @@ private fun HistoryPanel(vm: MainViewModel) {
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Icon(Icons.Outlined.Collections, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
-                    Text("还没有作品", style = MaterialTheme.typography.titleMedium)
+                    Text(tr("还没有作品"), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "回到「绘画」页写好提示词，点生成，作品会出现在这里 🎨",
+                        tr("回到「绘画」页写好提示词，点生成，作品会出现在这里 🎨"),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -216,10 +215,10 @@ private fun HistoryPanel(vm: MainViewModel) {
                 onGoPrevious = { viewing = index - 1 },
                 onGoNext = { viewing = index + 1 },
             ) {
-                OverlayIconButton(Icons.Outlined.Brush, "用这张继续画（套回参数）") { vm.openHistory(file); viewing = null }
-                OverlayIconButton(Icons.Outlined.Share, "分享") { vm.openHistory(file); vm.share() }
-                OverlayIconButton(Icons.Outlined.Delete, "删除") { vm.deleteHistory(file) }
-                OverlayIconButton(Icons.Outlined.Close, "关闭") { viewing = null }
+                OverlayIconButton(Icons.Outlined.Brush, tr("用这张继续画（套回参数）")) { vm.openHistory(file); viewing = null }
+                OverlayIconButton(Icons.Outlined.Share, tr("分享")) { vm.openHistory(file); vm.share() }
+                OverlayIconButton(Icons.Outlined.Delete, tr("删除")) { vm.deleteHistory(file) }
+                OverlayIconButton(Icons.Outlined.Close, tr("关闭")) { viewing = null }
             }
         }
     }
@@ -234,7 +233,7 @@ private fun Thumbnail(file: File, index: Int, onClick: () -> Unit) {
         }
     }
     Box(Modifier.aspectRatio(1f).pressScale(0.94f).clip(MaterialTheme.shapes.medium).clickable(onClick = onClick)) {
-        bitmap?.let { Image(it.asImageBitmap(), "历史作品", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        bitmap?.let { Image(it.asImageBitmap(), tr("历史作品"), Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
     }
 }
 
@@ -247,7 +246,7 @@ private fun LoraSection(vm: MainViewModel) {
     Section("LoRA") {
         if (vm.userLoras.isEmpty()) {
             Text(
-                "还没有导入 LoRA。需与当前模型同一家族训练，否则效果不对。",
+                tr("还没有导入 LoRA。需与当前模型同一家族训练，否则效果不对。"),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -256,7 +255,7 @@ private fun LoraSection(vm: MainViewModel) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(strength != null, { on -> if (on) vm.loraOn[f.name] = 1f else vm.loraOn.remove(f.name) })
                 Text(f.name.removeSuffix(".safetensors"), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                IconButton(onClick = { vm.deleteLora(f) }) { Icon(Icons.Outlined.Delete, "删除") }
+                IconButton(onClick = { vm.deleteLora(f) }) { Icon(Icons.Outlined.Delete, tr("删除")) }
             }
             if (strength != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -265,6 +264,6 @@ private fun LoraSection(vm: MainViewModel) {
                 }
             }
         }
-        FilledTonalButton(onClick = { pick.launch(arrayOf("*/*")) }) { Text("导入 LoRA（.safetensors）") }
+        FilledTonalButton(onClick = { pick.launch(arrayOf("*/*")) }) { Text(tr("导入 LoRA（.safetensors）")) }
     }
 }

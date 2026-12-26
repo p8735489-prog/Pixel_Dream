@@ -7,4 +7,6 @@ data class GlassParams(
     val refractionHeight: Float = 24f,    // 折射带宽度
     val refractionAmount: Float = 24f,    // 折射强度
     val dispersion: Boolean = false,      // 色散
+    val saturation: Float = 1.5f,         // 背景鲜艳度
+    val depth: Boolean = false,           // 景深折射
 )

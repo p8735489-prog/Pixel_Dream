@@ -1,5 +1,8 @@
 package io.inkrealm.app.ui
 
+import io.inkrealm.app.ui.liquid.glass
+
+import io.inkrealm.app.i18n.tr
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -33,9 +36,6 @@ import androidx.compose.ui.unit.dp
 fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
     var zoom by remember { mutableStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
-    // 参考图的透明网格：一深一浅两色方格
-    val dark = MaterialTheme.colorScheme.surface
-    val light = MaterialTheme.colorScheme.surfaceContainerHigh
     val (w, h) = vm.size
     // 涂遮罩时把视图复位，否则手指落点和图上的位置对不上
     LaunchedEffect(vm.maskMode) {
@@ -49,19 +49,6 @@ fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
         modifier
             .padding(vertical = 8.dp)
             .clipToBounds()
-            .drawBehind {
-                val cell = 18.dp.toPx()
-                drawRect(dark)
-                var y = 0
-                while (y * cell < size.height) {
-                    var x = y % 2
-                    while (x * cell < size.width) {
-                        drawRect(light, Offset(x * cell, y * cell), Size(cell, cell))
-                        x += 2
-                    }
-                    y++
-                }
-            }
             .pointerInput(vm.maskMode) {
                 if (!vm.maskMode) {
                     detectTransformGestures { _, drag, scale, _ ->
@@ -95,26 +82,26 @@ fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
                 },
         ) {
             (vm.previewImage ?: vm.image)?.let {
-                Image(it.asImageBitmap(), "当前图片", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                Image(it.asImageBitmap(), tr("当前图片"), Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
             }
             // 遮罩盖在图上：读一下版本号，内容变了才会重绘
             val maskVersion = vm.maskVersion
             if (maskVersion >= 0) {
                 vm.mask?.let {
                     Image(
-                        it.asImageBitmap(), "遮罩", Modifier.fillMaxSize(),
+                        it.asImageBitmap(), tr("遮罩"), Modifier.fillMaxSize(),
                         contentScale = ContentScale.Fit, alpha = 0.5f,
                     )
                 }
             }
             if (vm.image == null && vm.previewImage == null) {
                 Text(
-                    "写好提示词，点底部“生成”", Modifier.align(Alignment.Center),
+                    tr("写好提示词，点底部“生成”"), Modifier.align(Alignment.Center),
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge,
                 )
             }
             Text(
-                "生成区域 $w×$h",
+                tr("生成区域 {0}×{1}", w, h),
                 Modifier.padding(8.dp)
                     .background(MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f), MaterialTheme.shapes.small)
                     .padding(horizontal = 10.dp, vertical = 6.dp),
@@ -125,25 +112,30 @@ fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
         vm.videoFile?.takeIf { vm.isVideoModel }?.let { file ->
             VideoPlayer(file, Modifier.fillMaxSize())
             FilledTonalIconButton(onClick = vm::closeVideo, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-                Icon(Icons.Outlined.Close, "关闭视频")
+                Icon(Icons.Outlined.Close, tr("关闭视频"))
             }
         }
         if (vm.busy) {
+            val backdrop = LocalGlassBackdrop.current
+            val shape = MaterialTheme.shapes.large
+            val params = LocalThemeController.current?.state?.glass ?: io.inkrealm.app.ui.liquid.GlassParams()
             Surface(
                 Modifier.align(Alignment.BottomCenter).padding(12.dp).enterRise()
-                    .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())
+                    .then(if (backdrop != null) Modifier.glass(backdrop, params, shape, 0.5f) else Modifier),
+                shape = shape,
+                color = if (backdrop != null) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
             ) {
                 Column(Modifier.widthIn(min = 240.dp, max = 320.dp).padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         LoadingIndicator(Modifier.size(32.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(vm.status ?: "准备中", style = MaterialTheme.typography.labelLarge)
+                        Text(vm.status ?: tr("准备中"), style = MaterialTheme.typography.labelLarge)
                     }
                     if (vm.isVideoModel) {
                         // 视频一跑几分钟，手机会发烫：可以暂停让它降温再继续
-                        FilledTonalButton(onClick = vm::togglePause) { Text(if (vm.videoPaused) "继续" else "暂停（散热）") }
+                        FilledTonalButton(onClick = vm::togglePause) { Text(if (vm.videoPaused) tr("继续") else tr("暂停（散热）")) }
                     }
                     Spacer(Modifier.height(8.dp))
                     val p = vm.progress
@@ -166,7 +158,7 @@ fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
             FilledTonalButton(
                 onClick = { zoom = 1f; pan = Offset.Zero },
                 modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
-            ) { Text("复位视图") }
+            ) { Text(tr("复位视图")) }
         }
     }
 }

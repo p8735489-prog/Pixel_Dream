@@ -1,0 +1,1844 @@
+{
+"自动": [
+"自動",
+"Auto",
+"自動",
+"자동"
+],
+"按芯片和模型自动选择；支持的模型在 NPU 上用 INT8 更快": [
+"按晶片和模型自動選擇；支援的模型在 NPU 上用 INT8 更快",
+"Picks by chip and model; INT8 on NPU is faster where supported",
+"チップとモデルに応じて自動選択。対応モデルは NPU の INT8 が高速",
+"칩과 모델에 따라 자동 선택. 지원 모델은 NPU INT8이 더 빠름"
+],
+"NPU（16 位）": [
+"NPU（16 位）",
+"NPU (16-bit)",
+"NPU（16 ビット）",
+"NPU(16비트)"
+],
+"不用 INT8，画面与旧版本一致，较慢": [
+"不用 INT8，畫面與舊版本一致，較慢",
+"No INT8; same output as older versions, slower",
+"INT8 不使用。旧版と同じ画質だが低速",
+"INT8 미사용. 이전 버전과 같은 결과, 느림"
+],
+"强制 INT8 矩阵单元；画面会和 16 位略有不同": [
+"強制 INT8 矩陣單元；畫面會和 16 位略有不同",
+"Forces the INT8 matrix unit; output differs slightly from 16-bit",
+"INT8 行列ユニットを強制。16 ビットと少し異なる",
+"INT8 행렬 유닛 강제. 16비트와 약간 다름"
+],
+"整个模型跑在 CPU 上，很慢，只用于排查问题": [
+"整個模型跑在 CPU 上，很慢，只用於排查問題",
+"Runs the whole model on CPU; very slow, for troubleshooting only",
+"モデル全体を CPU で実行。非常に遅く、調査用",
+"모델 전체를 CPU에서 실행. 매우 느리며 문제 해결용"
+],
+"Wan 2.2 Turbo（视频）": [
+"Wan 2.2 Turbo（影片）",
+"Wan 2.2 Turbo (video)",
+"Wan 2.2 Turbo（動画）",
+"Wan 2.2 Turbo(동영상)"
+],
+"dit.gguf 或 dit.safetensors": [
+"dit.gguf 或 dit.safetensors",
+"dit.gguf or dit.safetensors",
+"dit.gguf または dit.safetensors",
+"dit.gguf 또는 dit.safetensors"
+],
+"这看起来是 Chroma 检查点，目前引擎跑不了，无法导入": [
+"這看起來是 Chroma 檢查點，目前引擎跑不了，無法匯入",
+"This looks like a Chroma checkpoint, which the engine can't run yet",
+"Chroma チェックポイントのようです。現在は実行できないため読み込めません",
+"Chroma 체크포인트로 보입니다. 아직 실행할 수 없어 가져올 수 없습니다"
+],
+"视频": [
+"影片",
+"Video",
+"動画",
+"동영상"
+],
+"RealESRGAN x4plus anime 6B：适合插画和二次元。拿去放大照片会把皮肤和布料纹理抹平。": [
+"RealESRGAN x4plus anime 6B：適合插畫和二次元。拿去放大照片會把皮膚和布料紋理抹平。",
+"RealESRGAN x4plus anime 6B: for illustrations and anime. Flattens skin and fabric texture on photos.",
+"RealESRGAN x4plus anime 6B：イラスト・アニメ向け。写真では肌や布の質感が失われます。",
+"RealESRGAN x4plus anime 6B: 일러스트·애니용. 사진에는 피부와 천 질감이 뭉개집니다."
+],
+"4x UltraSharp V2 Lite：适合照片和写实渲染。": [
+"4x UltraSharp V2 Lite：適合照片和寫實渲染。",
+"4x UltraSharp V2 Lite: for photos and realistic renders.",
+"4x UltraSharp V2 Lite：写真や写実的な画像向け。",
+"4x UltraSharp V2 Lite: 사진과 실사 렌더용."
+],
+"APK 里没有引擎文件，请用 GitHub Actions 构建的安装包": [
+"APK 裡沒有引擎檔案，請用 GitHub Actions 構建的安裝包",
+"No engine file in the APK; use the build from GitHub Actions",
+"APK にエンジンがありません。GitHub Actions のビルドを使ってください",
+"APK에 엔진 파일이 없습니다. GitHub Actions 빌드를 사용하세요"
+],
+"正在加载 {0}…": [
+"正在載入 {0}…",
+"Loading {0}…",
+"{0} を読み込み中…",
+"{0} 불러오는 중…"
+],
+"认不出这个 DiT 模型的家族，请用商店里的“导入 DiT”并选择家族": [
+"認不出這個 DiT 模型的家族，請用商店裡的“匯入 DiT”並選擇家族",
+"Unknown DiT family; use “Import DiT” in the store and pick one",
+"DiT の系列が不明です。ストアの「DiT を読み込む」で選んでください",
+"DiT 계열을 알 수 없습니다. 상점의 “DiT 가져오기”에서 선택하세요"
+],
+"引擎启动失败：{0}": [
+"引擎啟動失敗：{0}",
+"Engine failed to start: {0}",
+"エンジンを起動できません：{0}",
+"엔진 시작 실패: {0}"
+],
+"引擎加载超时": [
+"引擎載入超時",
+"Engine load timed out",
+"エンジンの読み込みがタイムアウトしました",
+"엔진 로딩 시간 초과"
+],
+"APK 里没有引擎文件，请用带引擎的安装包": [
+"APK 裡沒有引擎檔案，請用帶引擎的安裝包",
+"No engine file in the APK; use a build that includes the engine",
+"APK にエンジンがありません。エンジン入りの版を使ってください",
+"APK에 엔진 파일이 없습니다. 엔진이 포함된 빌드를 사용하세요"
+],
+"超分引擎启动失败：{0}": [
+"超分引擎啟動失敗：{0}",
+"Upscale engine failed to start: {0}",
+"超解像エンジンを起動できません：{0}",
+"업스케일 엔진 시작 실패: {0}"
+],
+"超分引擎启动超时": [
+"超分引擎啟動超時",
+"Upscale engine start timed out",
+"超解像エンジンの起動がタイムアウトしました",
+"업스케일 엔진 시작 시간 초과"
+],
+"没有日志输出": [
+"沒有日誌輸出",
+"No log output",
+"ログ出力がありません",
+"로그 출력 없음"
+],
+"首次下载 NPU 运行库 {0}%": [
+"首次下載 NPU 執行庫 {0}%",
+"Downloading NPU runtime {0}%",
+"NPU ランタイムをダウンロード中 {0}%",
+"NPU 런타임 다운로드 {0}%"
+],
+"APK 里缺少 DiT 的 DSP 文件，请用 GitHub Actions 构建": [
+"APK 裡缺少 DiT 的 DSP 檔案，請用 GitHub Actions 構建",
+"DiT DSP files are missing from the APK; build with GitHub Actions",
+"APK に DiT の DSP ファイルがありません。GitHub Actions でビルドしてください",
+"APK에 DiT DSP 파일이 없습니다. GitHub Actions로 빌드하세요"
+],
+"下载 DiT 引擎 {0}%": [
+"下載 DiT 引擎 {0}%",
+"Downloading DiT engine {0}%",
+"DiT エンジンをダウンロード中 {0}%",
+"DiT 엔진 다운로드 {0}%"
+],
+"DiT 引擎解压失败": [
+"DiT 引擎解壓失敗",
+"Failed to unpack the DiT engine",
+"DiT エンジンの展開に失敗しました",
+"DiT 엔진 압축 해제 실패"
+],
+"压缩包里没有 DiT 引擎": [
+"壓縮包裡沒有 DiT 引擎",
+"The archive has no DiT engine",
+"アーカイブに DiT エンジンがありません",
+"압축 파일에 DiT 엔진이 없습니다"
+],
+"服务端不支持分段下载": [
+"服務端不支援分段下載",
+"Server doesn't support segmented download",
+"サーバーが分割ダウンロードに非対応です",
+"서버가 분할 다운로드를 지원하지 않습니다"
+],
+"文件不完整（分段进度 {0}/{1}），请重试继续下载": [
+"檔案不完整（分段進度 {0}/{1}），請重試繼續下載",
+"Incomplete file ({0}/{1}), retry to resume",
+"ファイルが不完全です（{0}/{1}）。再試行で再開します",
+"파일이 불완전합니다({0}/{1}). 다시 시도하면 이어받습니다"
+],
+"文件不完整（{0}/{1}），请重试继续下载": [
+"檔案不完整（{0}/{1}），請重試繼續下載",
+"Incomplete file ({0}/{1}), retry to resume",
+"ファイルが不完全です（{0}/{1}）。再試行で再開します",
+"파일이 불완전합니다({0}/{1}). 다시 시도하면 이어받습니다"
+],
+"{0} 校验失败，请重新下载": [
+"{0} 校驗失敗，請重新下載",
+"{0} failed verification, please download again",
+"{0} の検証に失敗しました。再ダウンロードしてください",
+"{0} 검증 실패, 다시 다운로드하세요"
+],
+"{0} 下载到的是全零文件，已丢弃，请重新下载": [
+"{0} 下載到的是全零檔案，已丟棄，請重新下載",
+"{0} was all zeros and was discarded, please download again",
+"{0} は中身が空のため破棄しました。再ダウンロードしてください",
+"{0}이(가) 빈 파일이라 삭제했습니다. 다시 다운로드하세요"
+],
+"无法保存 {0}": [
+"無法儲存 {0}",
+"Can't save {0}",
+"{0} を保存できません",
+"{0}을(를) 저장할 수 없습니다"
+],
+"下载失败：HTTP {0}": [
+"下載失敗：HTTP {0}",
+"Download failed: HTTP {0}",
+"ダウンロード失敗：HTTP {0}",
+"다운로드 실패: HTTP {0}"
+],
+"引擎出错": [
+"引擎出錯",
+"Engine error",
+"エンジンエラー",
+"엔진 오류"
+],
+"引擎没有返回视频": [
+"引擎沒有返回影片",
+"The engine returned no video",
+"エンジンから動画が返りません",
+"엔진이 동영상을 반환하지 않았습니다"
+],
+"引擎没有返回图片": [
+"引擎沒有返回圖片",
+"The engine returned no image",
+"エンジンから画像が返りません",
+"엔진이 이미지를 반환하지 않았습니다"
+],
+"超分失败：HTTP {0}": [
+"超分失敗：HTTP {0}",
+"Upscale failed: HTTP {0}",
+"超解像失敗：HTTP {0}",
+"업스케일 실패: HTTP {0}"
+],
+"超分结果解码失败": [
+"超分結果解碼失敗",
+"Couldn't decode the upscaled image",
+"超解像の結果をデコードできません",
+"업스케일 결과를 디코딩할 수 없습니다"
+],
+"后台任务": [
+"後臺任務",
+"Background tasks",
+"バックグラウンド処理",
+"백그라운드 작업"
+],
+"Pixel Dream 正在工作": [
+"Pixel Dream 正在工作",
+"Pixel Dream is working",
+"Pixel Dream が処理中",
+"Pixel Dream 작업 중"
+],
+"下载或生成进行中": [
+"下載或生成進行中",
+"Downloading or generating",
+"ダウンロードまたは生成中",
+"다운로드 또는 생성 중"
+],
+"这台手机的芯片跑不了 {0}": [
+"這臺手機的晶片跑不了 {0}",
+"This phone's chip can't run {0}",
+"このチップでは {0} を実行できません",
+"이 휴대폰 칩은 {0}을(를) 실행할 수 없습니다"
+],
+"存储空间不足": [
+"儲存空間不足",
+"Not enough storage",
+"空き容量が不足しています",
+"저장 공간이 부족합니다"
+],
+"这台手机跑不了 {0}": [
+"這臺手機跑不了 {0}",
+"This phone can't run {0}",
+"この端末では {0} を実行できません",
+"이 휴대폰은 {0}을(를) 실행할 수 없습니다"
+],
+"{0} 的文件清单有重名：{1}": [
+"{0} 的檔案清單有重名：{1}",
+"Duplicate files in {0}: {1}",
+"{0} のファイル一覧に重複があります：{1}",
+"{0} 파일 목록에 중복: {1}"
+],
+"不认识的转换器 {0}": [
+"不認識的轉換器 {0}",
+"Unknown converter {0}",
+"不明なコンバーター {0}",
+"알 수 없는 변환기 {0}"
+],
+"转换结果大小不对（{0}/{1}）": [
+"轉換結果大小不對（{0}/{1}）",
+"Converted size is wrong ({0}/{1})",
+"変換後のサイズが不正です（{0}/{1}）",
+"변환 크기 오류({0}/{1})"
+],
+"文件名无法使用": [
+"檔名無法使用",
+"Invalid file name",
+"ファイル名が使えません",
+"사용할 수 없는 파일 이름"
+],
+"已经有同名模型：{0}": [
+"已經有同名模型：{0}",
+"A model with this name exists: {0}",
+"同名のモデルがあります：{0}",
+"같은 이름의 모델이 있습니다: {0}"
+],
+"打不开这个文件": [
+"打不開這個檔案",
+"Can't open this file",
+"このファイルを開けません",
+"이 파일을 열 수 없습니다"
+],
+"这个名字和商店里的模型冲突了": [
+"這個名字和商店裡的模型衝突了",
+"This name clashes with a store model",
+"ストアのモデル名と重複しています",
+"상점 모델과 이름이 겹칩니다"
+],
+"这个包里缺少：{0}": [
+"這個包裡缺少：{0}",
+"Missing from this package: {0}",
+"パッケージに不足：{0}",
+"패키지에 없는 항목: {0}"
+],
+"无法安装模型": [
+"無法安裝模型",
+"Can't install the model",
+"モデルをインストールできません",
+"모델을 설치할 수 없습니다"
+],
+"超分模型只支持 .bin、.pth 或 .safetensors": [
+"超分模型只支援 .bin、.pth 或 .safetensors",
+"Upscalers must be .bin, .pth or .safetensors",
+"超解像モデルは .bin .pth .safetensors のみ",
+"업스케일 모델은 .bin, .pth, .safetensors만 지원"
+],
+"认不出的模型包：需要 Local Dream 格式（MNN 或 QNN 转换后的 zip）": [
+"認不出的模型包：需要 Local Dream 格式（MNN 或 QNN 轉換後的 zip）",
+"Unrecognised model package; needs Local Dream format (MNN or QNN zip)",
+"不明なモデル形式。Local Dream 形式（MNN か QNN の zip）が必要です",
+"알 수 없는 모델 패키지. Local Dream 형식(MNN 또는 QNN zip) 필요"
+],
+"不是引擎输出的视频帧文件": [
+"不是引擎輸出的影片幀檔案",
+"Not an engine video frame file",
+"エンジンの動画フレームではありません",
+"엔진의 동영상 프레임 파일이 아닙니다"
+],
+"视频头不合法": [
+"影片頭不合法",
+"Invalid video header",
+"動画ヘッダーが不正です",
+"잘못된 동영상 헤더"
+],
+"编码器不给输入图像": [
+"編碼器不給輸入影象",
+"Encoder gave no input image",
+"エンコーダーが入力画像を返しません",
+"인코더가 입력 이미지를 주지 않습니다"
+],
+"内存模式": [
+"記憶體模式",
+"Memory mode",
+"メモリモード",
+"메모리 모드"
+],
+"手机内存吃紧时，SDXL 可以分段加载，更稳但更慢。Anima 始终分段。": [
+"手機記憶體吃緊時，SDXL 可以分段載入，更穩但更慢。Anima 始終分段。",
+"When memory is tight SDXL can load in parts: steadier but slower. Anima always does.",
+"メモリ不足時、SDXL は分割読み込みで安定しますが遅くなります。Anima は常に分割。",
+"메모리가 부족하면 SDXL을 나눠 불러옵니다. 안정적이지만 느립니다. Anima는 항상 분할."
+],
+"强制省内存": [
+"強制省記憶體",
+"Always save memory",
+"常に省メモリ",
+"항상 절약"
+],
+"不省内存": [
+"不省記憶體",
+"No saving",
+"省メモリなし",
+"절약 안 함"
+],
+"生成": [
+"生成",
+"Generate",
+"生成",
+"생성"
+],
+"实时预览": [
+"實時預覽",
+"Live preview",
+"ライブプレビュー",
+"실시간 미리보기"
+],
+"边画边看中间图，会略慢": [
+"邊畫邊看中間圖，會略慢",
+"See intermediate images; slightly slower",
+"途中の画像を表示（少し遅くなります）",
+"중간 이미지 표시(약간 느림)"
+],
+"每 {0} 步刷新一次预览": [
+"每 {0} 步重新整理一次預覽",
+"Preview every {0} steps",
+"{0} ステップごとに更新",
+"{0}단계마다 미리보기"
+],
+"自动保存到相册": [
+"自動儲存到相簿",
+"Auto-save to gallery",
+"ギャラリーに自動保存",
+"갤러리에 자동 저장"
+],
+"每张生成完立即存入 Pictures/Pixel Dream": [
+"每張生成完立即存入 Pictures/Pixel Dream",
+"Save each result to Pictures/Pixel Dream",
+"生成ごとに Pictures/Pixel Dream へ保存",
+"생성할 때마다 Pictures/Pixel Dream에 저장"
+],
+"生成后释放引擎内存": [
+"生成後釋放引擎記憶體",
+"Release engine memory after generating",
+"生成後にエンジンのメモリを解放",
+"생성 후 엔진 메모리 해제"
+],
+"省内存，但下次生成要重新加载模型": [
+"省記憶體，但下次生成要重新載入模型",
+"Saves memory, but the model reloads next time",
+"省メモリですが次回は再読み込み",
+"메모리 절약, 다음에 모델을 다시 불러옴"
+],
+"网络": [
+"網路",
+"Network",
+"ネットワーク",
+"네트워크"
+],
+"使用 hf-mirror.com 镜像": [
+"使用 hf-mirror.com 映象",
+"Use the hf-mirror.com mirror",
+"hf-mirror.com ミラーを使う",
+"hf-mirror.com 미러 사용"
+],
+"国内下载模型更快": [
+"國內下載模型更快",
+"Faster downloads in mainland China",
+"中国本土では高速",
+"중국 본토에서 더 빠름"
+],
+"存储": [
+"儲存",
+"Storage",
+"ストレージ",
+"저장 공간"
+],
+"统计中…": [
+"統計中…",
+"Calculating…",
+"計算中…",
+"계산 중…"
+],
+"模型 {0} · 历史作品 {1}": [
+"模型 {0} · 歷史作品 {1}",
+"Models {0} · History {1}",
+"モデル {0}・履歴 {1}",
+"모델 {0} · 기록 {1}"
+],
+"清空历史": [
+"清空歷史",
+"Clear history",
+"履歴を消去",
+"기록 삭제"
+],
+"删除 NPU 运行库": [
+"刪除 NPU 執行庫",
+"Delete NPU runtime",
+"NPU ランタイムを削除",
+"NPU 런타임 삭제"
+],
+"诊断": [
+"診斷",
+"Diagnostics",
+"診断",
+"진단"
+],
+"生成失败时，把引擎日志发给开发者能最快定位问题。": [
+"生成失敗時，把引擎日誌發給開發者能最快定位問題。",
+"If generation fails, the engine log helps the developer most.",
+"生成に失敗したら、エンジンログを開発者に送ると原因特定が早まります。",
+"생성에 실패하면 엔진 로그가 원인 파악에 가장 도움이 됩니다."
+],
+"查看引擎日志": [
+"檢視引擎日誌",
+"View engine log",
+"エンジンログを表示",
+"엔진 로그 보기"
+],
+"恢复当前模型的默认参数": [
+"恢復當前模型的預設引數",
+"Reset this model's parameters",
+"このモデルの設定を初期化",
+"이 모델의 기본값 복원"
+],
+"关于": [
+"關於",
+"About",
+"このアプリについて",
+"정보"
+],
+"未知": [
+"未知",
+"Unknown",
+"不明",
+"알 수 없음"
+],
+"Pixel Dream {0}\n芯片 {1} · Hexagon v{2} · 内存 {3}\n": [
+"Pixel Dream {0}\n晶片 {1} · Hexagon v{2} · 記憶體 {3}\n",
+"Pixel Dream {0}\nChip {1} · Hexagon v{2} · RAM {3}\n",
+"Pixel Dream {0}\nチップ {1}・Hexagon v{2}・メモリ {3}\n",
+"Pixel Dream {0}\n칩 {1} · Hexagon v{2} · 메모리 {3}\n"
+],
+"引擎来自 Nightmare Mobile / Local Dream，许可证 CC BY-NC 4.0（禁止商用）": [
+"引擎來自 Nightmare Mobile / Local Dream，許可證 CC BY-NC 4.0（禁止商用）",
+"Engine from Nightmare Mobile / Local Dream, CC BY-NC 4.0 (no commercial use)",
+"エンジン：Nightmare Mobile / Local Dream、CC BY-NC 4.0（商用不可）",
+"엔진: Nightmare Mobile / Local Dream, CC BY-NC 4.0(상업적 이용 금지)"
+],
+"关闭": [
+"關閉",
+"Close",
+"閉じる",
+"닫기"
+],
+"引擎日志": [
+"引擎日誌",
+"Engine log",
+"エンジンログ",
+"엔진 로그"
+],
+"清空历史作品？": [
+"清空歷史作品？",
+"Clear history?",
+"履歴を消去しますか？",
+"기록을 삭제할까요?"
+],
+"删除后无法恢复。已保存到相册的图片不受影响。": [
+"刪除後無法恢復。已儲存到相簿的圖片不受影響。",
+"This can't be undone. Images saved to the gallery are kept.",
+"元に戻せません。ギャラリーの画像は残ります。",
+"되돌릴 수 없습니다. 갤러리에 저장한 이미지는 유지됩니다."
+],
+"清空": [
+"清空",
+"Clear",
+"消去",
+"삭제"
+],
+"取消": [
+"取消",
+"Cancel",
+"キャンセル",
+"취소"
+],
+"运行方式": [
+"執行方式",
+"Run on",
+"実行方法",
+"실행 방식"
+],
+"只影响 DiT 类模型（FLUX.2、Z-Image、Krea 2、MOSS、Anima 等）；改动会在下次生成时重新加载引擎。": [
+"隻影響 DiT 類模型（FLUX.2、Z-Image、Krea 2、MOSS、Anima 等）；改動會在下次生成時重新載入引擎。",
+"Affects DiT models only (FLUX.2, Z-Image, Krea 2, MOSS, Anima…); reloads the engine next time.",
+"DiT 系（FLUX.2、Z-Image、Krea 2、MOSS、Anima など）のみ。次回の生成で再読み込みします。",
+"DiT 모델(FLUX.2, Z-Image, Krea 2, MOSS, Anima 등)에만 적용. 다음 생성 때 다시 불러옵니다."
+],
+"INT8 矩阵单元": [
+"INT8 矩陣單元",
+"INT8 matrix unit",
+"INT8 行列ユニット",
+"INT8 행렬 유닛"
+],
+"8s Gen 3 / 8s Gen 4 的 NPU 没有 fp16；关掉会退回更慢的关闭矩阵单元路线": [
+"8s Gen 3 / 8s Gen 4 的 NPU 沒有 fp16；關掉會退回更慢的關閉矩陣單元路線",
+"8s Gen 3 / 8s Gen 4 NPUs lack fp16; turning this off uses a slower path",
+"8s Gen 3 / 4 の NPU は fp16 非対応。オフにすると低速になります",
+"8s Gen 3 / 4 NPU는 fp16이 없어, 끄면 더 느려집니다"
+],
+"界面风格": [
+"介面風格",
+"Interface style",
+"画面スタイル",
+"화면 스타일"
+],
+"底色浓度": [
+"底色濃度",
+"Tint",
+"色の濃さ",
+"색 농도"
+],
+"模糊": [
+"模糊",
+"Blur",
+"ぼかし",
+"흐림"
+],
+"折射宽度": [
+"折射寬度",
+"Refraction width",
+"屈折の幅",
+"굴절 폭"
+],
+"折射强度": [
+"折射強度",
+"Refraction strength",
+"屈折の強さ",
+"굴절 강도"
+],
+"色散": [
+"色散",
+"Dispersion",
+"色収差",
+"색분산"
+],
+"折射需要 Android 13 以上，本机只显示模糊": [
+"折射需要 Android 13 以上，本機只顯示模糊",
+"Refraction needs Android 13+; only blur is shown here",
+"屈折は Android 13 以上。この端末はぼかしのみ",
+"굴절은 Android 13 이상. 이 기기는 흐림만 표시"
+],
+"恢复默认": [
+"恢復預設",
+"Reset",
+"初期値に戻す",
+"기본값 복원"
+],
+"配色": [
+"配色",
+"Colours",
+"配色",
+"색상"
+],
+"莫奈取色预设": [
+"莫奈取色預設",
+"Monet colour preset",
+"Monet カラープリセット",
+"Monet 색상 프리셋"
+],
+"激进程度": [
+"激程序度",
+"Intensity",
+"鮮やかさの度合い",
+"색 강도"
+],
+"深色模式": [
+"深色模式",
+"Dark mode",
+"ダークモード",
+"다크 모드"
+],
+"形状": [
+"形狀",
+"Shape",
+"形",
+"모양"
+],
+"圆角 {0}": [
+"圓角 {0}",
+"Corner radius {0}",
+"角丸 {0}",
+"모서리 {0}"
+],
+"从直角到大圆角无级调节": [
+"從直角到大圓角無級調節",
+"From square to very round, continuously",
+"直角から大きな角丸まで無段階調整",
+"직각부터 큰 둥근 모서리까지 조절"
+],
+"进度条": [
+"進度條",
+"Progress bar",
+"進捗バー",
+"진행 표시줄"
+],
+"字体": [
+"字型",
+"Font",
+"フォント",
+"글꼴"
+],
+"导入字体文件（TTF / OTF）": [
+"匯入字型檔案（TTF / OTF）",
+"Import a font (TTF / OTF)",
+"フォントを読み込む（TTF / OTF）",
+"글꼴 가져오기(TTF / OTF)"
+],
+"这个文件不是可用的字体": [
+"這個檔案不是可用的字型",
+"Not a usable font file",
+"使えるフォントではありません",
+"사용할 수 없는 글꼴 파일"
+],
+"当前图片": [
+"當前圖片",
+"Current image",
+"現在の画像",
+"현재 이미지"
+],
+"遮罩": [
+"遮罩",
+"Mask",
+"マスク",
+"마스크"
+],
+"写好提示词，点底部“生成”": [
+"寫好提示詞，點底部“生成”",
+"Write a prompt, then tap “Generate”",
+"プロンプトを書いて「生成」をタップ",
+"프롬프트를 쓰고 “생성”을 누르세요"
+],
+"生成区域 {0}×{1}": [
+"生成區域 {0}×{1}",
+"Output {0}×{1}",
+"生成領域 {0}×{1}",
+"생성 영역 {0}×{1}"
+],
+"关闭视频": [
+"關閉影片",
+"Close video",
+"動画を閉じる",
+"동영상 닫기"
+],
+"准备中": [
+"準備中",
+"Preparing",
+"準備中",
+"준비 중"
+],
+"继续": [
+"繼續",
+"Resume",
+"再開",
+"계속"
+],
+"暂停（散热）": [
+"暫停（散熱）",
+"Pause (cool down)",
+"一時停止（冷却）",
+"일시정지(냉각)"
+],
+"复位视图": [
+"復位檢視",
+"Reset view",
+"表示を戻す",
+"보기 초기화"
+],
+"系统默认": [
+"系統預設",
+"System default",
+"システム標準",
+"시스템 기본"
+],
+"像素": [
+"畫素",
+"Pixel",
+"ピクセル",
+"픽셀"
+],
+"思源宋体": [
+"思源宋體",
+"Source Han Serif",
+"源ノ明朝",
+"본명조"
+],
+"导入的字体": [
+"匯入的字型",
+"Imported font",
+"読み込んだフォント",
+"가져온 글꼴"
+],
+"项目": [
+"專案",
+"Projects",
+"作品",
+"작품"
+],
+"设置": [
+"設定",
+"Settings",
+"設定",
+"설정"
+],
+"工具": [
+"工具",
+"Tools",
+"ツール",
+"도구"
+],
+"商店": [
+"商店",
+"Store",
+"ストア",
+"상점"
+],
+"高级": [
+"高階",
+"Advanced",
+"詳細",
+"고급"
+],
+"模型": [
+"模型",
+"Models",
+"モデル",
+"모델"
+],
+"图库": [
+"相簿",
+"Gallery",
+"ギャラリー",
+"갤러리"
+],
+"参数": [
+"引數",
+"Parameters",
+"パラメーター",
+"매개변수"
+],
+"出图": [
+"出圖",
+"Output",
+"出力",
+"출력"
+],
+"外观": [
+"外觀",
+"Look",
+"外観",
+"모양새"
+],
+"收起": [
+"收起",
+"Collapse",
+"閉じる",
+"접기"
+],
+"知道了": [
+"知道了",
+"Got it",
+"OK",
+"확인"
+],
+"未选择模型": [
+"未選擇模型",
+"No model selected",
+"モデル未選択",
+"모델 미선택"
+],
+"更多": [
+"更多",
+"More",
+"その他",
+"더보기"
+],
+"新画布": [
+"新畫布",
+"New canvas",
+"新しいキャンバス",
+"새 캔버스"
+],
+"导入图片": [
+"匯入圖片",
+"Import image",
+"画像を読み込む",
+"이미지 가져오기"
+],
+"保存": [
+"儲存",
+"Save",
+"保存",
+"저장"
+],
+"分享": [
+"分享",
+"Share",
+"共有",
+"공유"
+],
+"描述画面": [
+"描述畫面",
+"Describe the picture",
+"どんな絵にしますか",
+"그림을 설명하세요"
+],
+"随机": [
+"隨機",
+"Random",
+"ランダム",
+"무작위"
+],
+" · 使用中": [
+" · 使用中",
+" · In use",
+" ・使用中",
+" · 사용 중"
+],
+"还没有模型，去商店下载": [
+"還沒有模型，去商店下載",
+"No models yet, get one from the store",
+"モデルがありません。ストアで入手",
+"모델이 없습니다. 상점에서 받으세요"
+],
+"生成视频中": [
+"生成影片中",
+"Generating video",
+"動画を生成中",
+"동영상 생성 중"
+],
+"编码 MP4": [
+"編碼 MP4",
+"Encoding MP4",
+"MP4 に変換中",
+"MP4 인코딩"
+],
+"视频生成失败": [
+"影片生成失敗",
+"Video generation failed",
+"動画の生成に失敗",
+"동영상 생성 실패"
+],
+"无法创建文件": [
+"無法建立檔案",
+"Can't create the file",
+"ファイルを作成できません",
+"파일을 만들 수 없습니다"
+],
+"已保存到相册 Movies/Pixel Dream": [
+"已儲存到相簿 Movies/Pixel Dream",
+"Saved to Movies/Pixel Dream",
+"Movies/Pixel Dream に保存しました",
+"Movies/Pixel Dream에 저장됨"
+],
+"保存失败": [
+"儲存失敗",
+"Save failed",
+"保存に失敗しました",
+"저장 실패"
+],
+"分享视频": [
+"分享影片",
+"Share video",
+"動画を共有",
+"동영상 공유"
+],
+"只支持 .safetensors 格式的 LoRA": [
+"只支援 .safetensors 格式的 LoRA",
+"Only .safetensors LoRAs are supported",
+"LoRA は .safetensors のみ対応",
+"LoRA는 .safetensors만 지원"
+],
+"导入失败": [
+"匯入失敗",
+"Import failed",
+"読み込みに失敗",
+"가져오기 실패"
+],
+"下载失败": [
+"下載失敗",
+"Download failed",
+"ダウンロードに失敗",
+"다운로드 실패"
+],
+"运行库下载失败": [
+"執行庫下載失敗",
+"Runtime download failed",
+"ランタイムのダウンロードに失敗",
+"런타임 다운로드 실패"
+],
+"引擎还没有运行过": [
+"引擎還沒有執行過",
+"The engine hasn't run yet",
+"エンジンはまだ実行されていません",
+"엔진이 아직 실행되지 않았습니다"
+],
+"先有一张图才能扩图": [
+"先有一張圖才能擴圖",
+"Outpainting needs an image first",
+"拡張には画像が必要です",
+"확장하려면 먼저 이미지가 필요합니다"
+],
+"扩图后太大了（最多 4096）": [
+"擴圖後太大了（最多 4096）",
+"Too large after outpainting (max 4096)",
+"拡張後が大きすぎます（最大 4096）",
+"확장 후 너무 큽니다(최대 4096)"
+],
+"先有一张图才能超分": [
+"先有一張圖才能超分",
+"Upscaling needs an image first",
+"超解像には画像が必要です",
+"업스케일하려면 먼저 이미지가 필요합니다"
+],
+"先下载或导入一个超分模型": [
+"先下載或匯入一個超分模型",
+"Download or import an upscaler first",
+"先に超解像モデルを入手してください",
+"먼저 업스케일 모델을 받으세요"
+],
+"超分模型文件不见了，重新下载一次": [
+"超分模型檔案不見了，重新下載一次",
+"Upscaler file is missing, download it again",
+"超解像モデルがありません。再ダウンロードしてください",
+"업스케일 파일이 없습니다. 다시 받으세요"
+],
+"正在超分…": [
+"正在超分…",
+"Upscaling…",
+"超解像中…",
+"업스케일 중…"
+],
+"超分失败": [
+"超分失敗",
+"Upscale failed",
+"超解像に失敗",
+"업스케일 실패"
+],
+"打不开这张图片": [
+"打不開這張圖片",
+"Can't open this image",
+"この画像を開けません",
+"이 이미지를 열 수 없습니다"
+],
+"请先在“模型”里下载或导入一个模型": [
+"請先在“模型”裡下載或匯入一個模型",
+"Download or import a model under “Models” first",
+"先に「モデル」で入手してください",
+"먼저 “모델”에서 받거나 가져오세요"
+],
+"这个模型包没有 VAE 编码器，只能文生图，请关掉“图生图”": [
+"這個模型包沒有 VAE 編碼器，只能文生圖，請關掉“圖生圖”",
+"This model has no VAE encoder: text-to-image only, turn off image-to-image",
+"VAE エンコーダーがないため text2img のみ。img2img をオフに",
+"VAE 인코더가 없어 텍스트→이미지만 가능. img2img를 끄세요"
+],
+"生成中 {0}/{1}": [
+"生成中 {0}/{1}",
+"Generating {0}/{1}",
+"生成中 {0}/{1}",
+"생성 중 {0}/{1}"
+],
+"生成中": [
+"生成中",
+"Generating",
+"生成中",
+"생성 중"
+],
+"生成失败": [
+"生成失敗",
+"Generation failed",
+"生成に失敗",
+"생성 실패"
+],
+"已保存到相册 Pictures/Pixel Dream": [
+"已儲存到相簿 Pictures/Pixel Dream",
+"Saved to Pictures/Pixel Dream",
+"Pictures/Pixel Dream に保存しました",
+"Pictures/Pixel Dream에 저장됨"
+],
+"分享图片": [
+"分享圖片",
+"Share image",
+"画像を共有",
+"이미지 공유"
+],
+"还没有模型": [
+"還沒有模型",
+"No models yet",
+"モデルがありません",
+"모델 없음"
+],
+"尺寸": [
+"尺寸",
+"Size",
+"サイズ",
+"크기"
+],
+"步数 {0}": [
+"步數 {0}",
+"Steps {0}",
+"ステップ {0}",
+"단계 {0}"
+],
+"引导强度 CFG {0}": [
+"引導強度 CFG {0}",
+"Guidance CFG {0}",
+"ガイダンス CFG {0}",
+"가이던스 CFG {0}"
+],
+"采样器": [
+"取樣器",
+"Sampler",
+"サンプラー",
+"샘플러"
+],
+"种子": [
+"種子",
+"Seed",
+"シード",
+"시드"
+],
+"留空为随机": [
+"留空為隨機",
+"Empty = random",
+"空欄でランダム",
+"비우면 무작위"
+],
+"运行设备": [
+"執行裝置",
+"Device",
+"実行デバイス",
+"실행 장치"
+],
+"使用 GPU（OpenCL）": [
+"使用 GPU（OpenCL）",
+"Use GPU (OpenCL)",
+"GPU を使う（OpenCL）",
+"GPU 사용(OpenCL)"
+],
+"还没有作品": [
+"還沒有作品",
+"Nothing here yet",
+"作品はまだありません",
+"아직 작품이 없습니다"
+],
+"回到「绘画」页写好提示词，点生成，作品会出现在这里 🎨": [
+"回到「繪畫」頁寫好提示詞，點生成，作品會出現在這裡 🎨",
+"Write a prompt and generate; your work shows up here 🎨",
+"プロンプトを書いて生成すると、ここに表示されます 🎨",
+"프롬프트를 쓰고 생성하면 여기에 표시됩니다 🎨"
+],
+"用这张继续画（套回参数）": [
+"用這張繼續畫（套回引數）",
+"Continue from this (restore parameters)",
+"この画像から続ける（設定を復元）",
+"이 작품으로 계속(설정 복원)"
+],
+"删除": [
+"刪除",
+"Delete",
+"削除",
+"삭제"
+],
+"历史作品": [
+"歷史作品",
+"Past work",
+"過去の作品",
+"이전 작품"
+],
+"还没有导入 LoRA。需与当前模型同一家族训练，否则效果不对。": [
+"還沒有匯入 LoRA。需與當前模型同一家族訓練，否則效果不對。",
+"No LoRA yet. It must match the current model family.",
+"LoRA がありません。現在のモデルと同じ系列が必要です。",
+"LoRA가 없습니다. 현재 모델과 같은 계열이어야 합니다."
+],
+"导入 LoRA（.safetensors）": [
+"匯入 LoRA（.safetensors）",
+"Import LoRA (.safetensors)",
+"LoRA を読み込む（.safetensors）",
+"LoRA 가져오기(.safetensors)"
+],
+"提示词": [
+"提示詞",
+"Prompt",
+"プロンプト",
+"프롬프트"
+],
+"输入绘画提示词……": [
+"輸入繪畫提示詞……",
+"Enter a prompt…",
+"プロンプトを入力…",
+"프롬프트 입력…"
+],
+"收起参数": [
+"收起引數",
+"Fewer options",
+"設定を閉じる",
+"옵션 접기"
+],
+"更多参数": [
+"更多引數",
+"More options",
+"詳しい設定",
+"옵션 더보기"
+],
+"添加反向提示词": [
+"新增反向提示詞",
+"Negative prompt",
+"ネガティブプロンプト",
+"네거티브 프롬프트"
+],
+"添加参考图": [
+"新增參考圖",
+"Add reference image",
+"参照画像を追加",
+"참고 이미지 추가"
+],
+"描述你想画什么（英文效果更好）": [
+"描述你想畫什麼（英文效果更好）",
+"Describe what to draw (English works best)",
+"描きたいものを入力（英語推奨）",
+"그릴 것을 설명하세요(영어 권장)"
+],
+"撤销": [
+"撤銷",
+"Undo",
+"元に戻す",
+"실행 취소"
+],
+"重做": [
+"重做",
+"Redo",
+"やり直す",
+"다시 실행"
+],
+"图生图": [
+"圖生圖",
+"Image to image",
+"img2img",
+"img2img"
+],
+"重绘": [
+"重繪",
+"Inpaint",
+"部分描き直し",
+"인페인트"
+],
+"停止": [
+"停止",
+"Stop",
+"停止",
+"중지"
+],
+"时长 %.1f秒": [
+"時長 %.1f秒",
+"Length %.1fs",
+"長さ %.1f秒",
+"길이 %.1f초"
+],
+"{0} 帧 ≈ %.1f 秒": [
+"{0} 幀 ≈ %.1f 秒",
+"{0} frames ≈ %.1f s",
+"{0} フレーム ≈ %.1f 秒",
+"{0}프레임 ≈ %.1f초"
+],
+"种子 {0}": [
+"種子 {0}",
+"Seed {0}",
+"シード {0}",
+"시드 {0}"
+],
+"步数": [
+"步數",
+"Steps",
+"ステップ",
+"단계"
+],
+"确定": [
+"確定",
+"OK",
+"決定",
+"확인"
+],
+"改为随机": [
+"改為隨機",
+"Use random",
+"ランダムにする",
+"무작위로"
+],
+"沿用上次 {0}": [
+"沿用上次 {0}",
+"Reuse last {0}",
+"前回の {0} を使う",
+"지난 {0} 사용"
+],
+"搜索模型": [
+"搜尋模型",
+"Search models",
+"モデルを検索",
+"모델 검색"
+],
+"全部": [
+"全部",
+"All",
+"すべて",
+"전체"
+],
+"只看本机能跑的": [
+"只看本機能跑的",
+"Only what runs here",
+"この端末で動くものだけ",
+"이 기기에서 가능한 것만"
+],
+"正在导入…": [
+"正在匯入…",
+"Importing…",
+"読み込み中…",
+"가져오는 중…"
+],
+"导入本地 zip": [
+"匯入本地 zip",
+"Import local zip",
+"zip を読み込む",
+"로컬 zip 가져오기"
+],
+"导入 DiT": [
+"匯入 DiT",
+"Import DiT",
+"DiT を読み込む",
+"DiT 가져오기"
+],
+"已安装（{0}）": [
+"已安裝（{0}）",
+"Installed ({0})",
+"インストール済み（{0}）",
+"설치됨({0})"
+],
+"当前使用 · {0}": [
+"當前使用 · {0}",
+"In use · {0}",
+"使用中・{0}",
+"사용 중 · {0}"
+],
+"使用": [
+"使用",
+"Use",
+"使う",
+"사용"
+],
+"可下载（{0}）": [
+"可下載（{0}）",
+"Available ({0})",
+"ダウンロード可能（{0}）",
+"받을 수 있음({0})"
+],
+"没有符合条件的模型。试试关掉“只看本机能跑的”。": [
+"沒有符合條件的模型。試試關掉“只看本機能跑的”。",
+"No matching models. Try turning off “Only what runs here”.",
+"該当モデルがありません。「この端末で動くものだけ」をオフにしてみてください。",
+"조건에 맞는 모델이 없습니다. “이 기기에서 가능한 것만”을 꺼 보세요."
+],
+"这个 DiT 模型属于哪个家族？": [
+"這個 DiT 模型屬於哪個家族？",
+"Which family is this DiT model?",
+"この DiT モデルの系列は？",
+"이 DiT 모델의 계열은?"
+],
+"包里要有 dit.gguf（或 dit.safetensors）、llm.gguf、tokenizer.json，多数还要 vae.safetensors。": [
+"包裡要有 dit.gguf（或 dit.safetensors）、llm.gguf、tokenizer.json，多數還要 vae.safetensors。",
+"The package needs dit.gguf (or dit.safetensors), llm.gguf, tokenizer.json, usually vae.safetensors.",
+"dit.gguf（または dit.safetensors）、llm.gguf、tokenizer.json、多くは vae.safetensors が必要です。",
+"dit.gguf(또는 dit.safetensors), llm.gguf, tokenizer.json, 대개 vae.safetensors가 필요합니다."
+],
+"需 NPU 运行库": [
+"需 NPU 執行庫",
+"Needs NPU runtime",
+"NPU ランタイムが必要",
+"NPU 런타임 필요"
+],
+"本机不支持": [
+"本機不支援",
+"Not supported here",
+"この端末は非対応",
+"이 기기 미지원"
+],
+"暂停": [
+"暫停",
+"Pause",
+"一時停止",
+"일시정지"
+],
+"下载": [
+"下載",
+"Download",
+"ダウンロード",
+"다운로드"
+],
+" · 文件 {0}/{1}": [
+" · 檔案 {0}/{1}",
+" · File {0}/{1}",
+"・ファイル {0}/{1}",
+" · 파일 {0}/{1}"
+],
+"高通 NPU 运行库": [
+"高通 NPU 執行庫",
+"Qualcomm NPU runtime",
+"Qualcomm NPU ランタイム",
+"퀄컴 NPU 런타임"
+],
+"本机芯片 {0} 不是骁龙，NPU 模型用不了，也不需要这些文件。CPU/GPU（MNN）格式的模型可以直接用。": [
+"本機晶片 {0} 不是驍龍，NPU 模型用不了，也不需要這些檔案。CPU/GPU（MNN）格式的模型可以直接用。",
+"Chip {0} isn't Snapdragon: NPU models won't run and these files aren't needed. CPU/GPU (MNN) models work.",
+"チップ {0} は Snapdragon ではないため NPU モデルは使えず、このファイルも不要です。CPU/GPU（MNN）モデルは使えます。",
+"칩 {0}은 스냅드래곤이 아니어서 NPU 모델을 쓸 수 없고 이 파일도 필요 없습니다. CPU/GPU(MNN) 모델은 됩니다."
+],
+"已就绪 ✅ {0} · Hexagon v{1}，共 {2}。": [
+"已就緒 ✅ {0} · Hexagon v{1}，共 {2}。",
+"Ready ✅ {0} · Hexagon v{1}, {2} in total.",
+"準備完了 ✅ {0}・Hexagon v{1}、計 {2}。",
+"준비됨 ✅ {0} · Hexagon v{1}, 총 {2}."
+],
+"NPU 模型必须先有这套文件，还缺 {0}（{1} · Hexagon v{2}，只下本机对应版本）。": [
+"NPU 模型必須先有這套檔案，還缺 {0}（{1} · Hexagon v{2}，只下本機對應版本）。",
+"NPU models need these files; {0} still missing ({1} · Hexagon v{2}, only your version).",
+"NPU モデルに必要です。不足 {0}（{1}・Hexagon v{2}、本機の版のみ）。",
+"NPU 모델에 필요합니다. {0} 부족({1} · Hexagon v{2}, 이 기기 버전만)."
+],
+"下载一次后可离线使用。DiT 模型另需约 23 MB 的 DiT 引擎，首次使用时自动下载。": [
+"下載一次後可離線使用。DiT 模型另需約 23 MB 的 DiT 引擎，首次使用時自動下載。",
+"Works offline once downloaded. DiT models also need a ~23 MB engine, fetched on first use.",
+"一度入手すればオフラインで使えます。DiT は約 23 MB のエンジンを初回に自動取得します。",
+"한 번 받으면 오프라인 사용. DiT 모델은 약 23 MB 엔진을 처음 사용할 때 받습니다."
+],
+"现在下载": [
+"現在下載",
+"Download now",
+"今すぐダウンロード",
+"지금 다운로드"
+],
+"跟随壁纸": [
+"跟隨桌布",
+"Follow wallpaper",
+"壁紙に合わせる",
+"배경화면 따라가기"
+],
+"海蓝": [
+"海藍",
+"Ocean blue",
+"海の青",
+"바다 파랑"
+],
+"苔绿": [
+"苔綠",
+"Moss green",
+"苔の緑",
+"이끼 초록"
+],
+"樱粉": [
+"櫻粉",
+"Sakura pink",
+"桜色",
+"벚꽃 분홍"
+],
+"暖橙": [
+"暖橙",
+"Warm orange",
+"暖かいオレンジ",
+"따뜻한 주황"
+],
+"石墨": [
+"石墨",
+"Graphite",
+"グラファイト",
+"흑연"
+],
+"柔和": [
+"柔和",
+"Soft",
+"やわらかい",
+"부드럽게"
+],
+"均衡": [
+"均衡",
+"Balanced",
+"標準",
+"균형"
+],
+"鲜艳": [
+"鮮豔",
+"Vivid",
+"鮮やか",
+"선명하게"
+],
+"波浪": [
+"波浪",
+"Wavy",
+"波形",
+"물결"
+],
+"直线": [
+"直線",
+"Linear",
+"直線",
+"직선"
+],
+"圆环": [
+"圓環",
+"Ring",
+"リング",
+"원형"
+],
+"跟随系统": [
+"跟隨系統",
+"Follow system",
+"システムに合わせる",
+"시스템 따라가기"
+],
+"浅色": [
+"淺色",
+"Light",
+"ライト",
+"라이트"
+],
+"深色": [
+"深色",
+"Dark",
+"ダーク",
+"다크"
+],
+"液态玻璃": [
+"液態玻璃",
+"Liquid Glass",
+"リキッドグラス",
+"리퀴드 글래스"
+],
+"高清修复": [
+"高畫質修復",
+"Hi-res fix",
+"高解像度補正",
+"고해상도 보정"
+],
+"把大图切成引擎支持的块分别重画再拼回去，能在不换模型的情况下放大并补细节。": [
+"把大圖切成引擎支援的塊分別重畫再拼回去，能在不換模型的情況下放大並補細節。",
+"Redraws a large image in tiles, adding detail without switching models.",
+"大きな画像を分割して描き直し、モデルを変えずに細部を補います。",
+"큰 이미지를 조각내 다시 그려, 모델을 바꾸지 않고 디테일을 더합니다."
+],
+"需要先有一张图，且不能和局部重绘同时用。": [
+"需要先有一張圖，且不能和區域性重繪同時用。",
+"Needs an image first; can't be combined with inpainting.",
+"先に画像が必要。部分描き直しと併用不可。",
+"먼저 이미지가 필요하며 인페인트와 함께 쓸 수 없습니다."
+],
+"启用": [
+"啟用",
+"Enable",
+"有効にする",
+"사용"
+],
+"变体种子": [
+"變體種子",
+"Variation seed",
+"バリエーションシード",
+"변형 시드"
+],
+"同一个提示词换一批“像但不一样”的图：主种子定基调，变体种子按强度混入。": [
+"同一個提示詞換一批“像但不一樣”的圖：主種子定基調，變體種子按強度混入。",
+"Similar but different images: the main seed sets the tone, the variation seed is mixed in.",
+"似ていて少し違う画像：主シードが基調、変化シードを強度で混ぜます。",
+"비슷하지만 다른 이미지: 주 시드가 바탕, 변형 시드를 강도만큼 섞습니다."
+],
+"变体种子，留空不用": [
+"變體種子，留空不用",
+"Variation seed (empty = off)",
+"変化シード（空欄で無効）",
+"변형 시드(비우면 끔)"
+],
+"强度 {0}%": [
+"強度 {0}%",
+"Strength {0}%",
+"強度 {0}%",
+"강도 {0}%"
+],
+"宽高比": [
+"寬高比",
+"Aspect ratio",
+"縦横比",
+"화면 비율"
+],
+"SDXL / Anima 的图固定在 1024 画布上渲染，非 1:1 时引擎会重绘中间一块再裁掉。": [
+"SDXL / Anima 的圖固定在 1024 畫布上渲染，非 1:1 時引擎會重繪中間一塊再裁掉。",
+"SDXL / Anima render on a 1024 canvas; other ratios repaint the middle and crop.",
+"SDXL / Anima は 1024 で描画し、1:1 以外は中央を描き直して切り抜きます。",
+"SDXL / Anima는 1024 캔버스에 그리며, 1:1이 아니면 가운데를 다시 그려 자릅니다."
+],
+"实际输出 {0} × {1}": [
+"實際輸出 {0} × {1}",
+"Actual output {0} × {1}",
+"実際の出力 {0} × {1}",
+"실제 출력 {0} × {1}"
+],
+"局部重绘": [
+"區域性重繪",
+"Inpainting",
+"部分描き直し",
+"인페인트"
+],
+"打开后在画布上拖动就是涂遮罩，白色区域会被重画。": [
+"開啟後在畫布上拖動就是塗遮罩，白色區域會被重畫。",
+"When on, drag on the canvas to paint a mask; white areas are redrawn.",
+"オンにするとドラッグでマスクを塗れます。白い部分を描き直します。",
+"켜고 캔버스를 문지르면 마스크가 칠해지며 흰 영역을 다시 그립니다."
+],
+"必须同时打开“图生图”；Inpaint 专用模型能看到洞里的内容，效果最好。": [
+"必須同時開啟“圖生圖”；Inpaint 專用模型能看到洞裡的內容，效果最好。",
+"Image-to-image must be on; inpaint models work best.",
+"img2img をオンにしてください。Inpaint 専用モデルが最適です。",
+"img2img를 켜야 합니다. 인페인트 전용 모델이 가장 좋습니다."
+],
+"在画布上涂遮罩": [
+"在畫布上塗遮罩",
+"Paint mask on canvas",
+"キャンバスにマスクを塗る",
+"캔버스에 마스크 칠하기"
+],
+"笔刷 {0}": [
+"筆刷 {0}",
+"Brush {0}",
+"ブラシ {0}",
+"브러시 {0}"
+],
+"橡皮擦": [
+"橡皮擦",
+"Eraser",
+"消しゴム",
+"지우개"
+],
+"反选": [
+"反選",
+"Invert",
+"反転",
+"반전"
+],
+"清空遮罩": [
+"清空遮罩",
+"Clear mask",
+"マスクを消去",
+"마스크 지우기"
+],
+"扩图": [
+"擴圖",
+"Outpaint",
+"画像拡張",
+"아웃페인트"
+],
+"给画布四周加边，新加出来的部分整片进遮罩，生成时由模型补全。": [
+"給畫布四周加邊，新加出來的部分整片進遮罩，生成時由模型補全。",
+"Adds borders around the canvas; the model fills them in.",
+"周囲に余白を足し、モデルが描き足します。",
+"캔버스 둘레에 여백을 더하면 모델이 채웁니다."
+],
+"左": [
+"左",
+"Left",
+"左",
+"왼쪽"
+],
+"右": [
+"右",
+"Right",
+"右",
+"오른쪽"
+],
+"上": [
+"上",
+"Top",
+"上",
+"위"
+],
+"下": [
+"下",
+"Bottom",
+"下",
+"아래"
+],
+"应用扩图": [
+"應用擴圖",
+"Apply",
+"拡張を適用",
+"확장 적용"
+],
+"超分": [
+"超分",
+"Upscale",
+"超解像",
+"업스케일"
+],
+"把当前图片放大 4 倍并补细节。超分模型是一个小文件，用完即释放，不占生成用的内存。": [
+"把當前圖片放大 4 倍並補細節。超分模型是一個小檔案，用完即釋放，不佔生成用的記憶體。",
+"Enlarges 4× with more detail. The small model is released after use.",
+"4 倍に拡大して細部を補います。小さなモデルで、使用後に解放します。",
+"4배 확대하며 디테일을 더합니다. 작은 모델이며 사용 후 해제됩니다."
+],
+"还没有超分模型，先下载一个。": [
+"還沒有超分模型，先下載一個。",
+"No upscaler yet, download one first.",
+"超解像モデルがありません。先に入手してください。",
+"업스케일 모델이 없습니다. 먼저 받으세요."
+],
+"已安装": [
+"已安裝",
+"Installed",
+"インストール済み",
+"설치됨"
+],
+"本机芯片不支持": [
+"本機晶片不支援",
+"Chip not supported",
+"このチップは非対応",
+"칩 미지원"
+],
+"下载中…": [
+"下載中…",
+"Downloading…",
+"ダウンロード中…",
+"다운로드 중…"
+],
+"导入 .bin / .pth": [
+"匯入 .bin / .pth",
+"Import .bin / .pth",
+".bin / .pth を読み込む",
+".bin / .pth 가져오기"
+],
+"开始超分": [
+"開始超分",
+"Upscale now",
+"超解像を開始",
+"업스케일 시작"
+],
+"下载线程（所有下载统一使用，下次下载生效）": [
+"下載執行緒（所有下載統一使用，下次下載生效）",
+"Download threads (all downloads, from the next one)",
+"ダウンロードのスレッド数（全ダウンロード共通、次回から）",
+"다운로드 스레드(모든 다운로드, 다음부터 적용)"
+],
+"{0}线程": [
+"{0}執行緒",
+"{0} threads",
+"{0}スレッド",
+"{0}스레드"
+],
+"灰色档位本机不开放。线程越多不一定越快，服务器可能限流。": [
+"灰色檔位本機不開放。執行緒越多不一定越快，伺服器可能限流。",
+"Greyed tiers aren't offered on this phone. More threads aren't always faster; servers may throttle.",
+"灰色の段階はこの端末では使えません。多いほど速いとは限らず、制限されることがあります。",
+"회색 단계는 이 기기에서 쓸 수 없습니다. 많다고 항상 빠르지 않으며 서버가 제한할 수 있습니다."
+],
+"提示": [
+"提示",
+"Notice",
+"お知らせ",
+"알림"
+],
+"鲜艳度": [
+"鮮豔度",
+"Saturation",
+"彩度",
+"채도"
+],
+"景深折射": [
+"景深折射",
+"Depth refraction",
+"奥行き屈折",
+"깊이 굴절"
+],
+"普通": [
+"普通",
+"Standard",
+"標準",
+"일반"
+],
+"进阶": [
+"進階",
+"Advanced",
+"上級",
+"상급"
+],
+"下一步": [
+"下一步",
+"Next",
+"次へ",
+"다음"
+],
+"开始使用": [
+"開始使用",
+"Get started",
+"はじめる",
+"시작하기"
+],
+"欢迎使用\n像素梦": [
+"歡迎使用\n畫素夢",
+"Welcome to\nPixel Dream",
+"Pixel Dream へ\nようこそ",
+"Pixel Dream에\n오신 것을 환영합니다"
+],
+"开源项目 · 在手机上本地画图、生成视频，图片不上传": [
+"開源專案 · 在手機上本地畫圖、生成影片，圖片不上傳",
+"Open source · Images and video generated on your phone, nothing uploaded",
+"オープンソース・端末内で画像と動画を生成、アップロードなし",
+"오픈 소스 · 휴대폰에서 이미지와 동영상 생성, 업로드 없음"
+],
+"选一个界面风格，之后能在设置里改": [
+"選一個介面風格，之後能在設定裡改",
+"Pick an interface style; you can change it later",
+"画面スタイルを選択（後で変更できます）",
+"화면 스타일을 고르세요. 나중에 바꿀 수 있습니다"
+],
+"选择语言": [
+"選擇語言",
+"Choose language",
+"言語を選択",
+"언어 선택"
+],
+"默认跟随安卓系统": [
+"預設跟隨安卓系統",
+"Follows Android by default",
+"標準は Android の設定に従います",
+"기본값은 안드로이드 설정을 따릅니다"
+],
+"高通运行库": [
+"高通執行庫",
+"Qualcomm runtime",
+"Qualcomm ランタイム",
+"퀄컴 런타임"
+],
+"请问是否下载高通运行库前置？": [
+"請問是否下載高通執行庫前置？",
+"Download the Qualcomm runtime libraries now?",
+"Qualcomm ランタイムを先にダウンロードしますか？",
+"퀄컴 런타임 라이브러리를 먼저 다운로드할까요?"
+],
+"不想现在下也可以直接下一步，之后在商店里下载。开始下载后可以继续往后走。": [
+"不想現在下也可以直接下一步，之後在商店裡下載。開始下載後可以繼續往後走。",
+"You can skip and download it later in the store. Once started, you can keep going.",
+"スキップして後でストアから入手もできます。開始後はそのまま次へ進めます。",
+"건너뛰고 나중에 상점에서 받아도 됩니다. 시작한 뒤에는 계속 진행할 수 있습니다."
+],
+"设置完成\n欢迎使用": [
+"設定完成\n歡迎使用",
+"All set\nWelcome",
+"設定完了\nようこそ",
+"설정 완료\n환영합니다"
+],
+"去商店下载一个模型，就能开始画了": [
+"去商店下載一個模型，就能開始畫了",
+"Download a model from the store and start drawing",
+"ストアでモデルを入手して描き始めましょう",
+"상점에서 모델을 받아 그리기를 시작하세요"
+],
+"语言": [
+"語言",
+"Language",
+"言語",
+"언어"
+]
+}

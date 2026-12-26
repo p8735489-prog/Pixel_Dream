@@ -1,5 +1,6 @@
 package io.inkrealm.app.engine
 
+import io.inkrealm.app.i18n.tr
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64
@@ -94,7 +95,7 @@ object EngineClient {
                         java.io.File(json.getString("path")), json.getInt("width"), json.getInt("height"),
                         json.getInt("frames"), json.optInt("fps", r.fps),
                     )
-                    "error" -> throw IOException(json.optString("message", "引擎出错"))
+                    "error" -> throw IOException(json.optString("message", tr("引擎出错")))
                 }
             }
             conn.inputStream.bufferedReader().use { reader ->
@@ -104,7 +105,7 @@ object EngineClient {
                 }
                 parser.finish()
             }
-            result ?: throw IOException("引擎没有返回视频")
+            result ?: throw IOException(tr("引擎没有返回视频"))
         } catch (e: IOException) {
             currentCoroutineContext().ensureActive()
             throw e
@@ -192,7 +193,7 @@ object EngineClient {
                         val png = Base64.decode(json.getString("image"), Base64.DEFAULT)
                         result = BitmapFactory.decodeByteArray(png, 0, png.size)
                     }
-                    "error" -> throw IOException(json.optString("message", "引擎出错"))
+                    "error" -> throw IOException(json.optString("message", tr("引擎出错")))
                 }
             }
             conn.inputStream.bufferedReader().use { reader ->
@@ -201,7 +202,7 @@ object EngineClient {
                     parser.line(line)
                 }
             }
-            result ?: throw IOException("引擎没有返回图片")
+            result ?: throw IOException(tr("引擎没有返回图片"))
         } catch (e: IOException) {
             currentCoroutineContext().ensureActive()   // 主动取消时不当作错误
             throw e
@@ -244,10 +245,10 @@ object EngineClient {
             if (useOpenCl) conn.setRequestProperty("X-Use-OpenCL", "true")
             conn.outputStream.use { it.write(rgb) }
             if (conn.responseCode != 200) {
-                throw IOException(conn.errorStream?.bufferedReader()?.readText() ?: "超分失败：HTTP ${conn.responseCode}")
+                throw IOException(conn.errorStream?.bufferedReader()?.readText() ?: tr("超分失败：HTTP {0}", conn.responseCode))
             }
             val bytes = conn.inputStream.use { it.readBytes() }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: throw IOException("超分结果解码失败")
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: throw IOException(tr("超分结果解码失败"))
         } finally {
             conn.disconnect()
         }

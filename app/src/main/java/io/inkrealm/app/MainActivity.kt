@@ -1,5 +1,12 @@
 package io.inkrealm.app
 
+import io.inkrealm.app.i18n.I18n
+import io.inkrealm.app.ui.Onboarding
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
@@ -19,6 +26,16 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // 通知权限只影响前台服务的通知是否可见
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
-        setContent { InkTheme { MainScreen(vm) } }
+        I18n.load(this)
+        val prefs = getSharedPreferences("app", MODE_PRIVATE)
+        setContent {
+            InkTheme {
+                var onboarded by remember { mutableStateOf(prefs.getBoolean("onboarded", false)) }
+                if (onboarded) MainScreen(vm) else Onboarding(vm) {
+                    prefs.edit().putBoolean("onboarded", true).apply()
+                    onboarded = true
+                }
+            }
+        }
     }
 }

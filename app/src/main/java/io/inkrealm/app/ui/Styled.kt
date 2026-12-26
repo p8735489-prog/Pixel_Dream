@@ -1,0 +1,105 @@
+package io.inkrealm.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.rememberCanvasBackdrop
+import io.inkrealm.app.i18n.tr
+import io.inkrealm.app.ui.liquid.GlassParams
+import io.inkrealm.app.ui.liquid.LiquidButton
+import io.inkrealm.app.ui.liquid.glass
+import top.yukonga.miuix.kmp.basic.Button as MiuixButton
+import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+
+/** 画布上可取样的背景层；只有液态玻璃风格下非空。 */
+val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
+
+@Composable
+fun uiStyle(): UiStyle = LocalThemeController.current?.state?.ui ?: UiStyle.M3E
+
+/** 跟随界面风格的按钮。 */
+@Composable
+fun ThemedButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = true, enabled: Boolean = true) {
+    val style = uiStyle()
+    val label: @Composable RowScope.() -> Unit = {
+        Text(text, color = if (primary && enabled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.labelLarge)
+    }
+    when {
+        style == UiStyle.GLASS && enabled -> {
+            val under = MaterialTheme.colorScheme.surfaceContainer
+            LiquidButton(
+                onClick, rememberCanvasBackdrop { drawRect(under) }, modifier,
+                tint = if (primary) MaterialTheme.colorScheme.primary else Color.Unspecified,
+                surfaceColor = if (primary) Color.Unspecified else under.copy(alpha = 0.3f),
+                content = label,
+            )
+        }
+        style == UiStyle.MIUIX -> MiuixButton(
+            onClick, modifier, enabled = enabled,
+            colors = if (primary) MiuixButtonDefaults.buttonColorsPrimary() else MiuixButtonDefaults.buttonColors(),
+            content = label,
+        )
+        primary -> Button(onClick, modifier, enabled = enabled) { Text(text) }
+        else -> OutlinedButton(onClick, modifier, enabled = enabled) { Text(text) }
+    }
+}
+
+/** 跟随界面风格的分组卡片。 */
+@Composable
+fun ThemedCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    if (uiStyle() == UiStyle.MIUIX) {
+        MiuixCard(modifier, insideMargin = PaddingValues(16.dp), content = content)
+    } else {
+        Surface(modifier, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+            Column(Modifier.padding(16.dp), content = content)
+        }
+    }
+}
+
+/**
+ * 提示弹窗。液态玻璃风格画在当前窗口里（系统 Dialog 是另一个窗口，取不到背景）。
+ */
+@Composable
+fun AppNotice(message: String, backdrop: Backdrop?, onDismiss: () -> Unit) {
+    val style = uiStyle()
+    val body: @Composable ColumnScope.() -> Unit = {
+        Text(tr("提示"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+        Spacer(Modifier.height(8.dp))
+        Text(message, color = MaterialTheme.colorScheme.onSurface)
+        Spacer(Modifier.height(16.dp))
+        ThemedButton(tr("知道了"), onDismiss, Modifier.align(Alignment.End))
+    }
+    when {
+        style == UiStyle.GLASS && backdrop != null -> Box(
+            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f))
+                .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
+            contentAlignment = Alignment.Center,
+        ) {
+            val params = LocalThemeController.current?.state?.glass ?: GlassParams()
+            Column(
+                Modifier.padding(32.dp).widthIn(max = 420.dp).glass(backdrop, params, RoundedCornerShape(32.dp), 0.6f)
+                    .clickable(remember { MutableInteractionSource() }, indication = null) {}.padding(24.dp),
+                content = body,
+            )
+        }
+        style == UiStyle.MIUIX -> Dialog(onDismiss) { MiuixCard(insideMargin = PaddingValues(24.dp), content = body) }
+        else -> AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(tr("提示")) },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = onDismiss) { Text(tr("知道了")) } },
+        )
+    }
+}

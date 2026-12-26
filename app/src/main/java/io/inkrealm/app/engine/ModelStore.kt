@@ -1,5 +1,6 @@
 package io.inkrealm.app.engine
 
+import io.inkrealm.app.i18n.tr
 import android.content.Context
 import android.net.Uri
 import io.inkrealm.app.convert.converterFor
@@ -74,9 +75,9 @@ class ModelStore(private val context: Context) {
         chip: Chip,
         onProgress: (done: Long, total: Long, fileIndex: Int, fileCount: Int) -> Unit,
     ) = withContext(Dispatchers.IO) {
-        val build = spec.buildFor(chip) ?: throw IOException("这台手机的芯片跑不了 ${spec.label}")
+        val build = spec.buildFor(chip) ?: throw IOException(tr("这台手机的芯片跑不了 {0}", spec.label))
         // 解压时压缩包和解压结果同时存在，需要约两倍多的空间
-        if (root.usableSpace < build.bytes * 5 / 2) throw IOException("存储空间不足")
+        if (root.usableSpace < build.bytes * 5 / 2) throw IOException(tr("存储空间不足"))
         val zip = File(cache, build.file)
         Downloader.fetch(spec.baseUrl + build.file, zip, build.bytes) { onProgress(it, build.bytes, 0, 1) }
         zip.inputStream().use { unpack(it, spec.id, spec.type) }
@@ -93,17 +94,17 @@ class ModelStore(private val context: Context) {
         ramBytes: Long,
         onProgress: (done: Long, total: Long, fileIndex: Int, fileCount: Int) -> Unit,
     ) = withContext(Dispatchers.IO) {
-        val build = spec.buildFor(chip, ramBytes) ?: throw IOException("这台手机跑不了 ${spec.label}")
+        val build = spec.buildFor(chip, ramBytes) ?: throw IOException(tr("这台手机跑不了 {0}", spec.label))
         // ⚠ 同一个包里两个文件同名会互相覆盖（FLUX.1 dev 曾带了两份 llm.gguf，T5 编码器被后下的那份删掉）
         val dup = build.files.groupBy { it.name }.filterValues { it.size > 1 }.keys
-        if (dup.isNotEmpty()) throw IOException("${spec.label} 的文件清单有重名：${dup.joinToString("、")}")
+        if (dup.isNotEmpty()) throw IOException(tr("{0} 的文件清单有重名：{1}", spec.label, dup.joinToString("、")))
         val dir = File(root, spec.id).apply { mkdirs() }
         // 需要转换的文件先下源文件，转完删源文件，所以峰值空间 = 源文件 + 成品
         val size = { f: RemoteFile -> if (f.convert != null) f.sourceBytes else f.bytes }
         val total = build.files.sumOf(size)
         val have = build.files.sumOf { File(dir, it.name).length() }
         val peak = build.files.maxOf { if (it.convert != null) it.sourceBytes + it.bytes else it.bytes }
-        if (root.usableSpace < total - have + peak + 500_000_000L) throw IOException("存储空间不足")
+        if (root.usableSpace < total - have + peak + 500_000_000L) throw IOException(tr("存储空间不足"))
         var before = 0L
         val ctx = coroutineContext
         build.files.forEachIndexed { index, file ->
@@ -113,12 +114,12 @@ class ModelStore(private val context: Context) {
             } else if (target.length() != file.bytes || Downloader.looksBlank(target)) {
                 val src = File(dir, file.name + ".src")
                 fetchWithFallback(file, src, file.sourceBytes) { onProgress(before + it, total, index, build.files.size) }
-                val conv = converterFor(file.convert) ?: throw IOException("不认识的转换器 ${file.convert}")
+                val conv = converterFor(file.convert) ?: throw IOException(tr("不认识的转换器 {0}", file.convert))
                 val tmp = File(dir, file.name + ".tmp")
                 try {
                     conv.run(src, tmp, { _, _ -> }, { !ctx.isActive })
-                    if (tmp.length() != file.bytes) throw IOException("转换结果大小不对（${tmp.length()}/${file.bytes}）")
-                    if (!tmp.renameTo(target)) throw IOException("无法保存 ${file.name}")
+                    if (tmp.length() != file.bytes) throw IOException(tr("转换结果大小不对（{0}/{1}）", tmp.length(), file.bytes))
+                    if (!tmp.renameTo(target)) throw IOException(tr("无法保存 {0}", file.name))
                 } finally {
                     tmp.delete()
                 }
@@ -144,19 +145,19 @@ class ModelStore(private val context: Context) {
     /** 导入本地 zip（Local Dream / Nightmare 通用的模型打包格式）。 */
     suspend fun import(uri: Uri, name: String) = withContext(Dispatchers.IO) {
         val id = name.removeSuffix(".zip").replace(Regex("[^\\p{L}\\p{N}._-]"), "_").trim('.', '_')
-        if (id.isEmpty()) throw IOException("文件名无法使用")
-        if (File(root, id).exists()) throw IOException("已经有同名模型：$id")
-        val input = context.contentResolver.openInputStream(uri) ?: throw IOException("打不开这个文件")
+        if (id.isEmpty()) throw IOException(tr("文件名无法使用"))
+        if (File(root, id).exists()) throw IOException(tr("已经有同名模型：{0}", id))
+        val input = context.contentResolver.openInputStream(uri) ?: throw IOException(tr("打不开这个文件"))
         input.use { unpack(it, id, null) }
     }
 
     /** 导入自定义 DiT 模型：文件布局和商店里的一样，但家族要用户自己选。 */
     suspend fun importDit(uri: Uri, name: String, family: DitFamily) = withContext(Dispatchers.IO) {
         val id = name.removeSuffix(".zip").replace(Regex("[^\\p{L}\\p{N}._-]"), "_").trim('.', '_')
-        if (id.isEmpty()) throw IOException("文件名无法使用")
-        if (File(root, id).exists()) throw IOException("已经有同名模型：$id")
-        if (DitCatalog.byId(id) != null) throw IOException("这个名字和商店里的模型冲突了")
-        val input = context.contentResolver.openInputStream(uri) ?: throw IOException("打不开这个文件")
+        if (id.isEmpty()) throw IOException(tr("文件名无法使用"))
+        if (File(root, id).exists()) throw IOException(tr("已经有同名模型：{0}", id))
+        if (DitCatalog.byId(id) != null) throw IOException(tr("这个名字和商店里的模型冲突了"))
+        val input = context.contentResolver.openInputStream(uri) ?: throw IOException(tr("打不开这个文件"))
         val tmp = File(root, "$id.tmp").apply { deleteRecursively(); mkdirs() }
         try {
             input.use { stream ->
@@ -171,7 +172,7 @@ class ModelStore(private val context: Context) {
                 }
             }
             val missing = DitImport.missing(tmp.list().orEmpty().toSet(), family)
-            if (missing.isNotEmpty()) throw IOException("这个包里缺少：${missing.joinToString("、")}")
+            if (missing.isNotEmpty()) throw IOException(tr("这个包里缺少：{0}", missing.joinToString("、")))
             // Chroma 长得像 FLUX.2，不拦的话会拷完才在启动时崩
             File(tmp, "dit.safetensors").takeIf { it.isFile }?.let { f ->
                 DitImport.safetensorsHeader(f)?.let { h -> DitImport.chromaProblem(h)?.let { throw IOException(it) } }
@@ -179,7 +180,7 @@ class ModelStore(private val context: Context) {
             File(tmp, MARKER).writeText(family.type.flag)
             DitImport.writeMarker(tmp, family)
             val dst = File(root, id).apply { deleteRecursively() }
-            if (!tmp.renameTo(dst)) throw IOException("无法安装模型")
+            if (!tmp.renameTo(dst)) throw IOException(tr("无法安装模型"))
         } finally {
             tmp.deleteRecursively()
         }
@@ -203,7 +204,7 @@ class ModelStore(private val context: Context) {
 
     suspend fun downloadUpscaler(spec: UpscalerSpec, chip: Chip, onProgress: (done: Long, total: Long) -> Unit) =
         withContext(Dispatchers.IO) {
-            val build = spec.buildFor(chip) ?: throw IOException("这台手机的芯片跑不了 ${spec.label}")
+            val build = spec.buildFor(chip) ?: throw IOException(tr("这台手机的芯片跑不了 {0}", spec.label))
             val dir = upscalerDir(spec.id).apply { mkdirs() }
             val target = File(dir, UpscalerCatalog.FILE)
             Downloader.fetch(spec.url(build), target, build.bytes) { onProgress(it, build.bytes) }
@@ -212,12 +213,12 @@ class ModelStore(private val context: Context) {
     /** 导入自己的超分模型：QNN/MNN 的 .bin，或引擎能直接跑的 ESRGAN（.pth / .safetensors）。 */
     suspend fun importUpscaler(uri: Uri, name: String) = withContext(Dispatchers.IO) {
         val id = name.substringBeforeLast('.').replace(Regex("[^\\p{L}\\p{N}._-]"), "_").trim('.', '_')
-        if (id.isEmpty()) throw IOException("文件名无法使用")
+        if (id.isEmpty()) throw IOException(tr("文件名无法使用"))
         val ext = name.substringAfterLast('.', "").lowercase()
-        if (ext !in setOf("bin", "pth", "safetensors")) throw IOException("超分模型只支持 .bin、.pth 或 .safetensors")
+        if (ext !in setOf("bin", "pth", "safetensors")) throw IOException(tr("超分模型只支持 .bin、.pth 或 .safetensors"))
         val dir = upscalerDir(id).apply { mkdirs() }
         val target = File(dir, if (ext == "bin") UpscalerCatalog.FILE else "upscaler.$ext")
-        val input = context.contentResolver.openInputStream(uri) ?: throw IOException("打不开这个文件")
+        val input = context.contentResolver.openInputStream(uri) ?: throw IOException(tr("打不开这个文件"))
         input.use { stream -> target.outputStream().use { stream.copyTo(it, 1 shl 16) } }
     }
 
@@ -247,10 +248,10 @@ class ModelStore(private val context: Context) {
                 }
             }
             val type = known ?: Catalog.detectType(tmp.list().orEmpty().toSet())
-                ?: throw IOException("认不出的模型包：需要 Local Dream 格式（MNN 或 QNN 转换后的 zip）")
+                ?: throw IOException(tr("认不出的模型包：需要 Local Dream 格式（MNN 或 QNN 转换后的 zip）"))
             File(tmp, MARKER).writeText(type.flag)
             val dst = File(root, id).apply { deleteRecursively() }
-            if (!tmp.renameTo(dst)) throw IOException("无法安装模型")
+            if (!tmp.renameTo(dst)) throw IOException(tr("无法安装模型"))
         } finally {
             tmp.deleteRecursively()
         }

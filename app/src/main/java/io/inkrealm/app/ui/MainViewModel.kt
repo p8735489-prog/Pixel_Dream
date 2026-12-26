@@ -1,5 +1,8 @@
 package io.inkrealm.app.ui
 
+import io.inkrealm.app.engine.DownloadTier
+
+import io.inkrealm.app.i18n.tr
 import android.app.Application
 import android.content.ContentValues
 import android.content.Intent
@@ -85,6 +88,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var autoSave by mutableStateOf(prefs.getBoolean("autosave", false)); private set
     var unloadAfter by mutableStateOf(prefs.getBoolean("unload", false)); private set
     var storage by mutableStateOf<Pair<Long, Long>?>(null); private set
+    var downloadThreads by mutableStateOf(prefs.getInt("threads", 16)); private set
+
+    val downloadTier get() = DownloadTier.highest(chip, ramBytes)
+
+    fun updateThreads(n: Int) {
+        downloadThreads = n
+        Downloader.threads = n
+        prefs.edit().putInt("threads", n).apply()
+    }
 
     // ---- NPU 运行库 ----
     var runtimeNeeded by mutableStateOf(backend.runtimeNeededBytes()); private set
@@ -162,7 +174,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val session = backend.ensure(m) { text -> status = text }
                 lastSession = session
-                status = "生成视频中"; progress = 0f
+                status = tr("生成视频中"); progress = 0f
                 val result = EngineClient.video(
                     session,
                     EngineClient.VideoRequest(
@@ -170,7 +182,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         image = start, loras = ownLoras(m) + userLoraList(m), out = raw,
                     ),
                 ) { s, t -> progress = s.toFloat() / t * 0.9f }   // 后 10% 留给编码
-                status = "编码 MP4"
+                status = tr("编码 MP4")
                 val mp4 = File(videoDir, "${System.currentTimeMillis()}.mp4")
                 withContext(Dispatchers.IO) {
                     io.inkrealm.app.engine.VideoEncoder.encode(result.file, mp4) { i, n -> progress = 0.9f + 0.1f * i / n }
@@ -186,7 +198,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "视频生成失败"
+                error = e.message ?: tr("视频生成失败")
                 withContext(Dispatchers.IO) { backend.stop() }
             } finally {
                 withContext(NonCancellable + Dispatchers.IO) { raw.delete() }
@@ -208,11 +220,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
                         put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/Pixel Dream")
                     }
-                    val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: error("无法创建文件")
+                    val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: error(tr("无法创建文件"))
                     resolver.openOutputStream(uri)!!.use { o -> mp4.inputStream().use { it.copyTo(o) } }
                 }.isSuccess
             }
-            error = if (ok) "已保存到相册 Movies/Pixel Dream" else "保存失败"
+            error = if (ok) tr("已保存到相册 Movies/Pixel Dream") else tr("保存失败")
         }
     }
 
@@ -221,7 +233,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val uri = androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", mp4)
         val send = Intent(Intent.ACTION_SEND).setType("video/mp4")
             .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        ctx.startActivity(Intent.createChooser(send, "分享视频").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        ctx.startActivity(Intent.createChooser(send, tr("分享视频")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     // ---- 用户导入的 LoRA（仅 DiT 家族可用：引擎的 DiT 路径能按路径直接挂 safetensors）----
@@ -242,13 +254,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
                     // 只取文件名本身，防止名字里带路径跳出目录
                     val name = File(shown ?: "lora.safetensors").name
-                    require(name.endsWith(".safetensors", ignoreCase = true)) { "只支持 .safetensors 格式的 LoRA" }
+                    require(name.endsWith(".safetensors", ignoreCase = true)) { tr("只支持 .safetensors 格式的 LoRA") }
                     val tmp = File(loraDir, "$name.tmp")
-                    (resolver.openInputStream(uri) ?: error("打不开这个文件")).use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
-                    if (!tmp.renameTo(File(loraDir, name))) { tmp.delete(); error("无法保存 $name") }
+                    (resolver.openInputStream(uri) ?: error(tr("打不开这个文件"))).use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
+                    if (!tmp.renameTo(File(loraDir, name))) { tmp.delete(); error(tr("无法保存 {0}", name)) }
                 }
                 userLoras = listLoras()
-            }.onFailure { error = it.message ?: "导入失败" }
+            }.onFailure { error = it.message ?: tr("导入失败") }
         }
     }
 
@@ -269,6 +281,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         Downloader.mirror = mirror
+        Downloader.threads = downloadThreads
         backend.lowRamMode = lowRamMode
         model?.let(::loadParams)
     }
@@ -336,7 +349,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "下载失败"
+                error = e.message ?: tr("下载失败")
             } finally {
                 downloadingId = null
                 keepAlive()
@@ -356,7 +369,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "下载失败"
+                error = e.message ?: tr("下载失败")
             } finally {
                 downloadingId = null
                 keepAlive()
@@ -402,7 +415,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "运行库下载失败"
+                error = e.message ?: tr("运行库下载失败")
             } finally {
                 runtimeBusy = false
                 runtimeMissing = backend.runtimeMissingBytes()
@@ -460,7 +473,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         refreshStorage()
     }
 
-    fun engineLog(): String = backend.logTail().joinToString("\n").ifEmpty { "引擎还没有运行过" }
+    fun engineLog(): String = backend.logTail().joinToString("\n").ifEmpty { tr("引擎还没有运行过") }
 
     fun cancelDownload() {
         downloadJob?.cancel()
@@ -477,7 +490,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "导入失败"
+                error = e.message ?: tr("导入失败")
             } finally {
                 downloadingId = null
                 keepAlive()
@@ -497,7 +510,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "导入失败"
+                error = e.message ?: tr("导入失败")
             } finally {
                 downloadingId = null
                 keepAlive()
@@ -610,13 +623,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** 扩图：四周加边，新加出来的地方整片进遮罩，生成时由模型补全。 */
     fun outpaint(left: Int, top: Int, right: Int, bottom: Int) {
-        val src = image ?: run { error = "先有一张图才能扩图"; return }
+        val src = image ?: run { error = tr("先有一张图才能扩图"); return }
         val align = { v: Int -> (v / 8) * 8 }
         val l = align(left); val t = align(top); val r = align(right); val b = align(bottom)
         if (l + t + r + b == 0) return
         val w = src.width + l + r
         val h = src.height + t + b
-        if (w > 4096 || h > 4096) { error = "扩图后太大了（最多 4096）"; return }
+        if (w > 4096 || h > 4096) { error = tr("扩图后太大了（最多 4096）"); return }
         val padded = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         android.graphics.Canvas(padded).apply {
             drawColor(android.graphics.Color.BLACK)
@@ -655,7 +668,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "下载失败"
+                error = e.message ?: tr("下载失败")
             } finally {
                 downloadingId = null
                 keepAlive()
@@ -674,7 +687,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "导入失败"
+                error = e.message ?: tr("导入失败")
             } finally {
                 downloadingId = null
                 keepAlive()
@@ -699,14 +712,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun upscale() {
-        val src = image ?: run { error = "先有一张图才能超分"; return }
-        val id = upscalerId ?: run { error = "先下载或导入一个超分模型"; return }
+        val src = image ?: run { error = tr("先有一张图才能超分"); return }
+        val id = upscalerId ?: run { error = tr("先下载或导入一个超分模型"); return }
         if (busy || upscaling) return
         val file = store.upscalerFile(id)
-        if (!file.isFile) { error = "超分模型文件不见了，重新下载一次"; return }
+        if (!file.isFile) { error = tr("超分模型文件不见了，重新下载一次"); return }
         upscaling = true
         busy = true
-        status = "正在超分…"
+        status = tr("正在超分…")
         progress = null
         keepAlive()
         upscaleJob = viewModelScope.launch {
@@ -717,7 +730,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "超分失败"
+                error = e.message ?: tr("超分失败")
                 withContext(Dispatchers.IO) { backend.stopUpscaler() }
             } finally {
                 upscaling = false
@@ -749,7 +762,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 show(it)
                 clearMask()
                 useAsReference = true
-            }.onFailure { error = "打不开这张图片" }
+            }.onFailure { error = tr("打不开这张图片") }
         }
     }
 
@@ -799,11 +812,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun generate() {
-        val m = model ?: run { error = "请先在“模型”里下载或导入一个模型"; return }
+        val m = model ?: run { error = tr("请先在“模型”里下载或导入一个模型"); return }
         if (busy || prompt.isBlank()) return
         if (m.type == EngineType.WAN) { generateVideo(m); return }
         if (useAsReference && image != null && !m.canImg2Img) {
-            error = "这个模型包没有 VAE 编码器，只能文生图，请关掉“图生图”"
+            error = tr("这个模型包没有 VAE 编码器，只能文生图，请关掉“图生图”")
             return
         }
         prefs.edit().putString("prompt", prompt).putString("negative", negative).apply()
@@ -823,7 +836,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val session = backend.ensure(m) { text -> status = text }
                 repeat(batch) { i ->
-                    status = if (batch > 1) "生成中 ${i + 1}/$batch" else "生成中"
+                    status = if (batch > 1) tr("生成中 {0}/{1}", i + 1, batch) else tr("生成中")
                     progress = 0f
                     val request = GenRequest(
                         prompt, negative, steps, cfg, (firstSeed + i) and 0xFFFF_FFFFL, sampler, w, h,
@@ -857,7 +870,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "生成失败"
+                error = e.message ?: tr("生成失败")
                 withContext(Dispatchers.IO) { backend.stop() }
             } finally {
                 busy = false
@@ -901,7 +914,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val bitmap = image ?: return
         viewModelScope.launch {
             val uri = withContext(Dispatchers.IO) { runCatching { writeToGallery(bitmap) }.getOrNull() }
-            error = if (uri != null) "已保存到相册 Pictures/Pixel Dream" else "保存失败"
+            error = if (uri != null) tr("已保存到相册 Pictures/Pixel Dream") else tr("保存失败")
         }
     }
 
@@ -914,7 +927,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 .putExtra(Intent.EXTRA_STREAM, uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             getApplication<Application>().startActivity(
-                Intent.createChooser(send, "分享图片").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                Intent.createChooser(send, tr("分享图片")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
         }
     }

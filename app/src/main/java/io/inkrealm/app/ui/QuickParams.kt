@@ -1,5 +1,6 @@
 package io.inkrealm.app.ui
 
+import io.inkrealm.app.i18n.tr
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -21,7 +22,7 @@ fun QuickParams(vm: MainViewModel) {
     var editing by remember { mutableStateOf<Editing?>(null) }
     val type = vm.model?.type ?: return
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        AssistChip(onClick = { editing = Editing.STEPS }, label = { Text("步数 ${vm.steps}") })
+        AssistChip(onClick = { editing = Editing.STEPS }, label = { Text(tr("步数 {0}", vm.steps)) })
         AssistChip(onClick = { editing = Editing.CFG }, label = { Text("CFG ${"%.1f".format(vm.cfg)}") })
         MenuChip("${vm.size.first}×${vm.size.second}", sizesFor(type).map { s -> "${s.first}×${s.second}" to { vm.size = s } })
         val samplers = samplersFor(type)
@@ -32,16 +33,16 @@ fun QuickParams(vm: MainViewModel) {
         if (type == io.inkrealm.app.core.EngineType.WAN) {
             // 视频：帧数必须是 4n+1，按 24fps 换算成秒数方便选
             MenuChip(
-                "时长 %.1f秒".format((vm.videoFrames - 1).toFloat() / vm.videoFps),
-                listOf(17, 33, 49, 81).map { n -> "$n 帧 ≈ %.1f 秒".format((n - 1).toFloat() / vm.videoFps) to { vm.videoFrames = n } },
+                tr("时长 %.1f秒").format((vm.videoFrames - 1).toFloat() / vm.videoFps),
+                listOf(17, 33, 49, 81).map { n -> tr("{0} 帧 ≈ %.1f 秒", n).format((n - 1).toFloat() / vm.videoFps) to { vm.videoFrames = n } },
             )
             MenuChip("${vm.videoFps} fps", listOf(16, 24).map { f -> "$f fps" to { vm.videoFps = f } })
         }
-        AssistChip(onClick = { editing = Editing.SEED }, label = { Text("种子 ${vm.seedText.ifEmpty { "随机" }}") })
+        AssistChip(onClick = { editing = Editing.SEED }, label = { Text(tr("种子 {0}", vm.seedText.ifEmpty { tr("随机") })) })
     }
 
     when (editing) {
-        Editing.STEPS -> NumberDialog("步数", vm.steps.toFloat(), 1f..60f, true, { editing = null }) { vm.steps = it.roundToInt() }
+        Editing.STEPS -> NumberDialog(tr("步数"), vm.steps.toFloat(), 1f..60f, true, { editing = null }) { vm.steps = it.roundToInt() }
         Editing.CFG -> NumberDialog("CFG", vm.cfg, 1f..20f, false, { editing = null }) { vm.cfg = it }
         Editing.SEED -> SeedDialog(vm) { editing = null }
         null -> Unit
@@ -87,9 +88,9 @@ private fun NumberDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { value?.let(onConfirm); onClose() }, enabled = value != null) { Text("确定") }
+            TextButton(onClick = { value?.let(onConfirm); onClose() }, enabled = value != null) { Text(tr("确定")) }
         },
-        dismissButton = { TextButton(onClick = onClose) { Text("取消") } },
+        dismissButton = { TextButton(onClick = onClose) { Text(tr("取消")) } },
     )
 }
 
@@ -97,20 +98,20 @@ private fun NumberDialog(
 private fun SeedDialog(vm: MainViewModel, onClose: () -> Unit) {
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("种子") },
+        title = { Text(tr("种子")) },
         text = {
             Column {
                 OutlinedTextField(
                     vm.seedText, { text -> vm.seedText = text.filter(Char::isDigit).take(10) },
-                    singleLine = true, placeholder = { Text("留空为随机") },
+                    singleLine = true, placeholder = { Text(tr("留空为随机")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
-                TextButton(onClick = { vm.seedText = "" }) { Text("改为随机") }
+                TextButton(onClick = { vm.seedText = "" }) { Text(tr("改为随机")) }
                 vm.lastSeed?.let { seed ->
-                    TextButton(onClick = { vm.seedText = seed.toString() }) { Text("沿用上次 $seed") }
+                    TextButton(onClick = { vm.seedText = seed.toString() }) { Text(tr("沿用上次 {0}", seed)) }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("确定") } },
+        confirmButton = { TextButton(onClick = onClose) { Text(tr("确定")) } },
     )
 }
