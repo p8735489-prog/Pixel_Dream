@@ -6,14 +6,14 @@ plugins {
 
 android {
     namespace = "io.inkrealm.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "io.inkrealm.app"
         minSdk = 31          // Build.SOC_MODEL 从 Android 12 开始提供
         targetSdk = 35
-        versionCode = 23
-        versionName = "0.10.0"
+        versionCode = 24
+        versionName = "0.11.0"
         ndk { abiFilters += "arm64-v8a" }
     }
     // 签名：密钥库绝不进仓库，只从环境变量（CI 里来自 GitHub Secrets）读取。
@@ -64,6 +64,9 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     testImplementation("junit:junit:4.13.2")
-    implementation("com.materialkolor:material-kolor:2.1.1")   // 从种子色生成 M3 配色
+    implementation("com.materialkolor:material-kolor:4.0.4")   // 从种子色生成 M3 配色
+    implementation("io.github.kyant0:backdrop:1.0.0")   // 液态玻璃
+    implementation("io.github.kyant0:capsule:2.1.1")
+    implementation("top.yukonga.miuix.kmp:miuix:0.7.1")   // Miuix 组件与主题
     testImplementation("org.json:json:20240303")   // 单测里 android.jar 的 org.json 只是空壳
 }

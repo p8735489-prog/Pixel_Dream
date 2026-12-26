@@ -125,10 +125,10 @@ private fun SettingsPanel(vm: MainViewModel) {
             Picker("${vm.size.first} × ${vm.size.second}", sizes.map { s -> "${s.first} × ${s.second}" to { vm.size = s } })
         }
         Section("步数 ${vm.steps}") {
-            Slider(vm.steps.toFloat(), { vm.steps = it.roundToInt() }, valueRange = 1f..50f)
+            ThemedSlider(vm.steps.toFloat(), { vm.steps = it.roundToInt() }, 1f..50f)
         }
         Section("引导强度 CFG ${"%.1f".format(vm.cfg)}") {
-            Slider(vm.cfg, { vm.cfg = (it * 2).roundToInt() / 2f }, valueRange = 1f..20f)
+            ThemedSlider(vm.cfg, { vm.cfg = (it * 2).roundToInt() / 2f }, 1f..20f)
         }
         Section("采样器") {
             Picker(
@@ -260,7 +260,7 @@ private fun LoraSection(vm: MainViewModel) {
             }
             if (strength != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Slider(strength, { vm.loraOn[f.name] = (it * 20).roundToInt() / 20f }, Modifier.weight(1f), valueRange = 0f..2f)
+                    ThemedSlider(strength, { vm.loraOn[f.name] = (it * 20).roundToInt() / 20f }, 0f..2f, Modifier.weight(1f))
                     Text("%.2f".format(strength), Modifier.width(44.dp), style = MaterialTheme.typography.labelMedium)
                 }
             }

@@ -119,3 +119,7 @@ base64 -w0 pixel_dream.jks     # 把输出填进下面的 Secret
 
 ## 字体
 内置 [缝合像素字体](https://github.com/TakWolf/fusion-pixel-font) 和 [思源宋体](https://github.com/adobe-fonts/source-han-serif)，均为 SIL OFL 1.1，许可见 licenses/。
+
+## 界面组件
+
+液态玻璃使用 [Kyant0/AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass)（含移植的演示组件），Miuix 使用 [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix)，均为 Apache-2.0。

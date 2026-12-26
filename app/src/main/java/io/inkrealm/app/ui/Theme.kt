@@ -18,7 +18,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import io.inkrealm.app.ui.liquid.GlassParams
+import top.yukonga.miuix.kmp.theme.ColorSchemeMode
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
@@ -62,7 +66,11 @@ enum class ProgressStyle(val label: String) { WAVY("波浪"), LINEAR("直线"), 
 
 enum class DarkMode(val label: String) { SYSTEM("跟随系统"), LIGHT("浅色"), DARK("深色") }
 
+/** 界面风格。 */
+enum class UiStyle(val label: String) { M3E("Material 3 Expressive"), GLASS("液态玻璃"), MIUIX("Miuix") }
+
 data class ThemeState(
+    val ui: UiStyle = UiStyle.M3E, val glass: GlassParams = GlassParams(),
     val darkMode: DarkMode = DarkMode.SYSTEM,
     val font: FontChoice = FontChoice.SYSTEM, val fontStamp: Long = 0L,   // 换了导入的字体时变一下，触发重新加载
     val palette: Palette = Palette.WALLPAPER, val intensity: Intensity = Intensity.BALANCED,
@@ -93,6 +101,12 @@ fun InkTheme(content: @Composable () -> Unit) {
         val prefs = context.getSharedPreferences("theme", Context.MODE_PRIVATE)
         ThemeController(
             ThemeState(
+                ui = UiStyle.entries.firstOrNull { it.name == prefs.getString("ui", null) } ?: UiStyle.M3E,
+                glass = GlassParams(
+                    opacity = prefs.getFloat("gOpacity", 0.4f), blur = prefs.getFloat("gBlur", 8f),
+                    refractionHeight = prefs.getFloat("gHeight", 24f), refractionAmount = prefs.getFloat("gAmount", 24f),
+                    dispersion = prefs.getBoolean("gDispersion", false),
+                ),
                 palette = Palette.entries.firstOrNull { it.name == prefs.getString("palette", null) } ?: Palette.WALLPAPER,
                 intensity = Intensity.entries.firstOrNull { it.name == prefs.getString("intensity", null) } ?: Intensity.BALANCED,
                 corner = prefs.getFloat("corner", 28f),
@@ -100,7 +114,10 @@ fun InkTheme(content: @Composable () -> Unit) {
                 darkMode = DarkMode.entries.getOrElse(prefs.getInt("dark", 0)) { DarkMode.SYSTEM },
                 font = FontChoice.entries.firstOrNull { it.name == prefs.getString("font", null) } ?: FontChoice.SYSTEM,
             ),
-        ) { st -> prefs.edit().putString("palette", st.palette.name).putString("intensity", st.intensity.name)
+        ) { st -> prefs.edit().putString("ui", st.ui.name)
+                .putFloat("gOpacity", st.glass.opacity).putFloat("gBlur", st.glass.blur)
+                .putFloat("gHeight", st.glass.refractionHeight).putFloat("gAmount", st.glass.refractionAmount)
+                .putBoolean("gDispersion", st.glass.dispersion).putString("palette", st.palette.name).putString("intensity", st.intensity.name)
                 .putFloat("corner", st.corner).putString("progress", st.progress.name).putInt("dark", st.darkMode.ordinal).putString("font", st.font.name).apply() }
     }
     val st = controller.state
@@ -111,7 +128,7 @@ fun InkTheme(content: @Composable () -> Unit) {
         DarkMode.DARK -> true
     }
     // 壁纸 + 均衡 用系统原生的动态配色；其它组合从种子色生成
-    val scheme = remember(st.palette, st.intensity, dark) {
+    val baseScheme = remember(st.palette, st.intensity, dark) {
         if (st.palette == Palette.WALLPAPER && st.intensity == Intensity.BALANCED) {
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         } else {
@@ -131,14 +148,38 @@ fun InkTheme(content: @Composable () -> Unit) {
             }
         }
     }
+    @Composable
+    fun Material(scheme: ColorScheme) = MaterialExpressiveTheme(
+        colorScheme = scheme,
+        motionScheme = MotionScheme.expressive(),
+        shapes = remember(st.corner) { shapesFor(st.corner) },
+        typography = typography,
+        content = content,
+    )
     CompositionLocalProvider(LocalThemeController provides controller) {
-        MaterialExpressiveTheme(
-            colorScheme = scheme,
-            motionScheme = MotionScheme.expressive(),
-            shapes = remember(st.corner) { shapesFor(st.corner) },
-            typography = typography,
-            content = content,
-        )
+        if (st.ui != UiStyle.MIUIX) Material(baseScheme) else {
+            // Miuix 风格：Miuix 主题按同一个种子色取色，再映射给沿用 M3 组件的页面
+            val seed = st.palette.seed?.let { Color(it) }
+            val miuix = remember(seed, dark) {
+                top.yukonga.miuix.kmp.theme.ThemeController(ColorSchemeMode.MonetSystem, keyColor = seed, isDark = dark)
+            }
+            MiuixTheme(controller = miuix) {
+                val m = MiuixTheme.colorScheme
+                Material(
+                    baseScheme.copy(
+                        primary = m.primary, onPrimary = m.onPrimary,
+                        primaryContainer = m.primaryContainer, onPrimaryContainer = m.onPrimaryContainer,
+                        secondaryContainer = m.secondaryContainer, onSecondaryContainer = m.onSecondaryContainer,
+                        background = m.background, onBackground = m.onBackground,
+                        surface = m.surface, onSurface = m.onSurface,
+                        onSurfaceVariant = m.onSurfaceVariantSummary,
+                        surfaceContainerLow = m.surfaceContainer, surfaceContainer = m.surfaceContainer,
+                        surfaceContainerHigh = m.surfaceContainerHigh, surfaceContainerHighest = m.surfaceContainerHighest,
+                        outline = m.outline, outlineVariant = m.dividerLine, error = m.error,
+                    ),
+                )
+            }
+        }
     }
 }
 

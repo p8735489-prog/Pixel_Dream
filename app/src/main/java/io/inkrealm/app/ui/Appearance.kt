@@ -27,7 +27,7 @@ import kotlin.math.roundToInt
 fun AppearancePanel() {
     val controller = LocalThemeController.current ?: return
     val state = controller.state
-    var expanded by rememberSaveable { mutableStateOf<String?>("配色") }
+    var expanded by rememberSaveable { mutableStateOf<String?>("界面风格") }
 
     @Composable
     fun Group(title: String, summary: String, body: @Composable ColumnScope.() -> Unit) {
@@ -59,6 +59,27 @@ fun AppearancePanel() {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        Group("界面风格", state.ui.label) {
+            Chips(UiStyle.entries, state.ui, { it.label }) { v -> controller.update { it.copy(ui = v) } }
+            if (state.ui == UiStyle.GLASS) {
+                val g = state.glass
+                @Composable
+                fun Param(name: String, value: Float, range: ClosedFloatingPointRange<Float>, shown: String, set: (Float) -> Unit) {
+                    Text("$name  $shown")
+                    ThemedSlider(value, set, range)
+                }
+                Param("底色浓度", g.opacity, 0f..1f, "${(g.opacity * 100).roundToInt()}%") { v -> controller.update { it.copy(glass = it.glass.copy(opacity = v)) } }
+                Param("模糊", g.blur, 0f..24f, "${g.blur.roundToInt()}") { v -> controller.update { it.copy(glass = it.glass.copy(blur = v)) } }
+                Param("折射宽度", g.refractionHeight, 0f..48f, "${g.refractionHeight.roundToInt()}") { v -> controller.update { it.copy(glass = it.glass.copy(refractionHeight = v)) } }
+                Param("折射强度", g.refractionAmount, 0f..64f, "${g.refractionAmount.roundToInt()}") { v -> controller.update { it.copy(glass = it.glass.copy(refractionAmount = v)) } }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("色散", Modifier.weight(1f))
+                    ThemedSwitch(g.dispersion) { v -> controller.update { it.copy(glass = it.glass.copy(dispersion = v)) } }
+                }
+                if (android.os.Build.VERSION.SDK_INT < 33) Text("折射需要 Android 13 以上，本机只显示模糊")
+                TextButton(onClick = { controller.update { it.copy(glass = io.inkrealm.app.ui.liquid.GlassParams()) } }) { Text("恢复默认") }
+            }
+        }
         Group("配色", "${state.palette.label} · ${state.intensity.label}") {
             Text("莫奈取色预设")
             Chips(Palette.entries, state.palette, { it.label }) { v -> controller.update { it.copy(palette = v) } }
@@ -70,7 +91,7 @@ fun AppearancePanel() {
         }
         Group("形状", "圆角 ${state.corner.roundToInt()}") {
             Text("从直角到大圆角无级调节")
-            Slider(state.corner, { v -> controller.update { it.copy(corner = v) } }, valueRange = 0f..40f)
+            ThemedSlider(state.corner, { v -> controller.update { it.copy(corner = v) } }, 0f..40f)
         }
         Group("进度条", state.progress.label) {
             Chips(ProgressStyle.entries, state.progress, { it.label }) { v -> controller.update { it.copy(progress = v) } }
