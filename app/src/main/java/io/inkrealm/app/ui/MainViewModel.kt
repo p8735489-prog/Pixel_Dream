@@ -1,5 +1,14 @@
 package io.inkrealm.app.ui
 
+import io.inkrealm.app.engine.ApiServer
+import io.inkrealm.app.engine.ApiResponse
+import io.inkrealm.app.engine.ShizukuAccess
+import io.inkrealm.app.engine.ShellSource
+import io.inkrealm.app.engine.LocalSource
+import io.inkrealm.app.engine.FileSource
+import io.inkrealm.app.engine.ScanResult
+import kotlinx.coroutines.runBlocking
+
 import io.inkrealm.app.engine.FoundModel
 
 import io.inkrealm.app.engine.DownloadTier
@@ -258,7 +267,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val name = File(shown ?: "lora.safetensors").name
                     require(name.endsWith(".safetensors", ignoreCase = true)) { tr("只支持 .safetensors 格式的 LoRA") }
                     val tmp = File(loraDir, "$name.tmp")
-                    (resolver.openInputStream(uri) ?: error(tr("打不开这个文件"))).use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
+                    (resolver.openInputStream(uri) ?: error(tr("无法打开该文件"))).use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
                     if (!tmp.renameTo(File(loraDir, name))) { tmp.delete(); error(tr("无法保存 {0}", name)) }
                 }
                 userLoras = listLoras()
@@ -510,19 +519,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** 从别的应用的模型目录复制进来。 */
-    fun scanModels(path: String, onDone: (List<FoundModel>?) -> Unit) {
-        viewModelScope.launch { onDone(withContext(Dispatchers.IO) { store.scan(File(path.trim())) }) }
+    /** 扫描别的应用的模型目录。其他应用的 Android/data 经 Shizuku 读取。 */
+    private suspend fun sourceFor(path: String): FileSource? =
+        if ("/Android/data/" in path) ShizukuAccess.connect(getApplication())?.let { ShellSource(it) } else LocalSource
+
+    fun scanModels(path: String, onDone: (ScanResult?) -> Unit) {
+        viewModelScope.launch {
+            onDone(withContext(Dispatchers.IO) { runCatching { sourceFor(path)?.let { store.scan(path, it) } }.getOrNull() })
+        }
     }
 
-    fun importFolders(found: List<FoundModel>) {
+    fun importScanned(path: String, found: List<FoundModel>, loras: List<String>, reference: Boolean) {
         if (downloadingId != null) return
         downloadingId = "import"
         keepAlive()
         viewModelScope.launch {
             try {
-                found.forEach { store.importFolder(it) }
-                error = tr("已导入 {0} 个模型", found.size)
+                val source = sourceFor(path) ?: throw java.io.IOException(tr("Shizuku 未连接"))
+                found.forEach { store.importFolder(it, source, reference) }
+                withContext(Dispatchers.IO) {
+                    loras.forEach { p ->
+                        val target = File(loraDir, p.substringAfterLast('/'))
+                        if (target.exists()) return@forEach
+                        if (reference) {
+                            android.system.Os.symlink(p, target.path)
+                        } else {
+                            val tmp = File(loraDir, target.name + ".tmp")
+                            source.open(p).use { i -> tmp.outputStream().use { i.copyTo(it, 1 shl 20) } }
+                            tmp.renameTo(target)
+                        }
+                    }
+                }
+                userLoras = listLoras()
+                error = tr("已导入 {0} 个模型、{1} 个 LoRA", found.size, loras.size)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -532,6 +561,80 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 downloadingId = null
                 keepAlive()
             }
+        }
+    }
+
+    // ---- 局域网接口 ----
+    var apiAddress by mutableStateOf<String?>(null); private set
+    val apiToken: String
+        get() = prefs.getString("apiToken", null) ?: ByteArray(12).also { java.security.SecureRandom().nextBytes(it) }
+            .joinToString("") { "%02x".format(it) }.also { prefs.edit().putString("apiToken", it).apply() }
+
+    fun setApi(on: Boolean) {
+        if (on) {
+            runCatching { ApiServer.start(apiToken, ::handleApi) }
+                .onSuccess { apiAddress = ApiServer.address() }
+                .onFailure { error = tr("无法监听端口 {0}", ApiServer.PORT) }
+        } else {
+            ApiServer.stop()
+            apiAddress = null
+        }
+        KeepAliveService.listening = apiAddress
+        keepAlive()
+    }
+
+    /** 在接口线程上调用；界面状态只在主线程读写。 */
+    private fun handleApi(method: String, path: String, body: String): ApiResponse = runBlocking(Dispatchers.Main) {
+        fun fail(status: Int, message: String) = ApiResponse.json(status, JSONObject().put("error", message).toString())
+        when {
+            method == "GET" && path == "/v1/status" -> ApiResponse.json(
+                200, JSONObject().put("busy", busy).put("model", model?.id ?: "").put("progress", (progress ?: 0f).toDouble()).toString(),
+            )
+            method == "GET" && path == "/v1/models" -> ApiResponse.json(
+                200,
+                org.json.JSONArray().also { list ->
+                    models.forEach { list.put(JSONObject().put("id", it.id).put("name", it.label).put("type", it.type.flag)) }
+                }.toString(),
+            )
+            method == "POST" && path == "/v1/generate" -> {
+                val json = runCatching { JSONObject(body) }.getOrNull()
+                val text = json?.optString("prompt").orEmpty()
+                if (json == null || text.isBlank()) return@runBlocking fail(400, "prompt required")
+                if (busy) return@runBlocking fail(409, "busy")
+                val wanted = json.optString("model")
+                if (wanted.isNotEmpty()) select(models.firstOrNull { it.id == wanted } ?: return@runBlocking fail(404, "model not found"))
+                val current = model ?: return@runBlocking fail(400, "no model")
+                if (current.type == EngineType.WAN) return@runBlocking fail(400, "video models are not supported")
+                // 借用界面上的参数跑一张，完成后还原
+                val saved = listOf(prompt, negative, seedText)
+                val savedSteps = steps
+                val savedCfg = cfg
+                val savedBatch = batch
+                val savedReference = useAsReference
+                prompt = text
+                negative = json.optString("negative", negative)
+                steps = json.optInt("steps", steps).coerceIn(1, 100)
+                cfg = json.optDouble("cfg", cfg.toDouble()).toFloat().coerceIn(0f, 30f)
+                seedText = if (json.has("seed")) json.optLong("seed").toString() else ""
+                batch = 1
+                useAsReference = false
+                val before = image
+                generate()
+                job?.join()
+                val result = image.takeIf { it !== before }
+                val problem = error ?: "generation failed"
+                prompt = saved[0]; negative = saved[1]; seedText = saved[2]
+                steps = savedSteps; cfg = savedCfg; batch = savedBatch; useAsReference = savedReference
+                if (result == null) {
+                    fail(500, problem)
+                } else {
+                    val png = withContext(Dispatchers.IO) {
+                        java.io.ByteArrayOutputStream().also { result.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+                    }
+                    ApiResponse(200, "image/png", png)
+                }
+            }
+            else -> fail(404, "not found")
         }
     }
 
@@ -683,7 +786,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** 扩图：四周加边，新加出来的地方整片进遮罩，生成时由模型补全。 */
     fun outpaint(left: Int, top: Int, right: Int, bottom: Int) {
-        val src = image ?: run { error = tr("先有一张图才能扩图"); return }
+        val src = image ?: run { error = tr("扩图前需载入图片"); return }
         val align = { v: Int -> (v / 8) * 8 }
         val l = align(left); val t = align(top); val r = align(right); val b = align(bottom)
         if (l + t + r + b == 0) return
@@ -772,11 +875,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun upscale() {
-        val src = image ?: run { error = tr("先有一张图才能超分"); return }
-        val id = upscalerId ?: run { error = tr("先下载或导入一个超分模型"); return }
+        val src = image ?: run { error = tr("超分前需载入图片"); return }
+        val id = upscalerId ?: run { error = tr("请先下载或导入超分模型"); return }
         if (busy || upscaling) return
         val file = store.upscalerFile(id)
-        if (!file.isFile) { error = tr("超分模型文件不见了，重新下载一次"); return }
+        if (!file.isFile) { error = tr("超分模型文件缺失，请重新下载"); return }
         upscaling = true
         busy = true
         status = tr("正在超分…")
@@ -822,7 +925,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 show(it)
                 clearMask()
                 useAsReference = true
-            }.onFailure { error = tr("打不开这张图片") }
+            }.onFailure { error = tr("无法打开该图片") }
         }
     }
 
@@ -872,11 +975,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun generate() {
-        val m = model ?: run { error = tr("请先在“模型”里下载或导入一个模型"); return }
+        val m = model ?: run { error = tr("请先下载或导入模型"); return }
         if (busy || prompt.isBlank()) return
         if (m.type == EngineType.WAN) { generateVideo(m); return }
         if (useAsReference && image != null && !m.canImg2Img) {
-            error = tr("这个模型包没有 VAE 编码器，只能文生图，请关掉“图生图”")
+            error = tr("该模型缺少 VAE 编码器，仅支持文生图，请关闭“图生图”")
             return
         }
         prefs.edit().putString("prompt", prompt).putString("negative", negative).apply()
@@ -993,6 +1096,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        ApiServer.stop()
+        KeepAliveService.listening = null
         backend.stop()
         backend.stopUpscaler()
         KeepAliveService.set(getApplication(), false)

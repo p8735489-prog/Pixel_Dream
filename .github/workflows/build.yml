@@ -153,7 +153,7 @@ jobs:
           fi
           # 证书指纹是公开信息，写进摘要，方便核对「签名身份没变」
           fp=$(grep -m1 "certificate SHA-256 digest" "$RUNNER_TEMP/verify.txt" | awk '{print $NF}')
-          { echo "### 签名验证通过 ✅"; echo "证书 SHA-256：\`$fp\`"; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### 签名验证通过 "; echo "证书 SHA-256：\`$fp\`"; } >> "$GITHUB_STEP_SUMMARY"
           echo "SIGNED_APK=$apk" >> "$GITHUB_ENV"
 
       - name: 删除密钥库

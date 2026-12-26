@@ -9,7 +9,7 @@ import org.junit.Test
 /**
  * 核心逻辑的回归测试：清单、芯片判断、启动参数、SSE 解析，以及**转换器和清单之间的大小契约**。
  *
- * ⚠ 0.4.1 时这个文件躺在仓库根目录的 `tests/` 下，不属于任何 Gradle 源集，CI 也只跑 `assembleDebug`，
+ * 0.4.1 时这个文件躺在仓库根目录的 `tests/` 下，不属于任何 Gradle 源集，CI 也只跑 `assembleDebug`，
  * 于是它从来没被编译过、更没跑过：清单里 FLUX.1 dev 带了两份同名的 llm.gguf、转换器声明的成品大小
  * 和清单对不上，都没人发现。现在它进了 `app/src/test`，`gradle testDebugUnitTest` 每次构建都会跑。
  */
@@ -73,7 +73,7 @@ class CoreTest {
         check(old.env["DIT_MAX_VRAM"] == "2.75" && "all=disk" in old.args)
         check("DIT_MAX_VRAM" !in ditLaunch(klein, elite, 16L shl 30, 12L shl 30).env)
 
-        // ⚠ 同一个包里的文件名必须唯一：重名会互相覆盖，后下的那份把先下的删掉
+        // 同一个包里的文件名必须唯一：重名会互相覆盖，后下的那份把先下的删掉
         // （FLUX.1 dev 曾同时带 T5 编码器和 z-image 的 llm.gguf，T5 被覆盖，模型跑不起来）
         for (spec in DitCatalog.all) for (build in spec.builds) {
             val names = build.files.map { it.name }
@@ -83,7 +83,7 @@ class CoreTest {
         check(flux1.count { it.name == "llm.gguf" } == 1)
         check(flux1.first { it.name == "llm.gguf" }.url.contains("t5-v1_1-xxl-encoder"))
 
-        // ⚠ 转换器和清单的大小契约：转换器自己声明的成品字节数必须等于清单里写的大小，
+        // 转换器和清单的大小契约：转换器自己声明的成品字节数必须等于清单里写的大小，
         // 否则每次下载转完都会在最后一步报"转换结果大小不对"。
         check(AnimaGguf.TURBO_11_BYTES == DitCatalog.byId("anima_turbo_1_1")!!.builds.first().files.first { it.convert == "anima" }.bytes)
         check(AnimaGguf.TURBO_11_BYTES == DitCatalog.byId("anima_turbo_1_2b")!!.builds.first().files.first { it.convert == "anima" }.bytes)

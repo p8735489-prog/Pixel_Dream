@@ -4,17 +4,17 @@ import java.io.File
 import java.io.IOException
 
 /**
- * ⭐⭐ Iris 3B Turbo's official BF16 `.safetensors` (speridlabs, Apache 2.0) → the GGUF the DiT
+ * Iris 3B Turbo's official BF16 `.safetensors` (speridlabs, Apache 2.0) → the GGUF the DiT
  * engine runs (`docs/IRIS.md`). Nothing re-hosted: the phone downloads speridlabs' file and
  * converts it once, like [AnimaGguf].
  *
- * ⭐ Q8_0 for every matrix whose rows are a multiple of 32; BF16 kept for 1-D tensors, the
+ * Q8_0 for every matrix whose rows are a multiple of 32; BF16 kept for 1-D tensors, the
  * timestep and text embedders, the final layer and the text position table — the tensors
  * `sd-cli convert --type q8_0` left unquantized in the file the first renders were checked on.
  *
- * ⭐⭐ The trunk SwiGLU hidden size 6826 is zero-padded to 6912 ([MLP_MULTIPLE], ComfyUI-Iris's
+ * The trunk SwiGLU hidden size 6826 is zero-padded to 6912 ([MLP_MULTIPLE], ComfyUI-Iris's
  * `pad_mlp`): exact, since silu(0) * 0 = 0, and it turns all 32 trunk `w2` matrices from BF16 into
- * Q8_0. ⚠ The engine reads the hidden size off `w1`'s rows, so a padded file needs no flag.
+ * Q8_0. The engine reads the hidden size off `w1`'s rows, so a padded file needs no flag.
  */
 object IrisGguf {
     /** speridlabs' `turbo/model.safetensors`, converted. */
@@ -22,7 +22,7 @@ object IrisGguf {
 
     private const val MLP_MULTIPLE = 256L
     /**
-     * ⚠ The text refiner's two MLPs too: the engine reads ONE hidden size, off the trunk's `w1`, for
+     * The text refiner's two MLPs too: the engine reads ONE hidden size, off the trunk's `w1`, for
      * both (`iris.hpp`), and refused a file with the trunk padded alone ("wrong shape … expected
      * [2560, 6912]"). ComfyUI sizes the refiner separately, which is why its `pad_mlp` does not.
      */

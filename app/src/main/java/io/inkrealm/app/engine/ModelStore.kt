@@ -42,7 +42,13 @@ data class InstalledModel(
 }
 
 /** 扫描结果。type 为空表示认不出，不支持导入。 */
-data class FoundModel(val dir: File, val type: EngineType?, val family: DitFamily?, val installed: Boolean)
+data class FoundModel(
+    val path: String, val name: String, val files: List<String>,
+    val type: EngineType?, val family: DitFamily?, val installed: Boolean,
+)
+
+/** models 为可识别情况，loras 为独立的 .safetensors 文件路径。 */
+data class ScanResult(val models: List<FoundModel>, val loras: List<String>)
 
 /** 模型目录管理。每个模型一个文件夹，里面的 type.txt 记录引擎类型（有它才算安装完成）。 */
 class ModelStore(private val context: Context) {
@@ -80,7 +86,7 @@ class ModelStore(private val context: Context) {
         chip: Chip,
         onProgress: (done: Long, total: Long, fileIndex: Int, fileCount: Int) -> Unit,
     ) = withContext(Dispatchers.IO) {
-        val build = spec.buildFor(chip) ?: throw IOException(tr("这台手机的芯片跑不了 {0}", spec.label))
+        val build = spec.buildFor(chip) ?: throw IOException(tr("本机芯片不支持 {0}", spec.label))
         // 解压时压缩包和解压结果同时存在，需要约两倍多的空间
         if (root.usableSpace < build.bytes * 5 / 2) throw IOException(tr("存储空间不足"))
         val zip = File(cache, build.file)
@@ -99,8 +105,8 @@ class ModelStore(private val context: Context) {
         ramBytes: Long,
         onProgress: (done: Long, total: Long, fileIndex: Int, fileCount: Int) -> Unit,
     ) = withContext(Dispatchers.IO) {
-        val build = spec.buildFor(chip, ramBytes) ?: throw IOException(tr("这台手机跑不了 {0}", spec.label))
-        // ⚠ 同一个包里两个文件同名会互相覆盖（FLUX.1 dev 曾带了两份 llm.gguf，T5 编码器被后下的那份删掉）
+        val build = spec.buildFor(chip, ramBytes) ?: throw IOException(tr("本机不支持 {0}", spec.label))
+        // 同一个包里两个文件同名会互相覆盖（FLUX.1 dev 曾带了两份 llm.gguf，T5 编码器被后下的那份删掉）
         val dup = build.files.groupBy { it.name }.filterValues { it.size > 1 }.keys
         if (dup.isNotEmpty()) throw IOException(tr("{0} 的文件清单有重名：{1}", spec.label, dup.joinToString("、")))
         val dir = File(root, spec.id).apply { mkdirs() }
@@ -152,7 +158,7 @@ class ModelStore(private val context: Context) {
         val id = name.removeSuffix(".zip").replace(Regex("[^\\p{L}\\p{N}._-]"), "_").trim('.', '_')
         if (id.isEmpty()) throw IOException(tr("文件名无法使用"))
         if (File(root, id).exists()) throw IOException(tr("已经有同名模型：{0}", id))
-        val input = context.contentResolver.openInputStream(uri) ?: throw IOException(tr("打不开这个文件"))
+        val input = context.contentResolver.openInputStream(uri) ?: throw IOException(tr("无法打开该文件"))
         input.use { unpack(it, id, null) }
     }
 
@@ -162,7 +168,7 @@ class ModelStore(private val context: Context) {
         if (id.isEmpty()) throw IOException(tr("文件名无法使用"))
         if (File(root, id).exists()) throw IOException(tr("已经有同名模型：{0}", id))
         if (DitCatalog.byId(id) != null) throw IOException(tr("这个名字和商店里的模型冲突了"))
-        val input = context.contentResolver.openInputStream(uri) ?: throw IOException(tr("打不开这个文件"))
+        val input = context.contentResolver.openInputStream(uri) ?: throw IOException(tr("无法打开该文件"))
         val tmp = File(root, "$id.tmp").apply { deleteRecursively(); mkdirs() }
         try {
             input.use { stream ->
@@ -191,34 +197,60 @@ class ModelStore(private val context: Context) {
         }
     }
 
-    /** 扫描一个目录下的模型文件夹（目录本身就是模型也行）。读不到返回 null。 */
-    fun scan(folder: File): List<FoundModel>? {
-        val children = folder.listFiles() ?: return null
-        val dirs = if (children.any { it.isFile }) listOf(folder) else children.filter { it.isDirectory }
-        return dirs.map { dir ->
-            val names = dir.list().orEmpty().toSet()
-            val marked = File(dir, MARKER).takeIf { it.isFile }?.let { EngineType.fromFlag(it.readText().trim()) }
-            val known = Catalog.byId(dir.name)?.type ?: DitCatalog.byId(dir.name)?.type
-            val family = DitImport.familyOf(dir)
-            val type = (marked ?: known ?: family?.type ?: Catalog.detectType(names))?.takeIf { t ->
-                // DiT 要知道家族（清单里有，或带 dit.json），不然启动参数对不上
-                !t.isDit || family != null || DitCatalog.byId(dir.name) != null
+    /** 扫描目录（目录本身就是模型也行）。读不到返回 null。 */
+    fun scan(folder: String, source: FileSource): ScanResult? {
+        val base = folder.trim().trimEnd('/')
+        val children = source.list(base) ?: return null
+        val isModel = children.any { it == MARKER || it == "tokenizer.json" || it.startsWith("unet") }
+        val dirs = if (isModel) listOf(base) else children.filter { it.endsWith("/") }.map { "$base/${it.dropLast(1)}" }
+        val loras = if (isModel) emptyList() else children
+            .filter { it.endsWith(".safetensors", true) && !it.startsWith("dit.") && !it.startsWith("vae.") }
+            .map { "$base/$it" }
+        val models = dirs.mapNotNull { dir ->
+            val name = dir.substringAfterLast('/')
+            val files = source.list(dir)?.filterNot { it.endsWith("/") } ?: return@mapNotNull null
+            if (files.isEmpty()) return@mapNotNull null
+            fun text(file: String) = runCatching { source.open("$dir/$file").use { it.readBytes().decodeToString() } }.getOrNull()
+            val marked = if (MARKER in files) text(MARKER)?.let { EngineType.fromFlag(it.trim()) } else null
+            val family = if (DitImport.MARKER in files) text(DitImport.MARKER)?.let { raw ->
+                runCatching { DitFamily.valueOf(org.json.JSONObject(raw).getString("family")) }.getOrNull()
+            } else null
+            val known = Catalog.byId(name)?.type ?: DitCatalog.byId(name)?.type
+            val type = (marked ?: known ?: family?.type ?: Catalog.detectType(files.toSet()))?.takeIf {
+                // DiT 要知道家族（清单里有，或带 dit.json），否则启动参数对不上
+                !it.isDit || family != null || DitCatalog.byId(name) != null
             }
-            FoundModel(dir, type, family, File(root, dir.name).exists())
-        }.sortedBy { it.dir.name }
+            FoundModel(dir, name, files, type, family, File(root, name).exists())
+        }
+        return ScanResult(models.sortedBy { it.name }, loras)
     }
 
-    suspend fun importFolder(found: FoundModel) = withContext(Dispatchers.IO) {
+    /** reference=true 时只建软链接（源目录须为公共目录且不能删除）；否则复制到私有目录。 */
+    suspend fun importFolder(found: FoundModel, source: FileSource, reference: Boolean) = withContext(Dispatchers.IO) {
         val type = found.type ?: return@withContext
-        val files = found.dir.listFiles().orEmpty().filter { it.isFile }
-        if (root.usableSpace < files.sumOf { it.length() } + 500_000_000L) throw IOException(tr("存储空间不足"))
-        val dst = File(root, found.dir.name)
+        val dst = File(root, found.name)
         if (dst.exists()) return@withContext
-        val tmp = File(root, found.dir.name + ".tmp").apply { deleteRecursively(); mkdirs() }
+        val tmp = File(root, found.name + ".tmp").apply { deleteRecursively(); mkdirs() }
         try {
-            files.forEach { f ->
+            found.files.filter { it != MARKER && it != DitImport.MARKER }.forEach { name ->
                 coroutineContext.ensureActive()
-                f.copyTo(File(tmp, f.name))
+                val target = File(tmp, File(name).name)
+                if (reference) {
+                    android.system.Os.symlink("${found.path}/$name", target.path)
+                } else {
+                    source.open("${found.path}/$name").use { input ->
+                        target.outputStream().use { output ->
+                            val buffer = ByteArray(1 shl 20)
+                            while (true) {
+                                coroutineContext.ensureActive()
+                                val n = input.read(buffer)
+                                if (n < 0) break
+                                if (root.usableSpace < 200_000_000L) throw IOException(tr("存储空间不足"))
+                                output.write(buffer, 0, n)
+                            }
+                        }
+                    }
+                }
             }
             File(tmp, MARKER).writeText(type.flag)
             found.family?.let { DitImport.writeMarker(tmp, it) }
@@ -246,7 +278,7 @@ class ModelStore(private val context: Context) {
 
     suspend fun downloadUpscaler(spec: UpscalerSpec, chip: Chip, onProgress: (done: Long, total: Long) -> Unit) =
         withContext(Dispatchers.IO) {
-            val build = spec.buildFor(chip) ?: throw IOException(tr("这台手机的芯片跑不了 {0}", spec.label))
+            val build = spec.buildFor(chip) ?: throw IOException(tr("本机芯片不支持 {0}", spec.label))
             val dir = upscalerDir(spec.id).apply { mkdirs() }
             val target = File(dir, UpscalerCatalog.FILE)
             Downloader.fetch(spec.url(build), target, build.bytes) { onProgress(it, build.bytes) }
@@ -260,7 +292,7 @@ class ModelStore(private val context: Context) {
         if (ext !in setOf("bin", "pth", "safetensors")) throw IOException(tr("超分模型只支持 .bin、.pth 或 .safetensors"))
         val dir = upscalerDir(id).apply { mkdirs() }
         val target = File(dir, if (ext == "bin") UpscalerCatalog.FILE else "upscaler.$ext")
-        val input = context.contentResolver.openInputStream(uri) ?: throw IOException(tr("打不开这个文件"))
+        val input = context.contentResolver.openInputStream(uri) ?: throw IOException(tr("无法打开该文件"))
         input.use { stream -> target.outputStream().use { stream.copyTo(it, 1 shl 16) } }
     }
 

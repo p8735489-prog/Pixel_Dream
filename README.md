@@ -50,7 +50,27 @@
 ### 导入已有模型
 
 - 本地 zip：Local Dream / Nightmare 打包格式。
-- 从其他应用导入：扫描模型目录并自动识别是否支持。Android 系统禁止读取其他应用的 `Android/data`，需先用文件管理器把模型复制到 `Download`。
+- 从其他应用导入：扫描模型目录并自动识别是否支持。读取其他应用的 `Android/data` 需要 Shizuku。公共目录可选择直接使用或复制。
+
+## Shizuku
+
+部分功能需要 ADB 级权限，通过 [Shizuku](https://github.com/RikkaApps/Shizuku) 授予，仅在点击对应功能时使用：
+
+- 读取其他应用私有目录中的模型与 LoRA
+- 将本应用加入后台白名单
+- 开启系统游戏模式（效果取决于厂商实现）
+
+## 局域网接口
+
+在 设置 → 高级 → 后端接口 开启，端口 3737，默认关闭，监听时显示通知。请求须带 `Authorization: Bearer <令牌>`。
+
+```
+GET  /v1/status
+GET  /v1/models
+POST /v1/generate   {"prompt": "...", "negative": "...", "steps": 8, "cfg": 1.0, "seed": 1, "model": "..."}
+```
+
+`/v1/generate` 返回 PNG。接口为明文 HTTP，仅在可信网络中开启。
 
 ## 排查问题
 

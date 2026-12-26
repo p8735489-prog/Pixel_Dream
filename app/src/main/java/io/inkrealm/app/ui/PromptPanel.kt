@@ -33,105 +33,47 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
 
-/** 底部浮动面板：反向提示词、正向提示词、撤销/重做、强度滑块、生成按钮。 */
+/** 首页底部面板：提示词、参数、生成。图片相关控件只在画布有图时出现。 */
 @Composable
-fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier, compact: Boolean = false) {
-    // 手机上默认只露提示词和生成按钮，其余参数点开再看，把高度让给画布
-    var more by rememberSaveable { mutableStateOf(false) }
-    val full = !compact || more
+fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier) {
+    var showNegative by rememberSaveable { mutableStateOf(vm.negative.isNotBlank()) }
     val backdrop = LocalGlassBackdrop.current
     val shape = MaterialTheme.shapes.extraLarge
     val params = LocalThemeController.current?.state?.glass ?: io.inkrealm.app.ui.liquid.GlassParams()
     Surface(
         if (backdrop != null) modifier.glass(backdrop, params, shape) else modifier,
         shape = shape,
-        // 噩梦式镂空：面板没有实心底，只留一圈描边，画布透过它露出来
-        color = Color.Transparent,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = if (backdrop != null) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
     ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            if (compact) {
-                Text(tr("提示词"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(4.dp))
-                Field(vm.prompt, { vm.prompt = it }, tr("输入绘画提示词……"), 2, false)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    AppTextButton(onClick = { more = !more }) { Text(if (more) tr("收起参数") else tr("更多参数")) }
-                    Spacer(Modifier.weight(1f))
-                    GenerateButton(vm)
-                }
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Field(vm.prompt, { vm.prompt = it }, tr("描述画面"), 2, false)
+            if (showNegative) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Field(vm.negative, { vm.negative = it }, tr("反向提示词"), 1, true)
             }
-            if (full) Column(if (compact) Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()) else Modifier) {
-            // 反向提示词行：左边输入、右边两个小图标（参考图布局）
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Outlined.RemoveCircleOutline, null,
-                    Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.width(8.dp))
-                Box(Modifier.weight(1f)) {
-                    Field(vm.negative, { vm.negative = it }, tr("添加反向提示词"), 1, true)
-                }
-                // 「新画布」已在顶栏左侧，这里不再重复
-                IconButton(onClick = openPicker) {
-                    Icon(Icons.Outlined.AttachFile, tr("添加参考图"), Modifier.size(20.dp))
-                }
-            }
-            if (!compact) {
-                Spacer(Modifier.height(8.dp))
-                Field(vm.prompt, { vm.prompt = it }, tr("描述你想画什么（英文效果更好）"), 3, false)
-            }
-            HorizontalDivider(
-                Modifier.padding(vertical = 8.dp),
-                color = MaterialTheme.colorScheme.outlineVariant,
-            )
             QuickParams(vm)
-            // 撤销/重做 + 强度滑块
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = vm::undo, enabled = vm.canUndo && !vm.busy) {
-                    Icon(Icons.AutoMirrored.Outlined.Undo, tr("撤销"))
+            if (vm.image != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = vm::undo, enabled = vm.canUndo && !vm.busy) { Icon(Icons.AutoMirrored.Outlined.Undo, tr("撤销")) }
+                    IconButton(onClick = vm::redo, enabled = vm.canRedo && !vm.busy) { Icon(Icons.AutoMirrored.Outlined.Redo, tr("重做")) }
+                    ThemedSlider(vm.strength, { vm.strength = it }, 0.05f..1f, Modifier.weight(1f), enabled = vm.useAsReference)
+                    Text("${(vm.strength * 100).toInt()}%", Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelMedium)
                 }
-                IconButton(onClick = vm::redo, enabled = vm.canRedo && !vm.busy) {
-                    Icon(Icons.AutoMirrored.Outlined.Redo, tr("重做"))
-                }
-                // 强度只在图生图时有意义
-                ThemedSlider(
-                    value = vm.strength, onChange = { vm.strength = it }, range = 0.05f..1f,
-                    enabled = vm.useAsReference && vm.image != null, modifier = Modifier.weight(1f),
-                )
-                Text(
-                    "${(vm.strength * 100).toInt()}%", Modifier.padding(start = 6.dp),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            // 底部：图生图 / 重绘开关 + 主操作按钮。芯片放在可滚动区里，系统字体放大时不会挤掉按钮
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Row(
-                    Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppFilterChip(vm.useAsReference, { vm.useAsReference = !vm.useAsReference }, label = { Text(tr("图生图")) })
                     AppFilterChip(
-                        selected = vm.useAsReference && vm.image != null,
-                        enabled = vm.image != null,
-                        onClick = { vm.useAsReference = !vm.useAsReference },
-                        label = { Text(tr("图生图")) },
-                    )
-                    AppFilterChip(
-                        selected = vm.maskMode,
-                        enabled = vm.image != null && !vm.busy,
-                        onClick = {
-                            vm.maskMode = !vm.maskMode
-                            if (vm.maskMode) vm.useAsReference = true
-                        },
+                        selected = vm.maskMode, enabled = !vm.busy,
+                        onClick = { vm.maskMode = !vm.maskMode; if (vm.maskMode) vm.useAsReference = true },
                         label = { Text(tr("重绘")) },
                     )
                 }
-                if (!compact) {
-                    Spacer(Modifier.width(12.dp))
-                    GenerateButton(vm)
-                }
             }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = openPicker) { Icon(Icons.Outlined.AttachFile, tr("添加参考图")) }
+                IconButton(onClick = { showNegative = !showNegative }) { Icon(Icons.Outlined.RemoveCircleOutline, tr("反向提示词")) }
+                IconButton(onClick = vm::randomGenerate, enabled = !vm.busy) { AppIcon(IconKey.SHUFFLE, tr("随机")) }
+                Spacer(Modifier.weight(1f))
+                GenerateButton(vm)
             }
         }
     }

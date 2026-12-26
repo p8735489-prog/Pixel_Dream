@@ -145,7 +145,7 @@ object DitCatalog {
         DitSpec("flux1_dev", "FLUX.1 dev", EngineType.KREA2, "flux1", 20, 1.0f, listOf(
             DitBuild(79, 12L shl 30, listOf(
                 RemoteFile("https://huggingface.co/city96/FLUX.1-dev-gguf/resolve/main/flux1-dev-Q4_0.gguf", "dit.gguf", 6791167136L),
-                // ⚠ FLUX.1 的两个文本编码器是 T5-XXL（llm.gguf）和 CLIP-L（clip_l.safetensors）。
+                // FLUX.1 的两个文本编码器是 T5-XXL（llm.gguf）和 CLIP-L（clip_l.safetensors）。
                 // 这里原来还多带了一份 z_image_turbo_adreno 的 llm.gguf，同名互相覆盖，T5 编码器被删掉、模型跑不起来。
                 RemoteFile("https://huggingface.co/city96/t5-v1_1-xxl-encoder-gguf/resolve/main/t5-v1_1-xxl-encoder-Q5_K_M.gguf", "llm.gguf", 3386856640L),
                 RemoteFile("https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/clip_l.safetensors", "clip_l.safetensors", 246144152L),

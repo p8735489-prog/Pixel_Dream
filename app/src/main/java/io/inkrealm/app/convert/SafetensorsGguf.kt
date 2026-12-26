@@ -11,10 +11,10 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * ⭐⭐ An official `.safetensors` DiT → the GGUF the DiT engine runs, on the phone. ONE writer for
+ * An official `.safetensors` DiT → the GGUF the DiT engine runs, on the phone. ONE writer for
  * every model that needs it ([AnimaGguf], [IrisGguf]); a model brings only its [Rule].
  *
- * ⚠ Output is reproducible byte for byte: tensors are written in sorted name order (org.json does
+ * Output is reproducible byte for byte: tensors are written in sorted name order (org.json does
  * not keep the file's), offsets aligned to 32. Dims are ggml-order (the safetensors shape reversed).
  */
 object SafetensorsGguf {
@@ -28,7 +28,7 @@ object SafetensorsGguf {
 
     /**
      * What a model decides per tensor.
-     * ⚠⚠ An abstract CLASS, never an interface with default bodies: 1.6.272's R8 merged AnimaGguf's and MossGguf's
+     * An abstract CLASS, never an interface with default bodies: 1.6.272's R8 merged AnimaGguf's and MossGguf's
      * rules (and IrisGguf's and WanGguf's) into one class each and dropped the empty default [decoded] from both, so
      * every Anima download and MOSS / Z-Image import died with `AbstractMethodError` in the release build only
      * (GitHub #77, #86). Inherited methods survive the merge. `tools/check_dex_abstract.py` finds the bug in an APK.
@@ -39,17 +39,17 @@ object SafetensorsGguf {
         /** GGUF key/values written after the header, as (key, string value). */
         open val kv: List<Pair<String, String>> get() = emptyList()
         /**
-         * ⚠ …then these, as (key, uint32 value). They are part of the file's SIZE, which the catalogue
+         * …then these, as (key, uint32 value). They are part of the file's SIZE, which the catalogue
          * checks: Anima's two went missing in the 1.6.167 refactor, its file came out 64 bytes short, and
          * every Anima Turbo 1.1 download failed at the end of the conversion (a tester, 2026-10-16).
          */
         open val kvU32: List<Pair<String, Int>> get() = emptyList()
-        /** ⭐ False drops a tensor (after the prefix is stripped): Anima 2.9B's RoPE buffers, which the engine builds itself. */
+        /** False drops a tensor (after the prefix is stripped): Anima 2.9B's RoPE buffers, which the engine builds itself. */
         open fun keep(name: String): Boolean = true
-        /** ⚠ Throws when [names] are not this model's: a wrong file must fail here, not render noise. */
+        /** Throws when [names] are not this model's: a wrong file must fail here, not render noise. */
         abstract fun check(names: List<String>)
         /**
-         * ⭐ How the source's shape is read: the same bytes, another shape. [MossGguf] flattens a row scale, `[3072, 1]`,
+         * How the source's shape is read: the same bytes, another shape. [MossGguf] flattens a row scale, `[3072, 1]`,
          * into the one dimension the engine's `Linear` declares.
          */
         open fun sourceShape(name: String, shape: LongArray): LongArray = shape
@@ -58,7 +58,7 @@ object SafetensorsGguf {
         /** [F32], [F16], [BF16] or [Q8_0]; [Q8_0] only for a row (last dim) that is a multiple of 32. */
         abstract fun type(name: String, outShape: LongArray, dtype: String): Int
         /**
-         * ⭐ The decoded values of [rows] source rows of [name] (rows [firstRow]..), each [rowLen] long at a stride of
+         * The decoded values of [rows] source rows of [name] (rows [firstRow]..), each [rowLen] long at a stride of
          * [stride] in [x], before [F32] or [Q8_0] encodes them: [Int8Gguf] scales its I8 rows and undoes ConvRot here.
          */
         open fun decoded(name: String, firstRow: Long, x: FloatArray, rows: Int, rowLen: Int, stride: Int) {}
@@ -74,7 +74,7 @@ object SafetensorsGguf {
         }
     }
 
-    /** ⭐ The bytes [convert] will write — what a catalogue entry's size is checked against. */
+    /** The bytes [convert] will write — what a catalogue entry's size is checked against. */
     internal fun plan(src: File, rule: Rule): Pair<List<Tensor>, Long> = RandomAccessFile(src, "r").use { raf -> read(raf, rule) }
 
     private fun read(raf: RandomAccessFile, rule: Rule): Pair<List<Tensor>, Long> {
@@ -92,7 +92,7 @@ object SafetensorsGguf {
 
     private fun tensorsOf(header: JSONObject, rule: Rule): List<Tensor> {
         val keys = header.keys().asSequence().filter { it != "__metadata__" }.sorted().toList()
-        // ⚠ A bundled checkpoint (a tester's Anima "beret mix", 2026-11-29: 194 `first_stage_model.*` VAE tensors beside
+        // A bundled checkpoint (a tester's Anima "beret mix", 2026-11-29: 194 `first_stage_model.*` VAE tensors beside
         // the DiT) carries parts the GGUF is not: when the file names its DiT by a prefix, only that is written.
         val prefixed = keys.any { k -> rule.prefixes.any { k.startsWith(it) } }
         val tensors = keys.asSequence().filter { key ->
@@ -103,7 +103,7 @@ object SafetensorsGguf {
             val t = header.getJSONObject(key)
             val off = t.getJSONArray("data_offsets")
             val name = rule.prefixes.firstOrNull { key.startsWith(it) }?.let { key.removePrefix(it) } ?: key
-            // ⚠⚠ A 0-dim (scalar) tensor is one element: a rule's `outShape.last()` threw "Array is empty" on one and the
+            // A 0-dim (scalar) tensor is one element: a rule's `outShape.last()` threw "Array is empty" on one and the
             // import failed with nothing naming it (Saved #8520, an Anima 3D import, 1.6.343). GGUF has no 0-dim tensor.
             val raw = t.getJSONArray("shape").let { a -> LongArray(a.length()) { a.getLong(it) } }
             val shape = rule.sourceShape(name, if (raw.isEmpty()) longArrayOf(1) else raw)
@@ -124,21 +124,21 @@ object SafetensorsGguf {
     }
 
     /**
-     * ⭐ ComfyUI's per-layer JSON settings stored as `U8` tensors (`comfy_quant`, `comfy_attention.config`): not weights,
+     * ComfyUI's per-layer JSON settings stored as `U8` tensors (`comfy_quant`, `comfy_attention.config`): not weights,
      * and the writer has no type for them. A tester's OneObsession MOSS SFT BF16 has 42 `comfy_attention.config`, and its
      * import failed at `unsupported dtype U8` (Saved #8524, 1.6.343).
      */
     internal fun comfySettings(key: String, t: JSONObject): Boolean =
         t.optString("dtype") == "U8" && key.split('.').any { it.startsWith("comfy_") }
 
-    /** ⭐ Where [write] reads a tensor's bytes from: a seekable file, or a stream read once from front to back. */
+    /** Where [write] reads a tensor's bytes from: a seekable file, or a stream read once from front to back. */
     private interface Src {
         /** Positions at [offset] into the data section (after the header). */
         fun seek(offset: Long)
         fun readFully(b: ByteArray)
     }
 
-    /** ⭐ Returns the bytes written, from the open file's position after a sync ([Converter.run]). */
+    /** Returns the bytes written, from the open file's position after a sync ([Converter.run]). */
     fun convert(src: File, dst: File, rule: Rule, onProgress: (Long, Long) -> Unit, isCancelled: () -> Boolean): Long =
         RandomAccessFile(src, "r").use { raf ->
             val (tensors, base) = read(raf, rule)
@@ -149,8 +149,8 @@ object SafetensorsGguf {
         }
 
     /**
-     * ⭐⭐ The same conversion from a STREAM read once, front to back: an import from Android's picker, whose 9.5 GB
-     * fp16 checkpoint cannot first be copied onto a phone with 1 GB free (a tester's MOSS import, 2026-10-23). ⚠ The
+     * The same conversion from a STREAM read once, front to back: an import from Android's picker, whose 9.5 GB
+     * fp16 checkpoint cannot first be copied onto a phone with 1 GB free (a tester's MOSS import, 2026-10-23). The
      * tensors go out in the FILE's order, so the read never goes back; the engine reads a GGUF by name, and the size
      * is the same in any order.
      */
@@ -165,7 +165,7 @@ object SafetensorsGguf {
         val headerLen = headerLength(lenBuf)
         val header = JSONObject(String(ByteArray(headerLen.toInt()).also { input.readFully(it) }, Charsets.UTF_8))
         val tensors = tensorsOf(header, rule).sortedBy { it.begin }
-        // ⚠ What the header promises, so a stream that ends sooner says HOW far it got: a tester's 10.16 GB fp16 MOSS
+        // What the header promises, so a stream that ends sooner says HOW far it got: a tester's 10.16 GB fp16 MOSS
         // import failed as "import failed: null", a bare EOFException from a copy still downloading (2026-10-24).
         val total = 8 + headerLen + (tensors.maxOfOrNull { it.end } ?: 0L)
         var at = 0L
@@ -224,7 +224,7 @@ object SafetensorsGguf {
                 val width = when (t.dtype) { "F32" -> 4; "BF16", "F16" -> 2; "I8", "F8_E4M3" -> 1; else -> throw IOException("unsupported dtype ${t.dtype} (tensor ${t.name})") }
                 if (t.end - t.begin != t.elements * width) throw IOException("${t.name}: size does not match its shape")
                 src.seek(t.begin)
-                // ⚠ Row by row, in groups of whole rows: a row is where padding goes and where a Q8_0
+                // Row by row, in groups of whole rows: a row is where padding goes and where a Q8_0
                 // block must not straddle. A 1-D tensor is one row.
                 val rowIn = (if (t.shape.size > 1) t.shape.last() else t.elements).toInt()
                 val rowOut = (if (t.outShape.size > 1) t.outShape.last() else t.outElements).toInt()
@@ -234,7 +234,7 @@ object SafetensorsGguf {
                 var written = 0L
                 var r = 0L
                 while (r < rowsOut) {
-                    if (isCancelled()) throw ModelInstaller.Cancelled() // ⚠ Its own type: a plain IOException read as a FAILED download
+                    if (isCancelled()) throw ModelInstaller.Cancelled() // Its own type: a plain IOException read as a FAILED download
                     val n = minOf(group.toLong(), rowsOut - r).toInt()
                     val real = minOf(n.toLong(), maxOf(0L, rowsIn - r)).toInt()
                     val raw = ByteArray(real * rowIn * width).also { if (real > 0) src.readFully(it) }

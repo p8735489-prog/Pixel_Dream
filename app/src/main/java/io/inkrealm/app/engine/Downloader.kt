@@ -22,7 +22,7 @@ import kotlinx.coroutines.withContext
 /**
  * 支持断点续传的多线程下载器。国内网络可以把 mirror 设为 true 走 hf-mirror.com。
  *
- * ⚠⚠ 进度只认"标记文件"，绝不认 `.part` 的长度：并发模式一开始就把 `.part` 撑到目标大小，
+ * 进度只认"标记文件"，绝不认 `.part` 的长度：并发模式一开始就把 `.part` 撑到目标大小，
  * 中断后再用长度判断"下完了"，会得到一个**全零的完整文件**（0.4.1 的 bug，模型直接坏掉）。
  * 每一段把已写字节数记在 `<part>.<起始偏移>` 里，单线程模式记在 `<part>.single` 里，
  * 全部对上了才算完成；没对上就保留标记，下次从断点继续。
@@ -105,7 +105,7 @@ object Downloader {
         chunks: Int,
         onProgress: (Long) -> Unit,
     ) = coroutineScope {
-        // 先把文件撑到目标大小，各段按偏移直接写入（⚠ 从此文件长度不代表进度）
+        // 先把文件撑到目标大小，各段按偏移直接写入（从此文件长度不代表进度）
         RandomAccessFile(part, "rw").use { if (it.length() < bytes) it.setLength(bytes) }
         val done = AtomicLong(0L)
 

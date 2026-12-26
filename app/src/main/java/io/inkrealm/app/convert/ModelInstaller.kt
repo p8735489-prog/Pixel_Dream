@@ -6,7 +6,7 @@ import java.io.InputStream
 /**
  * 转换流程里共用的小工具：取消标记，以及流上的"读满 / 跳过恰好 N 字节"。
  *
- * ⚠ [ModelInstaller.Cancelled] 故意**不是** `IOException`：下载失败和用户取消要分开报，
+ * [ModelInstaller.Cancelled] 故意**不是** `IOException`：下载失败和用户取消要分开报，
  * 取消不能被当成"下载坏了"去重试。
  */
 object ModelInstaller {

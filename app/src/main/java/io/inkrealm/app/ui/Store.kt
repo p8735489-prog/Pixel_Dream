@@ -1,5 +1,6 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
@@ -80,7 +81,7 @@ fun StorePanel(vm: MainViewModel) {
                     .toggleable(onlyRunnable, role = Role.Switch) { onlyRunnable = it },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(tr("只看本机能跑的"), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Text(tr("仅显示兼容模型"), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 ThemedSwitch(onlyRunnable) { onlyRunnable = it }
             }
             var fromApps by remember { mutableStateOf(false) }
@@ -125,7 +126,7 @@ fun StorePanel(vm: MainViewModel) {
         }
         if (shown.isEmpty()) item {
             Text(
-                tr("没有符合条件的模型。试试关掉“只看本机能跑的”。"), Modifier.padding(top = 8.dp),
+                tr("没有符合条件的模型，可关闭“仅显示兼容模型”后重试。"), Modifier.padding(top = 8.dp),
                 style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -240,16 +241,17 @@ fun RuntimeCard(vm: MainViewModel) {
             val soc = chip.soc.ifEmpty { tr("未知") }
             when {
                 !chip.qualcomm -> Text(
-                    tr("本机芯片 {0} 不是骁龙，NPU 模型用不了，也不需要这些文件。CPU/GPU（MNN）格式的模型可以直接用。", soc),
+                    tr("本机芯片 {0} 非骁龙平台，不支持 NPU 模型，无需下载此运行库。CPU/GPU（MNN）格式模型可直接使用。", soc),
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                vm.runtimeMissing == 0L -> Text(
-                    tr("已就绪 ✅ {0} · Hexagon v{1}，共 {2}。", soc, chip.arch, formatBytes(vm.runtimeNeeded)),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                vm.runtimeMissing == 0L -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.CheckCircle, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(8.dp))
+                    Text(tr("已就绪：{0} · Hexagon v{1}，共 {2}。", soc, chip.arch, formatBytes(vm.runtimeNeeded)), style = MaterialTheme.typography.bodyMedium)
+                }
                 else -> {
                     Text(
-                        tr("NPU 模型必须先有这套文件，还缺 {0}（{1} · Hexagon v{2}，只下本机对应版本）。", formatBytes(vm.runtimeMissing), soc, chip.arch) +
+                        tr("NPU 模型依赖此运行库，尚缺 {0}（{1} · Hexagon v{2}，仅下载本机对应版本）。", formatBytes(vm.runtimeMissing), soc, chip.arch) +
                             tr("下载一次后可离线使用。DiT 模型另需约 23 MB 的 DiT 引擎，首次使用时自动下载。"),
                         style = MaterialTheme.typography.bodyMedium,
                     )
