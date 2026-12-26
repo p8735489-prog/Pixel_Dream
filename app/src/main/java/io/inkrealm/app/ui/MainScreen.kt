@@ -27,6 +27,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Color
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import io.inkrealm.app.ui.liquid.*
+import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
+import top.yukonga.miuix.kmp.basic.FloatingNavigationBarMode
+import top.yukonga.miuix.kmp.basic.NavigationItem
+import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,9 +77,17 @@ fun MainScreen(vm: MainViewModel) {
     }
 
     val motion = MaterialTheme.motionScheme
-    BoxWithConstraints(Modifier.fillMaxSize().gridPaper()) {
+    val theme = LocalThemeController.current?.state ?: ThemeState()
+    val isGlass = theme.ui == UiStyle.GLASS
+    // 两层取样源：纸面给输入框用；整个工作台给浮在上面的面板和标签栏用（玻璃不能取样自己所在的层）
+    val paperColor = MaterialTheme.colorScheme.surface
+    val paper = rememberLayerBackdrop { drawRect(paperColor); drawContent() }
+    val workbench = rememberLayerBackdrop { drawRect(paperColor); drawContent() }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         // 面板高度固定为屏幕的七成左右，永远不盖住顶部状态栏
         val sheetHeight = maxHeight * 0.68f
+        Box(Modifier.fillMaxSize().then(if (isGlass) Modifier.layerBackdrop(workbench) else Modifier)) {
+        Box(Modifier.fillMaxSize().then(if (isGlass) Modifier.layerBackdrop(paper) else Modifier).gridPaper())
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -78,8 +95,9 @@ fun MainScreen(vm: MainViewModel) {
         ) {
             TopRow(vm, open, openPicker)
             CanvasArea(vm, Modifier.weight(1f).fillMaxWidth())
-            PromptPill(vm, Modifier.widthIn(max = 640.dp).fillMaxWidth()) { tab = SettingsTab.PARAMS; sheetName = Sheet.SETTINGS.name }
-            Spacer(Modifier.height(64.dp))   // 给悬浮标签栏留位置
+            PromptPill(vm, Modifier.widthIn(max = 640.dp).fillMaxWidth(), paper.takeIf { isGlass }) { tab = SettingsTab.PARAMS; sheetName = Sheet.SETTINGS.name }
+            Spacer(Modifier.height(if (theme.ui == UiStyle.M3E) 64.dp else 80.dp))   // 给悬浮标签栏留位置
+        }
         }
 
         AnimatedVisibility(sheet != null, enter = fadeIn(), exit = fadeOut()) {
@@ -98,13 +116,16 @@ fun MainScreen(vm: MainViewModel) {
             exit = slideOutVertically(motion.fastSpatialSpec()) { it },
         ) {
             val corner = LocalThemeController.current?.state?.corner?.dp ?: 28.dp
+            val shape = RoundedCornerShape(topStart = corner, topEnd = corner)
             Surface(
-                Modifier.fillMaxWidth().height(sheetHeight),
-                shape = RoundedCornerShape(topStart = corner, topEnd = corner),
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 8.dp,
+                // 面板上文字多，玻璃底色至少 75%，保证看得清
+                Modifier.fillMaxWidth().height(sheetHeight).then(if (isGlass) Modifier.glass(workbench, theme.glass, shape, 0.75f) else Modifier),
+                shape = shape,
+                color = if (isGlass) Color.Transparent else MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                shadowElevation = if (isGlass) 0.dp else 8.dp,
             ) {
-                Column(Modifier.navigationBarsPadding().padding(bottom = 68.dp)) {
+                Column(Modifier.navigationBarsPadding().padding(bottom = if (theme.ui == UiStyle.M3E) 68.dp else 84.dp)) {
                     var dragged by remember { mutableFloatStateOf(0f) }
                     Column(
                         Modifier.fillMaxWidth().draggable(
@@ -132,7 +153,18 @@ fun MainScreen(vm: MainViewModel) {
             }
         }
 
-        FloatingTabs(sheet, Modifier.align(Alignment.BottomCenter), open)
+        val tabsModifier = Modifier.align(Alignment.BottomCenter)
+        when (theme.ui) {
+            UiStyle.M3E -> FloatingTabs(sheet, tabsModifier, open)
+            UiStyle.GLASS -> GlassTabs(sheet, tabsModifier, workbench, theme.glass, open)
+            UiStyle.MIUIX -> FloatingNavigationBar(
+                items = tabs.map { NavigationItem(it.first.title, it.second) },
+                selected = tabs.indexOfFirst { it.first == sheet },   // -1 表示没有选中
+                onClick = { open(tabs[it].first) },
+                modifier = tabsModifier,
+                mode = FloatingNavigationBarMode.IconAndText,
+            )
+        }
 
         vm.error?.let { message ->
             AlertDialog(
@@ -182,8 +214,15 @@ private fun TopRow(vm: MainViewModel, open: (Sheet) -> Unit, openPicker: () -> U
 
 /** 胶囊输入框：＋ 打开参数面板，右侧生成（带张数）。 */
 @Composable
-private fun PromptPill(vm: MainViewModel, modifier: Modifier, onMore: () -> Unit) {
-    Surface(modifier, shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+private fun PromptPill(vm: MainViewModel, modifier: Modifier, backdrop: Backdrop?, onMore: () -> Unit) {
+    val shape = MaterialTheme.shapes.extraLarge
+    val params = LocalThemeController.current?.state?.glass ?: GlassParams()
+    Surface(
+        if (backdrop != null) modifier.glass(backdrop, params, shape) else modifier,
+        shape = shape,
+        color = if (backdrop != null) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
         Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp)) {
             val color = MaterialTheme.colorScheme.onSurface
             BasicTextField(
@@ -230,6 +269,36 @@ private fun FloatingTabs(selected: Sheet?, modifier: Modifier, open: (Sheet) -> 
     }
 }
 
+private val tabs = listOf(
+    Sheet.MODEL to Icons.Outlined.Memory, Sheet.STORE to Icons.Outlined.Storefront, Sheet.SETTINGS to Icons.Outlined.Tune,
+)
+
+/** 液态玻璃标签栏：按住放大、可左右拖动、指示器带形变。 */
+@Composable
+private fun GlassTabs(selected: Sheet?, modifier: Modifier, backdrop: Backdrop, params: GlassParams, open: (Sheet) -> Unit) {
+    val index = tabs.indexOfFirst { it.first == selected }
+    var last by remember { mutableIntStateOf(0) }
+    if (index >= 0) last = index
+    // 组件内部只记住第一次传入的回调
+    val current by rememberUpdatedState(selected)
+    val openTab by rememberUpdatedState(open)
+    LiquidBottomTabs(
+        selectedTabIndex = remember { { last } },
+        onTabSelected = remember { { i -> if (tabs[i].first != current) openTab(tabs[i].first) } },
+        backdrop = backdrop,
+        tabsCount = tabs.size,
+        modifier = modifier.navigationBarsPadding().padding(horizontal = 32.dp, vertical = 8.dp).widthIn(max = 420.dp),
+        glass = params,
+    ) {
+        tabs.forEach { (s, icon) ->
+            LiquidBottomTab({ open(s) }) {
+                Icon(icon, null, tint = MaterialTheme.colorScheme.onSurface)
+                Text(s.title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}
+
 @Composable
 private fun ModelList(vm: MainViewModel, onPicked: () -> Unit, onStore: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
@@ -254,8 +323,15 @@ private fun ModelList(vm: MainViewModel, onPicked: () -> Unit, onStore: () -> Un
 @Composable
 private fun SettingsSheet(vm: MainViewModel, openPicker: () -> Unit, tab: SettingsTab, onTab: (SettingsTab) -> Unit) {
     Column {
-        PrimaryTabRow(selectedTabIndex = tab.ordinal, containerColor = MaterialTheme.colorScheme.surface) {
-            SettingsTab.entries.forEach { t -> Tab(t == tab, { onTab(t) }, text = { Text(t.label) }) }
+        if (LocalThemeController.current?.state?.ui == UiStyle.MIUIX) {
+            TabRowWithContour(
+                SettingsTab.entries.map { it.label }, tab.ordinal, Modifier.padding(horizontal = 12.dp),
+                onTabSelected = { onTab(SettingsTab.entries[it]) },
+            )
+        } else {
+            PrimaryTabRow(selectedTabIndex = tab.ordinal, containerColor = Color.Transparent) {
+                SettingsTab.entries.forEach { t -> Tab(t == tab, { onTab(t) }, text = { Text(t.label) }) }
+            }
         }
         AnimatedContent(tab, Modifier.weight(1f).fillMaxWidth(), label = "settingsTab", transitionSpec = {
             (fadeIn() + expandVertically()) togetherWith fadeOut()

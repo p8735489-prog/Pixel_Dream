@@ -40,7 +40,7 @@ fun ToolsPanel(vm: MainViewModel) {
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("启用", Modifier.weight(1f))
-                Switch(vm.ultrafix, { vm.ultrafix = it }, enabled = vm.image != null && !vm.busy)
+                ThemedSwitch(vm.ultrafix, vm.image != null && !vm.busy) { vm.ultrafix = it }
             }
         }
         ToolCard("变体种子") {
@@ -53,7 +53,7 @@ fun ToolsPanel(vm: MainViewModel) {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
             Text("强度 ${(vm.subseedStrength * 100).roundToInt()}%", style = MaterialTheme.typography.bodySmall)
-            Slider(vm.subseedStrength, { vm.subseedStrength = it }, valueRange = 0f..1f)
+            ThemedSlider(vm.subseedStrength, { vm.subseedStrength = it }, 0f..1f)
         }
         val type = vm.model?.type
         val ratios = type?.let { aspectRatiosFor(it) }.orEmpty()
@@ -82,14 +82,14 @@ private fun InpaintCard(vm: MainViewModel) {
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("在画布上涂遮罩", Modifier.weight(1f))
-            Switch(vm.maskMode, { vm.maskMode = it }, enabled = vm.image != null && !vm.busy)
+            ThemedSwitch(vm.maskMode, vm.image != null && !vm.busy) { vm.maskMode = it }
         }
         if (vm.maskMode) {
             Text("笔刷 ${vm.brushSize.roundToInt()}", style = MaterialTheme.typography.bodySmall)
-            Slider(vm.brushSize, { vm.brushSize = it }, valueRange = 6f..96f)
+            ThemedSlider(vm.brushSize, { vm.brushSize = it }, 6f..96f)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("橡皮擦", Modifier.weight(1f))
-                Switch(vm.eraser, { vm.eraser = it })
+                ThemedSwitch(vm.eraser) { vm.eraser = it }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = vm::invertMask) { Text("反选") }

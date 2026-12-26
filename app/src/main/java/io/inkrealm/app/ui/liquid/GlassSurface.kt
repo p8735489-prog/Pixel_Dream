@@ -1,0 +1,28 @@
+package io.inkrealm.app.ui.liquid
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
+
+/** 把一块区域画成液态玻璃。折射需要 Android 13+，更低版本由库自动只保留模糊。 */
+@Composable
+fun Modifier.glass(backdrop: Backdrop, params: GlassParams, shape: Shape, minOpacity: Float = 0f): Modifier {
+    val tint = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = params.opacity.coerceAtLeast(minOpacity))
+    return drawBackdrop(
+        backdrop = backdrop,
+        shape = { shape },
+        effects = {
+            vibrancy()
+            blur(params.blur.dp.toPx())
+            lens(params.refractionHeight.dp.toPx(), params.refractionAmount.dp.toPx(), chromaticAberration = params.dispersion)
+        },
+        onDrawSurface = { drawRect(tint) },
+    )
+}
