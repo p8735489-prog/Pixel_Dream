@@ -1,5 +1,13 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
+
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material.icons.outlined.Close
@@ -100,7 +108,7 @@ fun MainScreen(vm: MainViewModel) {
     var menu by remember { mutableStateOf(false) }
     BackHandler(enabled = menu) { menu = false }
     val barSpace = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
-        when (theme.ui) { UiStyle.M3E -> 72.dp; UiStyle.GLASS -> 88.dp }
+        when (theme.ui) { UiStyle.M3E -> 88.dp; UiStyle.GLASS -> 88.dp }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // 面板高度固定为屏幕的七成左右，永远不盖住顶部状态栏
         val sheetHeight = maxHeight * 0.68f
@@ -117,7 +125,7 @@ fun MainScreen(vm: MainViewModel) {
             }
             if (isGlass) IosPromptBar(vm, paper) { tab = SettingsTab.PARAMS; sheetName = Sheet.SETTINGS.name }
             else PromptPill(vm, Modifier.padding(horizontal = 12.dp).widthIn(max = 640.dp).fillMaxWidth(), paper.takeIf { isGlass }) { tab = SettingsTab.PARAMS; sheetName = Sheet.SETTINGS.name }
-            Spacer(Modifier.height(if (theme.ui == UiStyle.M3E) 64.dp else 80.dp))   // 给悬浮标签栏留位置
+            Spacer(Modifier.height(80.dp))   // 给悬浮标签栏留位置
         }
         }
 
@@ -141,7 +149,7 @@ fun MainScreen(vm: MainViewModel) {
             Box(if (isGlass) Modifier.layerBackdrop(sheetLayer) else Modifier) {
             Surface(
                 // 面板上文字多，玻璃底色至少 75%，保证看得清
-                Modifier.fillMaxWidth().height(sheetHeight).then(if (isGlass) Modifier.glass(workbench, theme.glass, shape, 0.6f, edge = false) else Modifier),
+                Modifier.fillMaxWidth().height(sheetHeight).then(if (isGlass) Modifier.glass(workbench, theme.glass, shape, 0.85f, edge = false) else Modifier),
                 shape = shape,
                 color = if (isGlass) Color.Transparent else MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface,
@@ -173,7 +181,7 @@ fun MainScreen(vm: MainViewModel) {
                         LocalBarPadding provides PaddingValues(bottom = barSpace),
                         LocalGlassBackdrop provides workbench.takeIf { isGlass },
                     ) {
-                    Box(Modifier.weight(1f).fillMaxWidth().fadeTop()) {
+                    Box(Modifier.weight(1f).fillMaxWidth().then(if (last == Sheet.SETTINGS) Modifier else Modifier.fadeTop())) {
                         when (last) {
                             Sheet.MODEL -> ModelList(vm, onPicked = close) { sheetName = Sheet.STORE.name }
                             Sheet.STORE -> PanelContent(Panel.STORE, vm)
@@ -234,13 +242,13 @@ private fun TopRow(vm: MainViewModel, open: (Sheet) -> Unit, backdrop: Backdrop?
         val ios = uiStyle() == UiStyle.GLASS
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (ios) {
-                GlassCard(color = MaterialTheme.colorScheme.surface, shape = CircleShape) {
+                GlassCard(color = MaterialTheme.colorScheme.surface, shape = CircleShape, floating = true) {
                     IconButton(onClick = onMenu, modifier = Modifier.size(48.dp)) { AppIcon(IconKey.MORE, tr("更多")) }
                 }
                 Spacer(Modifier.width(8.dp))
             }
             Box(Modifier.weight(1f), contentAlignment = if (ios) Alignment.Center else Alignment.CenterStart) {
-                GlassCard(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(50)) {
+                GlassCard(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(50), floating = true) {
                     Row(
                         Modifier.clickable { open(Sheet.MODEL) }.height(48.dp).padding(start = 18.dp, end = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -251,7 +259,7 @@ private fun TopRow(vm: MainViewModel, open: (Sheet) -> Unit, backdrop: Backdrop?
                 }
             }
             Spacer(Modifier.width(8.dp))
-            GlassCard(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(50)) {
+            GlassCard(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(50), floating = true) {
                 Row(Modifier.height(48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { open(Sheet.GALLERY) }) { AppIcon(IconKey.GALLERY, tr("图库")) }
                     IconButton(onClick = { open(Sheet.TOOLS) }) { AppIcon(IconKey.TOOLS, tr("工具")) }
@@ -343,27 +351,37 @@ private fun IosPromptBar(vm: MainViewModel, backdrop: Backdrop, onMore: () -> Un
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun FloatingTabs(selected: Sheet?, modifier: Modifier, open: (Sheet) -> Unit) {
     Surface(
-        modifier.navigationBarsPadding().padding(bottom = 8.dp),
-        shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        modifier.navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 8.dp).widthIn(max = 420.dp),
+        shape = RoundedCornerShape(32.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
         shadowElevation = 6.dp,
     ) {
-        Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf(Sheet.MODEL, Sheet.STORE, Sheet.SETTINGS).forEach { s ->
+        ShortNavigationBar(containerColor = Color.Transparent, windowInsets = WindowInsets(0.dp)) {
+            tabs.forEach { (s, icon) ->
                 val on = s == selected
-                Surface(
+                ShortNavigationBarItem(
+                    selected = on,
                     onClick = { open(s) },
-                    shape = RoundedCornerShape(50),
-                    color = if (on) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
-                ) {
-                    Text(tr(s.title), Modifier.padding(horizontal = 24.dp, vertical = 12.dp), style = MaterialTheme.typography.labelLarge)
-                }
+                    icon = {
+                        Crossfade(on, label = "tabIcon") { filled ->
+                            Icon(if (filled) filledTab(s) else icon, null)
+                        }
+                    },
+                    label = { Text(tr(s.title)) },
+                )
             }
         }
     }
+}
+
+private fun filledTab(s: Sheet) = when (s) {
+    Sheet.MODEL -> Icons.Filled.Memory
+    Sheet.STORE -> Icons.Filled.Storefront
+    else -> Icons.Filled.Tune
 }
 
 private val tabs = listOf(
@@ -455,7 +473,7 @@ private fun SettingsSheet(vm: MainViewModel, openPicker: () -> Unit, tab: Settin
                 SettingsTab.entries.forEach { t -> Tab(t == tab, { onTab(t) }, text = { Text(tr(t.label)) }) }
             }
         }
-        AnimatedContent(tab, Modifier.weight(1f).fillMaxWidth(), label = "settingsTab", transitionSpec = {
+        AnimatedContent(tab, Modifier.padding(top = 4.dp).weight(1f).fillMaxWidth().fadeTop(), label = "settingsTab", transitionSpec = {
             (fadeIn() + expandVertically()) togetherWith fadeOut()
         }) { t ->
             when (t) {

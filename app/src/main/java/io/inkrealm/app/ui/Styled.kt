@@ -1,5 +1,7 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.foundation.border
+
 import androidx.compose.ui.graphics.Shape
 
 import androidx.compose.foundation.background
@@ -104,16 +106,24 @@ fun GlassCard(
     color: Color = MaterialTheme.colorScheme.surfaceContainer,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     shape: Shape = MaterialTheme.shapes.large,
+    floating: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val backdrop = LocalGlassBackdrop.current
     if (uiStyle() == UiStyle.GLASS && backdrop != null) {
         val params = LocalThemeController.current?.state?.glass ?: GlassParams()
+        // 只有悬浮按键投影、带 Q 弹；列表里的卡片用细描边
+        val jelly = if (floating) io.inkrealm.app.ui.liquid.rememberJelly() else null
+        val base = modifier.glass(backdrop, params, shape, color = color, shadow = floating, layer = jelly?.second)
         CompositionLocalProvider(LocalContentColor provides contentColor) {
-            Column(modifier.glass(backdrop, params, shape, color = color), content = content)
+            Column(
+                if (jelly != null) base.then(jelly.first.modifier).then(jelly.first.gestureModifier)
+                else base.border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), shape),
+                content = content,
+            )
         }
     } else {
-        Surface(modifier, shape = shape, color = color, contentColor = contentColor, shadowElevation = 2.dp) {
+        Surface(modifier, shape = shape, color = color, contentColor = contentColor, shadowElevation = if (floating) 2.dp else 0.dp) {
             Column(content = content)
         }
     }
