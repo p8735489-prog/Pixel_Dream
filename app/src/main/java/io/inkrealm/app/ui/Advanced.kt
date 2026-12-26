@@ -29,7 +29,7 @@ import io.inkrealm.app.core.formatBytes
 import io.inkrealm.app.engine.RunPrefs
 import kotlin.math.roundToInt
 
-const val APP_VERSION = "0.17.0"
+const val APP_VERSION = "0.18.0"
 
 /** 高级设置：内存、预览、保存、运行库、存储、日志。 */
 @Composable
@@ -91,6 +91,11 @@ fun AdvancedPanel(vm: MainViewModel) {
         AdvSection(tr("诊断")) {
             Text(tr("生成失败时，把引擎日志发给开发者能最快定位问题。"), style = MaterialTheme.typography.bodySmall)
             AppOutlinedButton(onClick = { showLog = true }) { Text(tr("查看引擎日志")) }
+            val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+                if (uri != null) vm.exportLog(uri)
+            }
+            AppOutlinedButton(onClick = { exporter.launch("pixeldream-log.txt") }) { Text(tr("导出日志")) }
+            AppOutlinedButton(onClick = vm::shareLog) { Text(tr("分享日志")) }
             AppOutlinedButton(onClick = vm::resetParams, enabled = vm.model != null) { Text(tr("恢复当前模型的默认参数")) }
         }
         AdvSection(tr("关于")) {

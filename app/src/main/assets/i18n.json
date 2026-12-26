@@ -1948,5 +1948,125 @@
 "Let inspiration place the first pixel",
 "ひらめきを最初の一ピクセルに",
 "영감의 첫 픽셀을 찍어 보세요"
+],
+"分享日志": [
+"分享日誌",
+"Share log",
+"ログを共有",
+"로그 공유"
+],
+"分享失败": [
+"分享失敗",
+"Share failed",
+"共有できませんでした",
+"공유 실패"
+],
+"导出日志": [
+"匯出日誌",
+"Export log",
+"ログを書き出す",
+"로그 내보내기"
+],
+"日志已导出": [
+"日誌已匯出",
+"Log exported",
+"ログを書き出しました",
+"로그를 내보냈습니다"
+],
+"已导入 {0} 个模型": [
+"已匯入 {0} 個模型",
+"Imported {0} models",
+"{0} 個のモデルを読み込みました",
+"모델 {0}개를 가져왔습니다"
+],
+"请先授予“所有文件访问”权限，返回后再扫描": [
+"請先授予「所有檔案存取」權限，返回後再掃描",
+"Grant all-files access first, then scan again",
+"「すべてのファイルへのアクセス」を許可してから再スキャンしてください",
+"먼저 모든 파일 접근 권한을 허용한 뒤 다시 검색하세요"
+],
+"系统禁止读取其他应用的 Android/data 目录。请用文件管理器把 models 文件夹复制到 Download，再选“自定义”填入新路径。": [
+"系統禁止讀取其他應用程式的 Android/data 目錄。請用檔案管理器將 models 資料夾複製到 Download，再選「自訂」填入新路徑。",
+"Android blocks reading another app's Android/data folder. Copy the models folder to Download with a file manager, then choose Custom and enter that path.",
+"Android は他のアプリの Android/data を読み取れません。ファイルマネージャーで models を Download にコピーし、「カスタム」でそのパスを入力してください。",
+"Android는 다른 앱의 Android/data 읽기를 막습니다. 파일 관리자로 models 폴더를 Download에 복사한 뒤 '직접 입력'에서 경로를 입력하세요."
+],
+"读不到这个目录": [
+"讀不到這個目錄",
+"Cannot read this folder",
+"このフォルダーを読み取れません",
+"이 폴더를 읽을 수 없습니다"
+],
+"目录里没有模型": [
+"目錄裡沒有模型",
+"No models in this folder",
+"フォルダーにモデルがありません",
+"폴더에 모델이 없습니다"
+],
+"从其他应用导入": [
+"從其他應用程式匯入",
+"Import from another app",
+"他のアプリから読み込む",
+"다른 앱에서 가져오기"
+],
+"自定义": [
+"自訂",
+"Custom",
+"カスタム",
+"직접 입력"
+],
+"扫描": [
+"掃描",
+"Scan",
+"スキャン",
+"검색"
+],
+"不支持": [
+"不支援",
+"Unsupported",
+"非対応",
+"지원 안 함"
+],
+"支持": [
+"支援",
+"Supported",
+"対応",
+"지원"
+],
+"导入 {0} 个": [
+"匯入 {0} 個",
+"Import {0}",
+"{0} 件を読み込む",
+"{0}개 가져오기"
+],
+"下载设置": [
+"下載設定",
+"Downloads",
+"ダウンロード設定",
+"다운로드 설정"
+],
+"按所在地区选择下载源，并设定下载线程": [
+"依所在地區選擇下載來源，並設定下載執行緒",
+"Pick a download source for your region and set the thread count",
+"地域に合わせてダウンロード元とスレッド数を選びます",
+"지역에 맞는 다운로드 소스와 스레드 수를 선택하세요"
+],
+"中国大陆 · hf-mirror.com 镜像": [
+"中國大陸 · hf-mirror.com 鏡像",
+"Mainland China · hf-mirror.com",
+"中国本土 · hf-mirror.com",
+"중국 본토 · hf-mirror.com"
+],
+"其他地区 · huggingface.co 官方": [
+"其他地區 · huggingface.co 官方",
+"Elsewhere · huggingface.co",
+"その他の地域 · huggingface.co",
+"그 외 지역 · huggingface.co"
+],
+"下载线程": [
+"下載執行緒",
+"Download threads",
+"ダウンロードスレッド",
+"다운로드 스레드"
 ]
 }

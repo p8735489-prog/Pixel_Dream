@@ -1,5 +1,7 @@
 package io.inkrealm.app.ui
 
+import io.inkrealm.app.engine.FoundModel
+
 import io.inkrealm.app.engine.DownloadTier
 
 import io.inkrealm.app.i18n.tr
@@ -286,6 +288,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         model?.let(::loadParams)
     }
 
+    val mirrorChosen get() = prefs.contains("mirror")
+
     fun updateMirror(on: Boolean) {
         mirror = on
         Downloader.mirror = on
@@ -474,6 +478,62 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun engineLog(): String = backend.logTail().joinToString("\n").ifEmpty { tr("引擎还没有运行过") }
+
+    /** 诊断报告：版本、机型、当前参数、最后一次错误和引擎日志。 */
+    fun report(): String = buildString {
+        appendLine("Pixel Dream $APP_VERSION")
+        appendLine("${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} / Android ${android.os.Build.VERSION.RELEASE}")
+        appendLine("SoC ${chip.soc} v${chip.arch} / RAM ${ramBytes / 1_000_000_000L} GB")
+        appendLine("model ${model?.id} (${model?.type?.flag}) ${size.first}x${size.second} steps=$steps cfg=$cfg sampler=$sampler")
+        appendLine("error: ${error ?: "-"}")
+        appendLine("---- engine log ----")
+        appendLine(engineLog())
+    }
+
+    fun shareLog() {
+        val app = getApplication<Application>()
+        runCatching {
+            val file = File(app.cacheDir, "logs/pixeldream-log.txt").apply { parentFile?.mkdirs(); writeText(report()) }
+            val uri = androidx.core.content.FileProvider.getUriForFile(app, app.packageName + ".files", file)
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            send.clipData = android.content.ClipData.newRawUri("", uri)
+            app.startActivity(Intent.createChooser(send, tr("分享日志")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.onFailure { error = tr("分享失败") }
+    }
+
+    fun exportLog(uri: Uri) {
+        val text = report()
+        viewModelScope.launch(Dispatchers.IO) {
+            val ok = runCatching { getApplication<Application>().contentResolver.openOutputStream(uri)!!.use { it.write(text.toByteArray()) } }.isSuccess
+            withContext(Dispatchers.Main) { error = if (ok) tr("日志已导出") else tr("保存失败") }
+        }
+    }
+
+    /** 从别的应用的模型目录复制进来。 */
+    fun scanModels(path: String, onDone: (List<FoundModel>?) -> Unit) {
+        viewModelScope.launch { onDone(withContext(Dispatchers.IO) { store.scan(File(path.trim())) }) }
+    }
+
+    fun importFolders(found: List<FoundModel>) {
+        if (downloadingId != null) return
+        downloadingId = "import"
+        keepAlive()
+        viewModelScope.launch {
+            try {
+                found.forEach { store.importFolder(it) }
+                error = tr("已导入 {0} 个模型", found.size)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = e.message ?: tr("导入失败")
+            } finally {
+                refreshModels()
+                downloadingId = null
+                keepAlive()
+            }
+        }
+    }
 
     fun cancelDownload() {
         downloadJob?.cancel()

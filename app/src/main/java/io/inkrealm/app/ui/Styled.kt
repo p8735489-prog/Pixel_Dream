@@ -68,14 +68,17 @@ fun ThemedCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
  * 提示弹窗。液态玻璃风格画在当前窗口里（系统 Dialog 是另一个窗口，取不到背景）。
  */
 @Composable
-fun AppNotice(message: String, backdrop: Backdrop?, onDismiss: () -> Unit) {
+fun AppNotice(message: String, backdrop: Backdrop?, onShareLog: (() -> Unit)? = null, onDismiss: () -> Unit) {
     val style = uiStyle()
     val body: @Composable ColumnScope.() -> Unit = {
         Text(tr("提示"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.height(8.dp))
         Text(message, color = MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.height(16.dp))
-        ThemedButton(tr("知道了"), onDismiss, Modifier.align(Alignment.End))
+        Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            onShareLog?.let { ThemedButton(tr("分享日志"), it, primary = false) }
+            ThemedButton(tr("知道了"), onDismiss)
+        }
     }
     when {
         style == UiStyle.GLASS && backdrop != null -> Box(
@@ -95,6 +98,7 @@ fun AppNotice(message: String, backdrop: Backdrop?, onDismiss: () -> Unit) {
             title = { Text(tr("提示")) },
             text = { Text(message) },
             confirmButton = { TextButton(onClick = onDismiss) { Text(tr("知道了")) } },
+            dismissButton = onShareLog?.let { share -> { TextButton(onClick = share) { Text(tr("分享日志")) } } },
         )
     }
 }
