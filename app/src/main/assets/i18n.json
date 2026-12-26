@@ -1840,5 +1840,59 @@
 "Language",
 "言語",
 "언어"
+],
+"创作": [
+"創作",
+"Create",
+"作成",
+"만들기"
+],
+"返回": [
+"返回",
+"Back",
+"戻る",
+"뒤로"
+],
+"欢迎使用\nPixel Dream": [
+"歡迎使用\nPixel Dream",
+"Welcome to\nPixel Dream",
+"Pixel Dream へ\nようこそ",
+"Pixel Dream에\n오신 것을 환영합니다"
+],
+"开源的端侧 AI 影像创作工具 · 本地推理，数据不离开设备": [
+"開源的端側 AI 影像創作工具 · 本地推理，資料不離開裝置",
+"An open-source on-device AI imaging studio · Local inference, your data stays put",
+"オープンソースの端末内 AI 制作ツール · ローカル推論、データは端末から出ません",
+"오픈 소스 온디바이스 AI 창작 도구 · 로컬 추론, 데이터는 기기를 벗어나지 않습니다"
+],
+"默认跟随系统语言": [
+"預設跟隨系統語言",
+"Follows the system language by default",
+"標準ではシステム言語に従います",
+"기본적으로 시스템 언어를 따릅니다"
+],
+"NPU 推理所需的前置组件": [
+"NPU 推理所需的前置元件",
+"Components required for NPU inference",
+"NPU 推論に必要なコンポーネント",
+"NPU 추론에 필요한 구성 요소"
+],
+"支持后台下载，亦可稍后在商店中获取。": [
+"支援後臺下載，亦可稍後在商店中獲取。",
+"Downloads in the background; also available later in the store.",
+"バックグラウンドで取得できます。後からストアでも入手可能です。",
+"백그라운드 다운로드를 지원하며 나중에 상점에서도 받을 수 있습니다."
+],
+"配置完成\n欢迎使用": [
+"配置完成\n歡迎使用",
+"Setup complete\nWelcome",
+"設定完了\nようこそ",
+"설정 완료\n환영합니다"
+],
+"从商店获取首个模型，开启创作": [
+"從商店獲取首個模型，開啟創作",
+"Get your first model from the store and start creating",
+"ストアで最初のモデルを入手して、制作を始めましょう",
+"상점에서 첫 모델을 받아 창작을 시작하세요"
 ]
 }

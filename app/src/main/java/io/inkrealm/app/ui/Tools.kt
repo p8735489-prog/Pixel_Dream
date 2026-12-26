@@ -63,7 +63,7 @@ fun ToolsPanel(vm: MainViewModel) {
                 Text(tr("SDXL / Anima 的图固定在 1024 画布上渲染，非 1:1 时引擎会重绘中间一块再裁掉。"), style = MaterialTheme.typography.bodySmall)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ratios.forEach { (label, value) ->
-                        FilterChip(vm.aspectRatio == value, { vm.aspectRatio = value }, label = { Text(label) })
+                        AppFilterChip(vm.aspectRatio == value, { vm.aspectRatio = value }, label = { Text(label) })
                     }
                 }
                 val (w, h) = aspectSize(vm.aspectRatio)
@@ -93,8 +93,8 @@ private fun InpaintCard(vm: MainViewModel) {
                 ThemedSwitch(vm.eraser) { vm.eraser = it }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = vm::invertMask) { Text(tr("反选")) }
-                OutlinedButton(onClick = vm::clearMask) { Text(tr("清空遮罩")) }
+                AppOutlinedButton(onClick = vm::invertMask) { Text(tr("反选")) }
+                AppOutlinedButton(onClick = vm::clearMask) { Text(tr("清空遮罩")) }
             }
         }
     }
@@ -112,7 +112,7 @@ private fun OutpaintCard(vm: MainViewModel) {
         EdgeSlider(tr("右"), right) { right = it }
         EdgeSlider(tr("上"), top) { top = it }
         EdgeSlider(tr("下"), bottom) { bottom = it }
-        Button(
+        AppButton(
             onClick = { vm.outpaint(left, top, right, bottom) },
             enabled = vm.image != null && !vm.busy && left + top + right + bottom > 0,
         ) { Text(tr("应用扩图")) }
@@ -123,9 +123,9 @@ private fun OutpaintCard(vm: MainViewModel) {
 private fun EdgeSlider(label: String, value: Int, onChange: (Int) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("$label $value", Modifier.width(64.dp), style = MaterialTheme.typography.bodySmall)
-        Slider(
+        ThemedSlider(
             value.toFloat(), { onChange((it / 8).roundToInt() * 8) },
-            valueRange = 0f..512f, modifier = Modifier.weight(1f),
+            range = 0f..512f, modifier = Modifier.weight(1f),
         )
     }
 }
@@ -145,7 +145,7 @@ private fun UpscaleCard(vm: MainViewModel) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(spec?.label ?: id, Modifier.weight(1f))
                     RadioButton(vm.upscalerId == id, { vm.upscalerId = id })
-                    TextButton(onClick = { vm.deleteUpscaler(id) }, enabled = !vm.busy) { Text(tr("删除")) }
+                    AppTextButton(onClick = { vm.deleteUpscaler(id) }, enabled = !vm.busy) { Text(tr("删除")) }
                 }
                 spec?.about?.let { Text(tr(it), style = MaterialTheme.typography.bodySmall) }
             }
@@ -163,7 +163,7 @@ private fun UpscaleCard(vm: MainViewModel) {
                     )
                 }
                 if (!installed) {
-                    TextButton(
+                    AppTextButton(
                         onClick = { vm.downloadUpscaler(spec) },
                         enabled = build != null && vm.downloadingId == null,
                     ) { Text(if (vm.downloadingId == spec.id) tr("下载中…") else tr("下载")) }
@@ -171,11 +171,11 @@ private fun UpscaleCard(vm: MainViewModel) {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
+            AppOutlinedButton(
                 onClick = { importer.launch(arrayOf("*/*")) },
                 enabled = vm.downloadingId == null,
             ) { Text(tr("导入 .bin / .pth")) }
-            Button(
+            AppButton(
                 onClick = { if (vm.upscaling) vm.stopUpscaling() else vm.upscale() },
                 enabled = vm.image != null && vm.upscalerId != null && (!vm.busy || vm.upscaling),
             ) { Text(if (vm.upscaling) tr("停止") else tr("开始超分")) }

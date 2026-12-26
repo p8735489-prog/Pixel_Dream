@@ -101,7 +101,7 @@ private fun Picker(current: String, options: List<Pair<String, () -> Unit>>) {
                 )
             }
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        AppDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { (label, action) ->
                 DropdownMenuItem(text = { Text(label) }, onClick = { open = false; action() })
             }
@@ -152,7 +152,7 @@ private fun SettingsPanel(vm: MainViewModel) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(tr("使用 GPU（OpenCL）"), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                    Switch(vm.useGpu, null)
+                    ThemedSwitch(vm.useGpu) { vm.useGpu = it }
                 }
             }
         }
@@ -264,6 +264,6 @@ private fun LoraSection(vm: MainViewModel) {
                 }
             }
         }
-        FilledTonalButton(onClick = { pick.launch(arrayOf("*/*")) }) { Text(tr("导入 LoRA（.safetensors）")) }
+        AppTonalButton(onClick = { pick.launch(arrayOf("*/*")) }) { Text(tr("导入 LoRA（.safetensors）")) }
     }
 }
