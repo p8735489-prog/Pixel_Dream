@@ -77,7 +77,7 @@ fun AppNotice(message: String, backdrop: Backdrop?, onShareLog: (() -> Unit)? = 
         Spacer(Modifier.height(16.dp))
         Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             onShareLog?.let { ThemedButton(tr("分享日志"), it, primary = false) }
-            ThemedButton(tr("知道了"), onDismiss)
+            ThemedButton(tr("确认"), onDismiss)
         }
     }
     when {
@@ -97,7 +97,7 @@ fun AppNotice(message: String, backdrop: Backdrop?, onShareLog: (() -> Unit)? = 
             onDismissRequest = onDismiss,
             title = { Text(tr("提示")) },
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = onDismiss) { Text(tr("知道了")) } },
+            confirmButton = { TextButton(onClick = onDismiss) { Text(tr("确认")) } },
             dismissButton = onShareLog?.let { share -> { TextButton(onClick = share) { Text(tr("分享日志")) } } },
         )
     }
@@ -127,7 +127,7 @@ fun GlassCard(
             )
         }
     } else {
-        Surface(modifier, shape = shape, color = color, contentColor = contentColor, shadowElevation = if (floating) 2.dp else 0.dp) {
+        Surface(modifier, shape = shape, color = color, contentColor = contentColor, shadowElevation = if (floating) 6.dp else 0.dp) {
             Column(content = content)
         }
     }

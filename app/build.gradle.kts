@@ -12,8 +12,8 @@ android {
         applicationId = "io.inkrealm.app"
         minSdk = 31          // Build.SOC_MODEL 从 Android 12 开始提供
         targetSdk = 35
-        versionCode = 31
-        versionName = "0.18.0"
+        versionCode = 32
+        versionName = "0.19.0"
         ndk { abiFilters += "arm64-v8a" }
     }
     // 签名：密钥库绝不进仓库，只从环境变量（CI 里来自 GitHub Secrets）读取。
@@ -43,7 +43,7 @@ android {
         // M3 Expressive 的 API（MotionScheme、波浪进度条等）目前都标记为实验性，统一在这里声明使用
         freeCompilerArgs += listOf("-opt-in=androidx.compose.material3.ExperimentalMaterial3ExpressiveApi")
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; aidl = true }
     // 引擎是伪装成 .so 的可执行文件，必须解压到 nativeLibraryDir 才能运行
     packaging { jniLibs { useLegacyPackaging = true } }
     // 核心测试跑在 JVM 上：android.jar 里的方法（org.json 等）直接调用会抛"not mocked"
@@ -67,5 +67,7 @@ dependencies {
     implementation("com.materialkolor:material-kolor:4.0.4")   // 从种子色生成 M3 配色
     implementation("io.github.kyant0:backdrop:1.0.0")   // 液态玻璃
     implementation("io.github.kyant0:capsule:2.1.1")
+    implementation("dev.rikka.shizuku:api:13.1.5")      // ADB 权限（读取其他应用模型、后台常驻、游戏模式）
+    implementation("dev.rikka.shizuku:provider:13.1.5")
     testImplementation("org.json:json:20240303")   // 单测里 android.jar 的 org.json 只是空壳
 }

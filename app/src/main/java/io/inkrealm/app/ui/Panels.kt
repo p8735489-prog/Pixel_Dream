@@ -170,9 +170,9 @@ private fun HistoryPanel(vm: MainViewModel) {
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Icon(Icons.Outlined.Collections, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
-                    Text(tr("还没有作品"), style = MaterialTheme.typography.titleMedium)
+                    Text(tr("暂无作品"), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        tr("回到「绘画」页写好提示词，点生成，作品会出现在这里"),
+                        tr("生成的作品将显示在此处"),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -246,7 +246,7 @@ private fun LoraSection(vm: MainViewModel) {
     Section("LoRA") {
         if (vm.userLoras.isEmpty()) {
             Text(
-                tr("还没有导入 LoRA。需与当前模型同一家族训练，否则效果不对。"),
+                tr("尚未导入 LoRA。LoRA 须与当前模型属于同一家族。"),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

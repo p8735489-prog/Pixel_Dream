@@ -1,5 +1,7 @@
 package io.inkrealm.app.ui
 
+import io.inkrealm.app.engine.ShizukuAccess
+
 import io.inkrealm.app.engine.DownloadTier
 
 import io.inkrealm.app.i18n.tr
@@ -29,7 +31,7 @@ import io.inkrealm.app.core.formatBytes
 import io.inkrealm.app.engine.RunPrefs
 import kotlin.math.roundToInt
 
-const val APP_VERSION = "0.18.0"
+const val APP_VERSION = "0.19.0"
 
 /** 高级设置：内存、预览、保存、运行库、存储、日志。 */
 @Composable
@@ -45,25 +47,25 @@ fun AdvancedPanel(vm: MainViewModel) {
         RuntimeCard(vm)
 
         AdvSection(tr("内存模式")) {
-            Text(tr("手机内存吃紧时，SDXL 可以分段加载，更稳但更慢。Anima 始终分段。"), style = MaterialTheme.typography.bodySmall)
+            Text(tr("内存不足时，SDXL 可分段加载，稳定性更高但速度较慢。Anima 固定分段加载。"), style = MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("auto" to tr("自动"), "on" to tr("强制省内存"), "off" to tr("不省内存")).forEach { (value, label) ->
+                listOf("auto" to tr("自动"), "on" to tr("分段加载"), "off" to tr("常规加载")).forEach { (value, label) ->
                     AppFilterChip(vm.lowRamMode == value, { vm.updateLowRam(value) }, label = { Text(label) }, enabled = !vm.busy)
                 }
             }
         }
         RunOnSection(vm)
         AdvSection(tr("生成")) {
-            SwitchRow(tr("实时预览"), tr("边画边看中间图，会略慢"), vm.livePreview) { vm.livePreview = it }
+            SwitchRow(tr("实时预览"), tr("生成过程中显示中间结果，速度略有下降"), vm.livePreview) { vm.livePreview = it }
             if (vm.livePreview) {
                 Text(tr("每 {0} 步刷新一次预览", vm.previewStride), style = MaterialTheme.typography.bodySmall)
                 ThemedSlider(vm.previewStride.toFloat(), { vm.updateStride(it.roundToInt()) }, 1f..5f)
             }
             SwitchRow(tr("自动保存到相册"), tr("每张生成完立即存入 Pictures/Pixel Dream"), vm.autoSave, vm::updateAutoSave)
-            SwitchRow(tr("生成后释放引擎内存"), tr("省内存，但下次生成要重新加载模型"), vm.unloadAfter, vm::updateUnload)
+            SwitchRow(tr("生成后释放引擎内存"), tr("节省内存，下次生成时需重新加载模型"), vm.unloadAfter, vm::updateUnload)
         }
         AdvSection(tr("网络")) {
-            SwitchRow(tr("使用 hf-mirror.com 镜像"), tr("国内下载模型更快"), vm.mirror, vm::updateMirror)
+            SwitchRow(tr("使用 hf-mirror.com 镜像"), tr("提升中国大陆地区下载速度"), vm.mirror, vm::updateMirror)
             Text(tr("下载线程（所有下载统一使用，下次下载生效）"), style = MaterialTheme.typography.bodyMedium)
             DownloadTier.entries.forEach { tier ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -73,8 +75,10 @@ fun AdvancedPanel(vm: MainViewModel) {
                     }
                 }
             }
-            Text(tr("灰色档位本机不开放。线程越多不一定越快，服务器可能限流。"), style = MaterialTheme.typography.bodySmall)
+            Text(tr("灰色档位在本机不可用。线程数过高可能触发服务器限流。"), style = MaterialTheme.typography.bodySmall)
         }
+        ShizukuSection()
+        ApiSection(vm)
         AdvSection(tr("存储")) {
             val s = vm.storage
             Text(
@@ -89,7 +93,7 @@ fun AdvancedPanel(vm: MainViewModel) {
             }
         }
         AdvSection(tr("诊断")) {
-            Text(tr("生成失败时，把引擎日志发给开发者能最快定位问题。"), style = MaterialTheme.typography.bodySmall)
+            Text(tr("生成失败时，提供引擎日志有助于定位问题。"), style = MaterialTheme.typography.bodySmall)
             AppOutlinedButton(onClick = { showLog = true }) { Text(tr("查看引擎日志")) }
             val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
                 if (uri != null) vm.exportLog(uri)
@@ -130,6 +134,54 @@ fun AdvancedPanel(vm: MainViewModel) {
             confirmButton = { AppTextButton(onClick = { vm.clearHistory(); confirmClear = false }) { Text(tr("清空")) } },
             dismissButton = { AppTextButton(onClick = { confirmClear = false }) { Text(tr("取消")) } },
         )
+    }
+}
+
+@Composable
+private fun ShizukuSection() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var granted by remember { mutableStateOf(ShizukuAccess.granted()) }
+    var output by remember { mutableStateOf("") }
+    DisposableEffect(Unit) {
+        val listener = rikka.shizuku.Shizuku.OnRequestPermissionResultListener { _, _ -> granted = ShizukuAccess.granted() }
+        rikka.shizuku.Shizuku.addRequestPermissionResultListener(listener)
+        onDispose { rikka.shizuku.Shizuku.removeRequestPermissionResultListener(listener) }
+    }
+    fun run(vararg commands: List<String>) {
+        scope.launch {
+            val shell = ShizukuAccess.connect(context)
+            output = if (shell == null) tr("Shizuku 未连接") else withContext(Dispatchers.IO) {
+                commands.joinToString("\n") { shell.run(it.toTypedArray()) }
+            }
+        }
+    }
+    val pkg = context.packageName
+    AdvSection(tr("Shizuku（ADB 权限）")) {
+        Text(tr("用途：读取其他应用私有目录中的模型与 LoRA；将本应用加入后台白名单；开启系统游戏模式。仅在点击对应功能时使用。"), style = MaterialTheme.typography.bodySmall)
+        Text(if (granted) tr("已授权") else tr("未授权"), style = MaterialTheme.typography.labelLarge)
+        if (!granted) AppTonalButton(onClick = { if (ShizukuAccess.running()) ShizukuAccess.request() else output = tr("请先安装并启动 Shizuku") }) { Text(tr("申请授权")) }
+        AppOutlinedButton(
+            onClick = { run(listOf("cmd", "deviceidle", "whitelist", "+$pkg"), listOf("cmd", "appops", "set", pkg, "RUN_ANY_IN_BACKGROUND", "allow")) },
+            enabled = granted,
+        ) { Text(tr("允许后台常驻")) }
+        AppOutlinedButton(onClick = { run(listOf("cmd", "game", "mode", "performance", pkg)) }, enabled = granted) { Text(tr("开启性能模式")) }
+        AppTextButton(onClick = { run(listOf("cmd", "game", "mode", "standard", pkg)) }, enabled = granted) { Text(tr("恢复标准模式")) }
+        Text(tr("性能模式的实际效果取决于系统厂商的实现。"), style = MaterialTheme.typography.bodySmall)
+        if (output.isNotEmpty()) Text(output, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun ApiSection(vm: MainViewModel) {
+    AdvSection(tr("后端接口")) {
+        SwitchRow(tr("在局域网上监听"), tr("端口 3737，默认关闭；监听时显示通知"), vm.apiAddress != null, vm::setApi)
+        vm.apiAddress?.let { address ->
+            SelectionContainer {
+                Text("$address\nAuthorization: Bearer ${vm.apiToken}\nGET /v1/status\nGET /v1/models\nPOST /v1/generate", fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+            }
+            Text(tr("请求须携带上述令牌。仅在可信网络中开启。"), style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 

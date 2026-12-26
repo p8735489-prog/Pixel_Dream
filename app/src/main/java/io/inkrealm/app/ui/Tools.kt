@@ -35,7 +35,7 @@ fun ToolsPanel(vm: MainViewModel) {
         UpscaleCard(vm)
         ToolCard(tr("高清修复")) {
             Text(
-                tr("把大图切成引擎支持的块分别重画再拼回去，能在不换模型的情况下放大并补细节。") +
+                tr("将大图分块重绘后拼接，可在不更换模型的情况下放大并补充细节。") +
                     tr("需要先有一张图，且不能和局部重绘同时用。"),
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -45,7 +45,7 @@ fun ToolsPanel(vm: MainViewModel) {
             }
         }
         ToolCard(tr("变体种子")) {
-            Text(tr("同一个提示词换一批“像但不一样”的图：主种子定基调，变体种子按强度混入。"), style = MaterialTheme.typography.bodySmall)
+            Text(tr("在相同提示词下生成相近变体：主种子决定基调，变体种子按强度混合。"), style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(
                 vm.subseedText,
                 { text -> vm.subseedText = text.filter(Char::isDigit).take(10) },
@@ -77,7 +77,7 @@ fun ToolsPanel(vm: MainViewModel) {
 private fun InpaintCard(vm: MainViewModel) {
     ToolCard(tr("局部重绘")) {
         Text(
-            tr("打开后在画布上拖动就是涂遮罩，白色区域会被重画。") +
+            tr("开启后在画布上拖动以绘制遮罩，白色区域将被重绘。") +
                 tr("必须同时打开“图生图”；Inpaint 专用模型能看到洞里的内容，效果最好。"),
             style = MaterialTheme.typography.bodySmall,
         )
@@ -107,7 +107,7 @@ private fun OutpaintCard(vm: MainViewModel) {
     var right by remember { mutableStateOf(64) }
     var bottom by remember { mutableStateOf(0) }
     ToolCard(tr("扩图")) {
-        Text(tr("给画布四周加边，新加出来的部分整片进遮罩，生成时由模型补全。"), style = MaterialTheme.typography.bodySmall)
+        Text(tr("扩展画布边缘，新增区域计入遮罩，由模型补全。"), style = MaterialTheme.typography.bodySmall)
         EdgeSlider(tr("左"), left) { left = it }
         EdgeSlider(tr("右"), right) { right = it }
         EdgeSlider(tr("上"), top) { top = it }
@@ -136,9 +136,9 @@ private fun UpscaleCard(vm: MainViewModel) {
         uri?.let { vm.importUpscaler(it, vm.displayNameOf(it)) }
     }
     ToolCard(tr("超分")) {
-        Text(tr("把当前图片放大 4 倍并补细节。超分模型是一个小文件，用完即释放，不占生成用的内存。"), style = MaterialTheme.typography.bodySmall)
+        Text(tr("将当前图片放大 4 倍并增强细节。超分模型体积较小，使用后立即释放。"), style = MaterialTheme.typography.bodySmall)
         if (vm.upscalers.isEmpty()) {
-            Text(tr("还没有超分模型，先下载一个。"), style = MaterialTheme.typography.bodySmall)
+            Text(tr("暂无超分模型，请先下载。"), style = MaterialTheme.typography.bodySmall)
         } else {
             vm.upscalers.forEach { id ->
                 val spec = UpscalerCatalog.byId(id)

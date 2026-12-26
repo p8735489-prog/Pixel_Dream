@@ -9,22 +9,22 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * ⭐⭐ An fp8 DiT's NON-matmul fp8 tensors, made `F32` while the import copies the file.
+ * An fp8 DiT's NON-matmul fp8 tensors, made `F32` while the import copies the file.
  *
- * ⚠⚠ Why (a tester, 2026-10-19, `krea2Turbo4Step_v10` on a realme SM8750): the engine keeps `F8_E4M3` native, which
+ * Why (a tester, 2026-10-19, `krea2Turbo4Step_v10` on a realme SM8750): the engine keeps `F8_E4M3` native, which
  * only the HTP's matmul runs; ggml-cpu has no fp8 at all, so an fp8 tensor any other op reads lands on the CPU and
  * aborts in `dup` (`ops.cpp:571`). The fp8 files that work (the built-in Klein 4B, Z-Image KJ) keep only 2-D matmul
  * weights in fp8 and every 1-D tensor in BF16/F32; that merge had its norm scales, `mod.lin`, `last.modulation.lin`
  * [2, 6144] and `txtfusion.projector.weight` [1, 12] in fp8 too. ⇒ Those become `F32` with the same values; the
  * matmul weights stay fp8, byte for byte (the user's call, 2026-10-21, over a whole-model Q4 conversion).
  *
- * ⭐ **`F8_E5M2` too** (a tester's Klein 9B "pruned_fp8", 1.6.214, 2026-10-22: `unsupported dtype 'F8_E5M2'` at launch): our
+ * **`F8_E5M2` too** (a tester's Klein 9B "pruned_fp8", 1.6.214, 2026-10-22: `unsupported dtype 'F8_E5M2'` at launch): our
  * engine's safetensors reader maps E5M2 to no ggml type at all. Its non-matmul tensors become `F32` (exact: E5M2 is the
  * top byte of an fp16); its matmul weights become `F8_E4M3` by nearest rounding, the same size. Exact from 2^-6 to 448
  * (E4M3 has one more mantissa bit); below 2^-6 they land on E4M3's subnormal grid, as any unscaled `fp8_e4m3fn` cast
- * of the same weights would. ⚠ Not scaled: a per-tensor scale needs the engine to apply it on every path (fused ones too).
+ * of the same weights would. Not scaled: a per-tensor scale needs the engine to apply it on every path (fused ones too).
  *
- * ⚠ During the copy the import makes anyway, from a stream: no second pass over 12 GB and no second copy on disk.
+ * During the copy the import makes anyway, from a stream: no second pass over 12 GB and no second copy on disk.
  */
 object Fp8Widen {
 
@@ -35,7 +35,7 @@ object Fp8Widen {
     internal enum class Act { F32, F16, E4M3 }
 
     /**
-     * ⭐ 引擎用 3 维输入跑的 matmul 权重（Krea 2 文本融合的逐层块 `txtfusion.layerwise_blocks.`）：NPU 的 fp8 内核只收
+     * 引擎用 3 维输入跑的 matmul 权重（Krea 2 文本融合的逐层块 `txtfusion.layerwise_blocks.`）：NPU 的 fp8 内核只收
      * 第三维为 1 的输入，引擎改转 BF16，而 CPU 没有 fp8 的 dup，直接 abort（上游 Saved #9318，1.6.415）。
      * F16 能精确容纳全部 E4M3 / E5M2，大小只有 F32 的一半。是名字规则，不是家族规则。
      */
@@ -43,18 +43,18 @@ object Fp8Widen {
 
     internal fun batchedInput(name: String): Boolean = BATCHED_INPUT.containsMatchIn(name)
 
-    /** ⚠ ComfyUI's scaled-fp8 marker: the engine never reads it, so it is left exactly as it was. */
+    /** ComfyUI's scaled-fp8 marker: the engine never reads it, so it is left exactly as it was. */
     private const val MARKER = "scaled_fp8"
 
-    /** ⚠ Larger than any real checkpoint header (tens of KB); anything bigger is not one. */
+    /** Larger than any real checkpoint header (tens of KB); anything bigger is not one. */
     private const val MAX_HEADER = 64L shl 20
 
-    /** ⭐ Whether an fp8 tensor of this [shape] becomes F32: everything but a matmul weight the HTP's fp8 path takes. */
+    /** Whether an fp8 tensor of this [shape] becomes F32: everything but a matmul weight the HTP's fp8 path takes. */
     internal fun widens(name: String, dtype: String, shape: List<Long>): Boolean = actOf(name, dtype, shape) == Act.F32
 
-    /** ⭐ [Act] for one tensor, or null to copy it as it is. */
+    /** [Act] for one tensor, or null to copy it as it is. */
     internal fun actOf(name: String, dtype: String, shape: List<Long>): Act? {
-        // ⚠ The marker's VALUE is never read, but its dtype is: an E5M2 marker alone stopped a KJ Z-Image at load
+        // The marker's VALUE is never read, but its dtype is: an E5M2 marker alone stopped a KJ Z-Image at load
         // (`unsupported dtype 'F8_E5M2' (tensor 'scaled_fp8')`, the S25, 1.6.215's first build).
         if (name == MARKER) return if (dtype == E5M2) Act.E4M3 else null
         if (dtype != F8 && dtype != E5M2) return null
@@ -67,7 +67,7 @@ object Fp8Widen {
         }
     }
 
-    /** ⭐ 这次拷贝会让文件多出多少字节；0 表示原样拷贝（上游 Fp8Widen.grows，用来先查剩余空间）。 */
+    /** 这次拷贝会让文件多出多少字节；0 表示原样拷贝（上游 Fp8Widen.grows，用来先查剩余空间）。 */
     internal fun grows(headerJson: String): Long = runCatching {
         val h = JSONObject(headerJson)
         var grow = 0L
@@ -86,7 +86,7 @@ object Fp8Widen {
     }.getOrDefault(0L)
 
     /**
-     * ⭐ Copies a `.safetensors` from [input] to [out], widening what [widens] says. Returns how many tensors it
+     * Copies a `.safetensors` from [input] to [out], widening what [widens] says. Returns how many tensors it
      * widened; 0 means the bytes went across unchanged. [onBytes] gets the bytes READ so far.
      */
     fun copy(input: InputStream, out: OutputStream, onBytes: (Long) -> Unit = {}, isCancelled: () -> Boolean = { false }): Int {
@@ -100,8 +100,8 @@ object Fp8Widen {
         val header = JSONObject(String(headerBytes, Charsets.UTF_8))
         val entries = header.keys().asSequence().filter { it != "__metadata__" }
             .mapNotNull { k -> header.optJSONObject(k)?.let { k to it } }.toList()
-        // ⚠ Decided BEFORE the offsets are read: a file with nothing to widen is copied as it is, whatever it holds.
-        // ⚠ A tensor that states no shape is left alone: the engine decides (`docs/DIT.md` §2e, never refuse on a guess).
+        // Decided BEFORE the offsets are read: a file with nothing to widen is copied as it is, whatever it holds.
+        // A tensor that states no shape is left alone: the engine decides (`docs/DIT.md` §2e, never refuse on a guess).
         val acts = entries.filter { (_, t) -> t.has("shape") }
             .mapNotNull { (n, t) -> actOf(n, t.optString("dtype"), shapeOf(t))?.let { n to it } }.toMap()
         val wide = acts.keys
@@ -142,7 +142,7 @@ object Fp8Widen {
         var at = 0L
         for ((name, t) in tensors) {
             val (b, e) = t.getJSONArray("data_offsets").let { it.getLong(0) to it.getLong(1) }
-            // ⚠ Checked before anything is written: `e < b` made a negative size, and the copy below an array of it.
+            // Checked before anything is written: `e < b` made a negative size, and the copy below an array of it.
             if (b < 0 || e < b) throw java.io.IOException("tensor '$name' has a broken place in the file ($b..$e)")
             val size = when (acts[name]) { Act.F32 -> (e - b) * 4; Act.F16 -> (e - b) * 2; else -> e - b }
             newHeader.put(name, JSONObject().apply {
@@ -153,13 +153,13 @@ object Fp8Widen {
             at += size
         }
         var json = newHeader.toString().toByteArray()
-        // ⚠ Padded to 8 bytes with spaces, as the format recommends ([LoraClean] does the same).
+        // Padded to 8 bytes with spaces, as the format recommends ([LoraClean] does the same).
         val pad = (8 - json.size % 8) % 8
         if (pad > 0) json += ByteArray(pad) { ' '.code.toByte() }
         out.write(ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putLong(json.size.toLong()).array())
         out.write(json)
 
-        // ⚠ In FILE order, front to back: a stream cannot seek. A gap between tensors is skipped, never copied.
+        // In FILE order, front to back: a stream cannot seek. A gap between tensors is skipped, never copied.
         var pos = 0L
         for ((name, t) in tensors) {
             val (b, e) = t.getJSONArray("data_offsets").let { it.getLong(0) to it.getLong(1) }
@@ -171,7 +171,7 @@ object Fp8Widen {
             val act = acts[name]
             if (act != null) {
                 val e5m2 = t.optString("dtype") == E5M2
-                // ⚠ In slabs (one byte per element), never the whole tensor: a big one plus its 4x F32 copy was an
+                // In slabs (one byte per element), never the whole tensor: a big one plus its 4x F32 copy was an
                 // OutOfMemoryError, an Error the import's `catch (e: Exception)` does not see.
                 var left = e - b
                 while (left > 0) {
@@ -219,7 +219,7 @@ object Fp8Widen {
     }
 
     /**
-     * ⭐ Each E5M2 code's nearest E4M3 code: ties to the even code, past ±448 saturated to ±448 (E4M3 fn has no
+     * Each E5M2 code's nearest E4M3 code: ties to the even code, past ±448 saturated to ±448 (E4M3 fn has no
      * infinity), NaN to NaN. Searched over all 256 E4M3 codes once.
      */
     internal val E5M2_TO_E4M3 = ByteArray(256) { code ->
@@ -233,7 +233,7 @@ object Fp8Widen {
                 for (c in 0 until 256) {
                     val w = LUT[c]
                     if (w.isNaN()) continue
-                    // ⚠ The sign kept for zero: -0 stays -0.
+                    // The sign kept for zero: -0 stays -0.
                     if ((c and 0x80 != 0) != (code and 0x80 != 0)) continue
                     val err = kotlin.math.abs(w - v)
                     if (err < bestErr || (err == bestErr && c % 2 == 0)) { best = c; bestErr = err }
@@ -260,7 +260,7 @@ object Fp8Widen {
     private val HALF_E4M3 = ShortArray(256) { halfBits(LUT[it]).toShort() }
     private val HALF_E5M2 = ShortArray(256) { halfBits(LUT_E5M2[it]).toShort() }
 
-    /** ⭐ fp8 字节（E4M3，[e5m2] 时为 E5M2）转小端 `F16`，精确。 */
+    /** fp8 字节（E4M3，[e5m2] 时为 E5M2）转小端 `F16`，精确。 */
     internal fun toF16(raw: ByteArray, count: Int = raw.size, e5m2: Boolean = false): ByteArray {
         val dst = ByteBuffer.allocate(count * 2).order(ByteOrder.LITTLE_ENDIAN)
         val lut = if (e5m2) HALF_E5M2 else HALF_E4M3
@@ -268,7 +268,7 @@ object Fp8Widen {
         return dst.array()
     }
 
-    /** ⭐ fp8 bytes (E4M3, or E5M2 when [e5m2]) as little-endian `F32`. */
+    /** fp8 bytes (E4M3, or E5M2 when [e5m2]) as little-endian `F32`. */
     internal fun toF32(raw: ByteArray, count: Int = raw.size, e5m2: Boolean = false): ByteArray {
         val dst = ByteBuffer.allocate(count * 4).order(ByteOrder.LITTLE_ENDIAN)
         val lut = if (e5m2) LUT_E5M2 else LUT

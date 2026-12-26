@@ -150,7 +150,7 @@ class Backend(private val context: Context) {
 
     /**
      * 先礼后兵：给进程 3 秒自己退出，卡住就强杀。
-     * ⚠ 以前只有 destroy() + waitFor()：引擎卡在 NPU 初始化或算到一半不响应 SIGTERM 时，
+     * 以前只有 destroy() + waitFor()：引擎卡在 NPU 初始化或算到一半不响应 SIGTERM 时，
      * waitFor() 会一直等下去，调用方（有时是主线程）被拖死，切换模型、删除运行库都卡住。
      */
     private fun kill(p: Process?) {

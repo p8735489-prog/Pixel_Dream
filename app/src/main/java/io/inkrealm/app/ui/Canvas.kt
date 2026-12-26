@@ -1,5 +1,7 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.ui.draw.clipToBounds
+
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 
@@ -35,10 +37,14 @@ fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
 
     Box(
         modifier
-            .padding(vertical = 8.dp),
+            .padding(vertical = 8.dp)
+            .clipToBounds(),
         contentAlignment = Alignment.Center,
     ) {
-        if (empty && vm.videoFile == null) EmptyCanvas()
+        if (empty && vm.videoFile == null) BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            // 空间不够（键盘弹出、小屏）时不画，避免和面板重叠
+            if (maxHeight > 170.dp) EmptyCanvas()
+        }
         if (!empty) Box(
             Modifier
                 .padding(8.dp)
