@@ -172,7 +172,7 @@ private fun HistoryPanel(vm: MainViewModel) {
                     Icon(Icons.Outlined.Collections, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
                     Text(tr("还没有作品"), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        tr("回到「绘画」页写好提示词，点生成，作品会出现在这里 🎨"),
+                        tr("回到「绘画」页写好提示词，点生成，作品会出现在这里"),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

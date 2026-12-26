@@ -56,6 +56,7 @@ fun LiquidButton(
             .drawBackdrop(
                 backdrop = backdrop,
                 shape = { ContinuousCapsule },
+                shadow = null,
                 effects = {
                     vibrancy()
                     blur(2f.dp.toPx())
