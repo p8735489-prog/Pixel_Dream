@@ -1,5 +1,9 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.Alignment
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -16,12 +20,20 @@ fun SmoothLinearWavyProgressIndicator(progress: Float, modifier: Modifier = Modi
         animationSpec = Motion.Progress,
         label = "linearProgress",
     )
-    LinearWavyProgressIndicator(progress = { animated }, modifier = modifier)
+    when (LocalThemeController.current?.state?.progress) {
+        ProgressStyle.LINEAR -> LinearProgressIndicator(progress = { animated }, modifier = modifier)
+        ProgressStyle.CIRCLE -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator(progress = { animated }) }
+        else -> LinearWavyProgressIndicator(progress = { animated }, modifier = modifier)
+    }
 }
 
 /** 不定进度（准备中、加载引擎）。 */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun IndeterminateWavyProgressIndicator(modifier: Modifier = Modifier) {
-    LinearWavyProgressIndicator(modifier = modifier)
+    when (LocalThemeController.current?.state?.progress) {
+        ProgressStyle.LINEAR -> LinearProgressIndicator(modifier = modifier)
+        ProgressStyle.CIRCLE -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        else -> LinearWavyProgressIndicator(modifier = modifier)
+    }
 }

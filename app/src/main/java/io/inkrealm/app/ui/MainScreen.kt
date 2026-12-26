@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
-
 package io.inkrealm.app.ui
 
 import android.net.Uri
@@ -7,33 +5,29 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -46,21 +40,10 @@ enum class Panel(val label: String, val icon: ImageVector) {
     ADVANCED("高级", Icons.Outlined.Build),
 }
 
-/**
- * 一级导航目的地。排版照 Now in Android：手机底部 NavigationBar、平板左侧 NavigationRail，
- * 选中项换成实心图标；只有第一个目的地（绘画）有渐变背景，其余页面是纯色底。
- * 「高级」不占导航位，从顶栏右上角溢出菜单进入（对应 NiA 顶栏右侧的设置入口）。
- */
-private enum class Dest(val label: String, val icon: IconKey, val panel: Panel?) {
-    DRAW("创作", IconKey.DRAW, null),
-    STORE("商店", IconKey.STORE, Panel.STORE),
-    PROJECTS("图库", IconKey.GALLERY, Panel.PROJECTS),
-    // 下面两个不占导航位，从右上角菜单进入
-    TOOLS("工具", IconKey.TOOLS, Panel.TOOLS),
-    SETTINGS("设置", IconKey.SETTINGS, Panel.SETTINGS),
-}
+/** 半展开面板。整个应用只有一个工作台界面，其它功能都从底部升起。 */
+private enum class Sheet(val title: String) { MODEL("模型"), STORE("商店"), SETTINGS("设置"), GALLERY("图库"), TOOLS("工具") }
 
-private val navDests = listOf(Dest.DRAW, Dest.STORE, Dest.PROJECTS)
+private enum class SettingsTab(val label: String) { PARAMS("参数"), OUTPUT("出图"), LOOK("外观"), ADVANCED("高级") }
 
 @Composable
 fun MainScreen(vm: MainViewModel) {
@@ -69,116 +52,87 @@ fun MainScreen(vm: MainViewModel) {
     }
     val openPicker = { pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
-    // 还没有模型时直接落在商店，其余情况落在绘画
-    var destIndex by rememberSaveable { mutableIntStateOf(if (vm.models.isEmpty()) Dest.STORE.ordinal else 0) }
-    var advanced by rememberSaveable { mutableStateOf(false) }
-    val dest = Dest.entries[destIndex]
+    var sheetName by rememberSaveable { mutableStateOf(if (vm.models.isEmpty()) Sheet.STORE.name else null) }
+    var tab by rememberSaveable { mutableStateOf(SettingsTab.PARAMS) }
+    val sheet = sheetName?.let(Sheet::valueOf)
+    val open = { s: Sheet -> sheetName = if (sheetName == s.name) null else s.name }
+    val close = { sheetName = null }
 
-    BackHandler(enabled = advanced || dest != Dest.DRAW) {
-        if (advanced) advanced = false else destIndex = Dest.DRAW.ordinal
+    BackHandler(enabled = sheet != null) { close() }
+    // 开始生成、或在图库里点开一张图后，收起面板露出画布
+    LaunchedEffect(vm.busy) { if (vm.busy) close() }
+    var shown by remember { mutableStateOf(vm.image) }
+    LaunchedEffect(vm.image) {
+        if (vm.image !== shown && sheetName == Sheet.GALLERY.name) close()
+        shown = vm.image
     }
 
-    // 渐变只给绘画页（NiA 只给 For You 渐变）；其余页面纯色，视觉上更安静
-    val showGradient = dest == Dest.DRAW && !advanced
-    val select = { d: Dest -> advanced = false; destIndex = d.ordinal }
+    val motion = MaterialTheme.motionScheme
+    BoxWithConstraints(Modifier.fillMaxSize().gridPaper()) {
+        // 面板高度固定为屏幕的七成左右，永远不盖住顶部状态栏
+        val sheetHeight = maxHeight * 0.68f
+        Column(
+            Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            TopRow(vm, open, openPicker)
+            CanvasArea(vm, Modifier.weight(1f).fillMaxWidth())
+            PromptPill(vm, Modifier.widthIn(max = 640.dp).fillMaxWidth()) { tab = SettingsTab.PARAMS; sheetName = Sheet.SETTINGS.name }
+            Spacer(Modifier.height(64.dp))   // 给悬浮标签栏留位置
+        }
 
-    BoxWithConstraints(
-        Modifier.fillMaxSize().then(
-            if (showGradient) Modifier.gradientBackground()
-            else Modifier.background(MaterialTheme.colorScheme.background)
-        )
-    ) {
-        val wide = maxWidth >= 600.dp
-        val motion = MaterialTheme.motionScheme
-        // 首页用固定的小标题栏；其他页用会折叠的大标题栏（两种行为各建一个，按页面选用）
-        val pinnedBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-        val collapsingBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-        val scrollBehavior = if (advanced || dest != Dest.DRAW) collapsingBehavior else pinnedBehavior
-        val topBar: @Composable () -> Unit = {
-            MainTopBar(vm, dest, advanced, openPicker,
-                onBack = { advanced = false },
-                onStore = { select(Dest.STORE) },
-                onAdvanced = { advanced = true }, onDest = select, scrollBehavior = scrollBehavior)
-        }
-        // 换页时大标题栏复位为展开
-        LaunchedEffect(destIndex, advanced) {
-            collapsingBehavior.state.heightOffset = 0f
-            collapsingBehavior.state.contentOffset = 0f
-        }
-        val content: @Composable (PaddingValues, Boolean) -> Unit = { padding, isWide ->
+        AnimatedVisibility(sheet != null, enter = fadeIn(), exit = fadeOut()) {
             Box(
-                Modifier.fillMaxSize().consumeWindowInsets(padding)
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.24f))
+                    .clickable(remember { MutableInteractionSource() }, indication = null, onClick = close),
+            )
+        }
+
+        var last by remember { mutableStateOf(Sheet.MODEL) }
+        if (sheet != null) last = sheet
+        AnimatedVisibility(
+            sheet != null,
+            Modifier.align(Alignment.BottomCenter).widthIn(max = 720.dp),
+            enter = slideInVertically(motion.defaultSpatialSpec()) { it },
+            exit = slideOutVertically(motion.fastSpatialSpec()) { it },
+        ) {
+            val corner = LocalThemeController.current?.state?.corner?.dp ?: 28.dp
+            Surface(
+                Modifier.fillMaxWidth().height(sheetHeight),
+                shape = RoundedCornerShape(topStart = corner, topEnd = corner),
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 8.dp,
             ) {
-                AnimatedContent(
-                    targetState = if (advanced) -1 else destIndex,
-                    transitionSpec = {
-                        // 切换一级页面：按左右顺序滑入 + 淡入淡出；进入「高级」同理
-                        val dir = if (targetState > initialState) 1 else -1
-                        (slideInHorizontally(motion.defaultSpatialSpec()) { it / 8 * dir } + fadeIn(motion.defaultEffectsSpec())) togetherWith
-                            (slideOutHorizontally(motion.fastSpatialSpec()) { -it / 8 * dir } + fadeOut(motion.fastEffectsSpec()))
-                    },
-                    label = "destination",
-                ) { target ->
-                    // 离场页面保留自己原来的留白，切换时不会因为顶栏高度变化而跳一下
-                    var frozen by remember { mutableStateOf(padding) }
-                    if (target == (if (advanced) -1 else destIndex)) frozen = padding
-                    CompositionLocalProvider(LocalBarPadding provides frozen) {
-                        when {
-                            target == -1 -> PanelContent(Panel.ADVANCED, vm)
-                            Dest.entries[target] == Dest.DRAW ->
-                                Box(Modifier.padding(frozen)) { DrawPage(vm, openPicker, isWide, onStore = { select(Dest.STORE) }) }
-                            else -> PanelContent(Dest.entries[target].panel!!, vm)
+                Column(Modifier.navigationBarsPadding().padding(bottom = 68.dp)) {
+                    var dragged by remember { mutableFloatStateOf(0f) }
+                    Column(
+                        Modifier.fillMaxWidth().draggable(
+                            rememberDraggableState { dragged += it }, Orientation.Vertical,
+                            onDragStopped = { if (dragged > 80f) close(); dragged = 0f },
+                        ),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(Modifier.padding(top = 10.dp).size(32.dp, 4.dp).background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp)))
+                        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(last.title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                            IconButton(onClick = close) { Icon(Icons.Outlined.ExpandMore, "收起") }
+                        }
+                    }
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        when (last) {
+                            Sheet.MODEL -> ModelList(vm, onPicked = close) { sheetName = Sheet.STORE.name }
+                            Sheet.STORE -> PanelContent(Panel.STORE, vm)
+                            Sheet.GALLERY -> PanelContent(Panel.PROJECTS, vm)
+                            Sheet.TOOLS -> PanelContent(Panel.TOOLS, vm)
+                            Sheet.SETTINGS -> SettingsSheet(vm, openPicker, tab) { tab = it }
                         }
                     }
                 }
             }
         }
 
-        if (wide) {
-            // 平板：左侧 NavigationRail + 内容（绘画页内部再分「画布 | 设置」两栏，类似 NiA 的列表-详情）
-            Row(Modifier.fillMaxSize()) {
-                NavigationRail {
-                    Spacer(Modifier.weight(1f))
-                    navDests.forEach { d ->
-                        if (d == Dest.STORE) NavigationRailItem(
-                            selected = false,
-                            enabled = !vm.busy,
-                            onClick = { select(Dest.DRAW); vm.randomGenerate() },
-                            icon = { AppIcon(IconKey.SHUFFLE) },
-                            label = { Text("随机") },
-                        )
-                        NavigationRailItem(
-                            selected = !advanced && d == dest,
-                            onClick = { select(d) },
-                            icon = { AppIcon(d.icon) },
-                            label = { Text(d.label) },
-                        )
-                    }
-                    Spacer(Modifier.weight(1f))
-                }
-                Scaffold(
-                    modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-                    containerColor = Color.Transparent,
-                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                    topBar = topBar,
-                ) { padding -> content(padding, true) }
-            }
-        } else {
-            // 手机：顶部透明居中标题栏 + 底部 NavigationBar
-            Scaffold(
-                modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-                containerColor = Color.Transparent,
-                contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                topBar = topBar,
-                bottomBar = {
-                    FloatingNavBar(
-                        selected = if (advanced) null else dest, busy = vm.busy, onSelect = select,
-                        onRandom = { select(Dest.DRAW); vm.randomGenerate() },
-                    )
-                },
-            ) { padding -> content(padding, false) }
-        }
+        FloatingTabs(sheet, Modifier.align(Alignment.BottomCenter), open)
 
         vm.error?.let { message ->
             AlertDialog(
@@ -190,123 +144,130 @@ fun MainScreen(vm: MainViewModel) {
     }
 }
 
-/**
- * 顶栏：
- * · 绘画页（首页，布局保持不变）：透明的居中小标题栏，标题是当前模型名（点开去商店），左边「新画布」，
- *   右边导入图片 + 溢出菜单（保存/分享/高级）。
- * · 其他页（项目/工具/商店/设置/高级）：照 Local Dream 用 LargeTopAppBar，往下滑折叠成小标题；
- *   高级页左边是返回键，其余页右边是溢出菜单。
- */
+/** 方格纸背景。 */
 @Composable
-private fun MainTopBar(
-    vm: MainViewModel, dest: Dest, advanced: Boolean, openPicker: () -> Unit,
-    onBack: () -> Unit, onStore: () -> Unit, onAdvanced: () -> Unit, onDest: (Dest) -> Unit,
-    scrollBehavior: TopAppBarScrollBehavior,
-) {
+private fun Modifier.gridPaper(): Modifier {
+    val paper = MaterialTheme.colorScheme.surface
+    val line = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+    return background(paper).drawBehind {
+        val step = 20.dp.toPx()
+        var x = step
+        while (x < size.width) { drawLine(line, Offset(x, 0f), Offset(x, size.height)); x += step }
+        var y = step
+        while (y < size.height) { drawLine(line, Offset(0f, y), Offset(size.width, y)); y += step }
+    }
+}
+
+@Composable
+private fun TopRow(vm: MainViewModel, open: (Sheet) -> Unit, openPicker: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
-    val large = advanced || dest != Dest.DRAW
-    val title = if (advanced) "高级" else dest.label
-
-    val navIcon: @Composable () -> Unit = {
-        when {
-            advanced -> IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回") }
-            dest == Dest.DRAW -> IconButton(onClick = vm::newCanvas) { AppIcon(IconKey.NEW, "新画布") }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).clickable { open(Sheet.MODEL) }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(vm.model?.label ?: "未选择模型", Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+            Icon(Icons.Outlined.ExpandMore, null)
         }
-    }
-    val actions: @Composable RowScope.() -> Unit = {
-        if (dest == Dest.DRAW && !advanced) {
-            IconButton(onClick = openPicker) { AppIcon(IconKey.IMPORT, "导入图片") }
-        }
-        if (!advanced) Box {
+        IconButton(onClick = { open(Sheet.GALLERY) }) { AppIcon(IconKey.GALLERY, "图库") }
+        IconButton(onClick = { open(Sheet.TOOLS) }) { AppIcon(IconKey.TOOLS, "工具") }
+        Box {
             IconButton(onClick = { menu = true }) { AppIcon(IconKey.MORE, "更多") }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                if (dest == Dest.DRAW) {
-                    DropdownMenuItem(
-                        text = { Text("保存") }, leadingIcon = { Icon(Icons.Outlined.FileDownload, null) },
-                        enabled = vm.image != null, onClick = { menu = false; vm.save() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("分享") }, leadingIcon = { Icon(Icons.Outlined.Share, null) },
-                        enabled = vm.image != null, onClick = { menu = false; vm.share() },
-                    )
-                }
-                listOf(Dest.TOOLS, Dest.SETTINGS).forEach { d ->
-                    DropdownMenuItem(
-                        text = { Text(d.label) }, leadingIcon = { AppIcon(d.icon) },
-                        onClick = { menu = false; onDest(d) },
-                    )
-                }
-                DropdownMenuItem(
-                    text = { Text("高级") }, leadingIcon = { AppIcon(IconKey.ADVANCED) },
-                    onClick = { menu = false; onAdvanced() },
-                )
+            DropdownMenu(menu, { menu = false }) {
+                DropdownMenuItem({ Text("新画布") }, { menu = false; vm.newCanvas() })
+                DropdownMenuItem({ Text("导入图片") }, { menu = false; openPicker() })
+                DropdownMenuItem({ Text("保存") }, { menu = false; vm.save() }, enabled = vm.image != null)
+                DropdownMenuItem({ Text("分享") }, { menu = false; vm.share() }, enabled = vm.image != null)
             }
         }
     }
-
-    val veil = MaterialTheme.colorScheme.surface   // 浅色模式下就是白色
-    Box(Modifier.background(Brush.verticalGradient(0f to veil.copy(alpha = 0.90f), 0.55f to veil.copy(alpha = 0.60f), 1f to veil.copy(alpha = 0f)))) {
-    if (large) {
-        LargeTopAppBar(
-            title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            navigationIcon = navIcon,
-            actions = actions,
-            scrollBehavior = scrollBehavior,
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = Color.Transparent,
-            ),
-        )
-    } else {
-        CenterAlignedTopAppBar(
-            title = {
-                Row(Modifier.clickable(onClick = onStore), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        vm.model?.label ?: "点这里去商店下载模型",
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Icon(Icons.Outlined.ArrowDropDown, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            },
-            navigationIcon = navIcon,
-            actions = actions,
-            scrollBehavior = scrollBehavior,
-            colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = Color.Transparent,
-            ),
-        )
-    }
-    }
 }
 
-/** 底部悬空的胶囊 Tab 栏（M3 Expressive 的 HorizontalFloatingToolbar）。 */
+/** 胶囊输入框：＋ 打开参数面板，右侧生成（带张数）。 */
 @Composable
-private fun FloatingNavBar(selected: Dest?, busy: Boolean, onSelect: (Dest) -> Unit, onRandom: () -> Unit) {
-    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 8.dp), contentAlignment = Alignment.Center) {
-        HorizontalFloatingToolbar(expanded = true) {
-            navDests.forEach { d ->
-                if (d == Dest.STORE) NavPill("随机", IconKey.SHUFFLE, false, !busy, onRandom)
-                NavPill(d.label, d.icon, d == selected, true) { onSelect(d) }
+private fun PromptPill(vm: MainViewModel, modifier: Modifier, onMore: () -> Unit) {
+    Surface(modifier, shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp)) {
+            val color = MaterialTheme.colorScheme.onSurface
+            BasicTextField(
+                vm.prompt, { vm.prompt = it }, Modifier.fillMaxWidth(),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = color),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), maxLines = 3,
+                decorationBox = { inner ->
+                    Box {
+                        if (vm.prompt.isEmpty()) Text("描述画面", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        inner()
+                    }
+                },
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onMore) { Icon(Icons.Outlined.Add, "参数") }
+                IconButton(onClick = vm::randomGenerate, enabled = !vm.busy) { AppIcon(IconKey.SHUFFLE, "随机") }
+                Spacer(Modifier.weight(1f))
+                GenerateButton(vm)
             }
         }
     }
 }
 
 @Composable
-private fun NavPill(label: String, icon: IconKey, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val motion = MaterialTheme.motionScheme
-    val scheme = MaterialTheme.colorScheme
-    val container by animateColorAsState(if (selected) scheme.secondaryContainer else Color.Transparent, motion.defaultEffectsSpec(), label = "navPill")
-    val content = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant
-    Column(
-        Modifier.pressScale(0.92f).clip(CircleShape).background(container)
-            .selectable(selected, enabled = enabled, role = Role.Tab, onClick = onClick)
-            .widthIn(min = 68.dp).padding(horizontal = 8.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+private fun FloatingTabs(selected: Sheet?, modifier: Modifier, open: (Sheet) -> Unit) {
+    Surface(
+        modifier.navigationBarsPadding().padding(bottom = 8.dp),
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        shadowElevation = 6.dp,
     ) {
-        CompositionLocalProvider(LocalContentColor provides content) { AppIcon(icon) }
-        Text(label, style = MaterialTheme.typography.labelSmall, color = content)
+        Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf(Sheet.MODEL, Sheet.STORE, Sheet.SETTINGS).forEach { s ->
+                val on = s == selected
+                Surface(
+                    onClick = { open(s) },
+                    shape = RoundedCornerShape(50),
+                    color = if (on) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
+                ) {
+                    Text(s.title, Modifier.padding(horizontal = 24.dp, vertical = 12.dp), style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModelList(vm: MainViewModel, onPicked: () -> Unit, onStore: () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
+        vm.models.forEach { m ->
+            val current = m.id == vm.model?.id
+            Surface(
+                onClick = { vm.select(m); onPicked() },
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                shape = MaterialTheme.shapes.large,
+                color = if (current) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(m.label, style = MaterialTheme.typography.titleSmall)
+                    Text((if (m.type.needsNpu) "NPU" else "CPU") + if (current) " · 使用中" else "", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        if (vm.models.isEmpty()) TextButton(onClick = onStore) { Text("还没有模型，去商店下载") }
+    }
+}
+
+@Composable
+private fun SettingsSheet(vm: MainViewModel, openPicker: () -> Unit, tab: SettingsTab, onTab: (SettingsTab) -> Unit) {
+    Column {
+        PrimaryTabRow(selectedTabIndex = tab.ordinal, containerColor = MaterialTheme.colorScheme.surface) {
+            SettingsTab.entries.forEach { t -> Tab(t == tab, { onTab(t) }, text = { Text(t.label) }) }
+        }
+        AnimatedContent(tab, Modifier.weight(1f).fillMaxWidth(), label = "settingsTab", transitionSpec = {
+            (fadeIn() + expandVertically()) togetherWith fadeOut()
+        }) { t ->
+            when (t) {
+                SettingsTab.PARAMS -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
+                    PromptPanel(vm, openPicker, Modifier.fillMaxWidth())
+                }
+                SettingsTab.OUTPUT -> PanelContent(Panel.SETTINGS, vm)
+                SettingsTab.LOOK -> AppearancePanel()
+                SettingsTab.ADVANCED -> PanelContent(Panel.ADVANCED, vm)
+            }
+        }
     }
 }
