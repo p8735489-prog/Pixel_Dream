@@ -1,5 +1,6 @@
 package io.inkrealm.app.engine
 
+import io.inkrealm.app.i18n.tr
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
@@ -17,11 +18,11 @@ object VideoEncoder {
     fun encode(nmv1: File, mp4: File, onProgress: (Int, Int) -> Unit = { _, _ -> }) {
         DataInputStream(nmv1.inputStream().buffered(1 shl 20)).use { input ->
             val magic = ByteArray(4).also { input.readFully(it) }
-            if (String(magic, Charsets.US_ASCII) != "NMV1") throw IOException("不是引擎输出的视频帧文件")
+            if (String(magic, Charsets.US_ASCII) != "NMV1") throw IOException(tr("不是引擎输出的视频帧文件"))
             val head = ByteArray(16).also { input.readFully(it) }
             val b = java.nio.ByteBuffer.wrap(head).order(java.nio.ByteOrder.LITTLE_ENDIAN)
             val w = b.int; val h = b.int; val count = b.int; val fps = b.int.coerceAtLeast(1)
-            if (w <= 0 || h <= 0 || w % 2 != 0 || h % 2 != 0 || count <= 0) throw IOException("视频头不合法")
+            if (w <= 0 || h <= 0 || w % 2 != 0 || h % 2 != 0 || count <= 0) throw IOException(tr("视频头不合法"))
 
             val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
                 setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
@@ -67,7 +68,7 @@ object VideoEncoder {
                     input.readFully(rgb)
                     var inIdx = codec.dequeueInputBuffer(10_000)
                     while (inIdx < 0) { drain(false); inIdx = codec.dequeueInputBuffer(10_000) }
-                    val image = codec.getInputImage(inIdx) ?: throw IOException("编码器不给输入图像")
+                    val image = codec.getInputImage(inIdx) ?: throw IOException(tr("编码器不给输入图像"))
                     fillYuv(image, rgb, w, h)
                     codec.queueInputBuffer(inIdx, 0, w * h * 3 / 2, i * frameUs, 0)
                     drain(false)

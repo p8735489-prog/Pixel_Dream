@@ -1,5 +1,6 @@
 package io.inkrealm.app.engine
 
+import io.inkrealm.app.i18n.tr
 import android.content.Context
 import java.io.File
 import java.io.IOException
@@ -17,7 +18,7 @@ object DitEngine {
     suspend fun prepare(context: Context, dir: File, onStatus: (String) -> Unit) {
         // skel 必须和引擎配套，每次覆盖，避免升级后残留旧版本
         val skels = context.assets.list("ditlibs").orEmpty()
-        if (skels.isEmpty()) throw IOException("APK 里缺少 DiT 的 DSP 文件，请用 GitHub Actions 构建")
+        if (skels.isEmpty()) throw IOException(tr("APK 里缺少 DiT 的 DSP 文件，请用 GitHub Actions 构建"))
         for (name in skels) {
             val out = File(dir, name)
             context.assets.open("ditlibs/$name").use { input -> out.outputStream().use { input.copyTo(it) } }
@@ -27,19 +28,19 @@ object DitEngine {
         // 长度对得上还不够：老版本中断后续传会留下一个全零的完整文件
         if (engine.length() == SO_BYTES && !Downloader.looksBlank(engine)) return
         val zip = File(dir, "$TAG_DIR.zip")
-        Downloader.fetch(URL, zip, ZIP_BYTES, SHA) { onStatus("下载 DiT 引擎 ${it * 100 / ZIP_BYTES}%") }
+        Downloader.fetch(URL, zip, ZIP_BYTES, SHA) { onStatus(tr("下载 DiT 引擎 {0}%", it * 100 / ZIP_BYTES)) }
         ZipInputStream(zip.inputStream().buffered()).use { input ->
             while (true) {
                 val entry = input.nextEntry ?: break
                 if (File(entry.name).name == FILE) {
                     val part = File(dir, "$FILE.part")
                     part.outputStream().use { input.copyTo(it) }
-                    if (part.length() != SO_BYTES || !part.renameTo(engine)) throw IOException("DiT 引擎解压失败")
+                    if (part.length() != SO_BYTES || !part.renameTo(engine)) throw IOException(tr("DiT 引擎解压失败"))
                 }
             }
         }
         zip.delete()
-        if (engine.length() != SO_BYTES) throw IOException("压缩包里没有 DiT 引擎")
+        if (engine.length() != SO_BYTES) throw IOException(tr("压缩包里没有 DiT 引擎"))
         engine.setExecutable(true, false)
     }
 }

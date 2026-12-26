@@ -9,7 +9,7 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.effects.colorControls
 
 /** 把一块区域画成液态玻璃。折射需要 Android 13+，更低版本由库自动只保留模糊。 */
 @Composable
@@ -19,9 +19,9 @@ fun Modifier.glass(backdrop: Backdrop, params: GlassParams, shape: Shape, minOpa
         backdrop = backdrop,
         shape = { shape },
         effects = {
-            vibrancy()
+            colorControls(saturation = params.saturation)
             blur(params.blur.dp.toPx())
-            lens(params.refractionHeight.dp.toPx(), params.refractionAmount.dp.toPx(), chromaticAberration = params.dispersion)
+            lens(params.refractionHeight.dp.toPx(), params.refractionAmount.dp.toPx(), depthEffect = params.depth, chromaticAberration = params.dispersion)
         },
         onDrawSurface = { drawRect(tint) },
     )

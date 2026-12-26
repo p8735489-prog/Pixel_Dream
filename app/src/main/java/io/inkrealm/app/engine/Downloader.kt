@@ -1,5 +1,9 @@
 package io.inkrealm.app.engine
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+
+import io.inkrealm.app.i18n.tr
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -29,11 +33,17 @@ object Downloader {
     /** 并发下载线程数。单个连接常被限速，多连接能显著提速。 */
     @Volatile var threads = 16
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val pool = Dispatchers.IO.limitedParallelism(512)   // 默认的 IO 池只有 64 个线程
+
     /** 单线程模式的进度标记；并发模式的标记是 `<part>.<起始偏移>`。 */
     private const val SINGLE = ".single"
 
     /** 服务端忽略了 Range（返回 200）：这一段不能按偏移写，只能整文件单线程重来。 */
-    private class RangeIgnored : IOException("服务端不支持分段下载")
+    private val lastReport = AtomicLong(0L)
+
+    /** 服务端忽略了 Range。 */
+    private class RangeIgnored : IOException(tr("服务端不支持分段下载"))
 
     suspend fun fetch(
         url: String,
@@ -62,27 +72,27 @@ object Downloader {
         if (bySegments) {
             // 大小和每段的进度都要对上：截断的下载绝不能当成品
             if (!segmentsDone(part, bytes, chunks)) {
-                throw IOException("文件不完整（分段进度 ${segmentBytes(part, bytes, chunks)}/$bytes），请重试继续下载")
+                throw IOException(tr("文件不完整（分段进度 {0}/{1}），请重试继续下载", segmentBytes(part, bytes, chunks), bytes))
             }
         } else {
             if (segmentMarkers(part).isNotEmpty()) reset(part)   // 分段进度和单线程进度不能混用
             singleStream(real, part, bytes, onProgress)
             if (part.length() != bytes || markerValue(singleMarker(part)) != bytes) {
-                throw IOException("文件不完整（${part.length()}/$bytes），请重试继续下载")
+                throw IOException(tr("文件不完整（{0}/{1}），请重试继续下载", part.length(), bytes))
             }
         }
         if (sha256 != null) {
             if (hash(part) != sha256) {
                 reset(part)
-                throw IOException("${dest.name} 校验失败，请重新下载")
+                throw IOException(tr("{0} 校验失败，请重新下载", dest.name))
             }
         } else if (looksBlank(part)) {
             // 模型文件没有哈希可对，至少别把全零的壳当成品
             reset(part)
-            throw IOException("${dest.name} 下载到的是全零文件，已丢弃，请重新下载")
+            throw IOException(tr("{0} 下载到的是全零文件，已丢弃，请重新下载", dest.name))
         }
         if (!part.renameTo(dest)) {
-            if (!(dest.exists() && dest.delete() && part.renameTo(dest))) throw IOException("无法保存 ${dest.name}")
+            if (!(dest.exists() && dest.delete() && part.renameTo(dest))) throw IOException(tr("无法保存 {0}", dest.name))
         }
         clearMarkers(part)
     }
@@ -101,9 +111,24 @@ object Downloader {
 
         val jobs = (0 until chunks).mapNotNull { i ->
             val range = segment(bytes, chunks, i) ?: return@mapNotNull null
-            async(Dispatchers.IO) { downloadSegment(url, part, range.first, range.last, done, onProgress) }
+            async(pool) {
+                // 连接太多时服务器可能回 429/503 或掐线：等一会儿从断点重试
+                var attempt = 0
+                while (true) {
+                    try {
+                        downloadSegment(url, part, range.first, range.last, done, onProgress)
+                        break
+                    } catch (e: RangeIgnored) {
+                        throw e
+                    } catch (e: IOException) {
+                        if (++attempt > 5) throw e
+                        delay(1000L * attempt)
+                    }
+                }
+            }
         }
         jobs.awaitAll()
+        onProgress(done.get())
     }
 
     /** 下载 [start, end] 这一段。已有数据从本地续上，不重复请求。 */
@@ -127,8 +152,6 @@ object Downloader {
             done.addAndGet(need)
             return
         }
-        done.addAndGet(have)
-
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 20_000
             readTimeout = 60_000
@@ -139,7 +162,8 @@ object Downloader {
             val code = conn.responseCode
             // 206 才是分段响应；200 说明服务端忽略了 Range，整段从头写会盖掉别人的数据
             if (code == 200) throw RangeIgnored()
-            if (code != 206) throw IOException("下载失败：HTTP $code")
+            if (code != 206) throw IOException(tr("下载失败：HTTP {0}", code))
+            done.addAndGet(have)   // 连上了才计入，重试不会重复算
             conn.inputStream.use { input ->
                 RandomAccessFile(part, "rw").use { raf ->
                     raf.seek(start + have)
@@ -153,7 +177,10 @@ object Downloader {
                             raf.write(buf, 0, n)
                             written += n
                             done.addAndGet(n.toLong())
-                            onProgress(done.get())
+                            // 几百个线程一起回调会卡界面：100ms 报一次
+                            val now = System.currentTimeMillis()
+                            val last = lastReport.get()
+                            if (now - last >= 100 && lastReport.compareAndSet(last, now)) onProgress(done.get())
                         }
                     } finally {
                         runCatching { raf.fd.sync() }   // 标记不能比磁盘上的数据多
@@ -185,7 +212,7 @@ object Downloader {
         var written = 0L
         try {
             val code = conn.responseCode
-            if (code != 200 && code != 206) throw IOException("下载失败：HTTP $code")
+            if (code != 200 && code != 206) throw IOException(tr("下载失败：HTTP {0}", code))
             if (code == 200 && have > 0) {   // 服务端忽略了 Range：整文件重下
                 RandomAccessFile(part, "rw").use { it.setLength(0) }
                 have = 0L
@@ -237,7 +264,7 @@ object Downloader {
     /** 小于 4MB 的文件没必要分块。 */
     private fun chunkCount(bytes: Long): Int {
         if (bytes < 4L shl 20) return 1
-        return threads.coerceIn(1, 16)
+        return minOf(threads.coerceIn(1, 512).toLong(), bytes shr 20).toInt()   // 每段至少 1MB
     }
 
     /** 第 i 段的 [起始, 结束] 闭区间；越界返回 null。 */

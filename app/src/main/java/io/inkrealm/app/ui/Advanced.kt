@@ -1,5 +1,8 @@
 package io.inkrealm.app.ui
 
+import io.inkrealm.app.engine.DownloadTier
+
+import io.inkrealm.app.i18n.tr
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -26,7 +29,7 @@ import io.inkrealm.app.core.formatBytes
 import io.inkrealm.app.engine.RunPrefs
 import kotlin.math.roundToInt
 
-const val APP_VERSION = "0.11.0"
+const val APP_VERSION = "0.12.0"
 
 /** 高级设置：内存、预览、保存、运行库、存储、日志。 */
 @Composable
@@ -41,49 +44,59 @@ fun AdvancedPanel(vm: MainViewModel) {
     ) {
         RuntimeCard(vm)
 
-        AdvSection("内存模式") {
-            Text("手机内存吃紧时，SDXL 可以分段加载，更稳但更慢。Anima 始终分段。", style = MaterialTheme.typography.bodySmall)
+        AdvSection(tr("内存模式")) {
+            Text(tr("手机内存吃紧时，SDXL 可以分段加载，更稳但更慢。Anima 始终分段。"), style = MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("auto" to "自动", "on" to "强制省内存", "off" to "不省内存").forEach { (value, label) ->
+                listOf("auto" to tr("自动"), "on" to tr("强制省内存"), "off" to tr("不省内存")).forEach { (value, label) ->
                     FilterChip(vm.lowRamMode == value, { vm.updateLowRam(value) }, label = { Text(label) }, enabled = !vm.busy)
                 }
             }
         }
         RunOnSection(vm)
-        AdvSection("生成") {
-            SwitchRow("实时预览", "边画边看中间图，会略慢", vm.livePreview) { vm.livePreview = it }
+        AdvSection(tr("生成")) {
+            SwitchRow(tr("实时预览"), tr("边画边看中间图，会略慢"), vm.livePreview) { vm.livePreview = it }
             if (vm.livePreview) {
-                Text("每 ${vm.previewStride} 步刷新一次预览", style = MaterialTheme.typography.bodySmall)
+                Text(tr("每 {0} 步刷新一次预览", vm.previewStride), style = MaterialTheme.typography.bodySmall)
                 Slider(vm.previewStride.toFloat(), { vm.updateStride(it.roundToInt()) }, valueRange = 1f..5f, steps = 3)
             }
-            SwitchRow("自动保存到相册", "每张生成完立即存入 Pictures/Pixel Dream", vm.autoSave, vm::updateAutoSave)
-            SwitchRow("生成后释放引擎内存", "省内存，但下次生成要重新加载模型", vm.unloadAfter, vm::updateUnload)
+            SwitchRow(tr("自动保存到相册"), tr("每张生成完立即存入 Pictures/Pixel Dream"), vm.autoSave, vm::updateAutoSave)
+            SwitchRow(tr("生成后释放引擎内存"), tr("省内存，但下次生成要重新加载模型"), vm.unloadAfter, vm::updateUnload)
         }
-        AdvSection("网络") {
-            SwitchRow("使用 hf-mirror.com 镜像", "国内下载模型更快", vm.mirror, vm::updateMirror)
+        AdvSection(tr("网络")) {
+            SwitchRow(tr("使用 hf-mirror.com 镜像"), tr("国内下载模型更快"), vm.mirror, vm::updateMirror)
+            Text(tr("下载线程（所有下载统一使用，下次下载生效）"), style = MaterialTheme.typography.bodyMedium)
+            DownloadTier.entries.forEach { tier ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr(tier.label), Modifier.width(72.dp), style = MaterialTheme.typography.labelLarge)
+                    tier.options.forEach { n ->
+                        FilterChip(vm.downloadThreads == n, { vm.updateThreads(n) }, label = { Text(tr("{0}线程", n)) }, enabled = tier <= vm.downloadTier)
+                    }
+                }
+            }
+            Text(tr("灰色档位本机不开放。线程越多不一定越快，服务器可能限流。"), style = MaterialTheme.typography.bodySmall)
         }
-        AdvSection("存储") {
+        AdvSection(tr("存储")) {
             val s = vm.storage
             Text(
-                if (s == null) "统计中…" else "模型 ${formatBytes(s.first)} · 历史作品 ${formatBytes(s.second)}",
+                if (s == null) tr("统计中…") else tr("模型 {0} · 历史作品 {1}", formatBytes(s.first), formatBytes(s.second)),
                 style = MaterialTheme.typography.bodySmall,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { confirmClear = true }, enabled = !vm.busy && vm.history.isNotEmpty()) { Text("清空历史") }
+                OutlinedButton(onClick = { confirmClear = true }, enabled = !vm.busy && vm.history.isNotEmpty()) { Text(tr("清空历史")) }
                 OutlinedButton(onClick = vm::deleteRuntime, enabled = !vm.busy && !vm.runtimeBusy && vm.runtimeMissing == 0L && vm.chip.qualcomm) {
-                    Text("删除 NPU 运行库")
+                    Text(tr("删除 NPU 运行库"))
                 }
             }
         }
-        AdvSection("诊断") {
-            Text("生成失败时，把引擎日志发给开发者能最快定位问题。", style = MaterialTheme.typography.bodySmall)
-            OutlinedButton(onClick = { showLog = true }) { Text("查看引擎日志") }
-            OutlinedButton(onClick = vm::resetParams, enabled = vm.model != null) { Text("恢复当前模型的默认参数") }
+        AdvSection(tr("诊断")) {
+            Text(tr("生成失败时，把引擎日志发给开发者能最快定位问题。"), style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = { showLog = true }) { Text(tr("查看引擎日志")) }
+            OutlinedButton(onClick = vm::resetParams, enabled = vm.model != null) { Text(tr("恢复当前模型的默认参数")) }
         }
-        AdvSection("关于") {
+        AdvSection(tr("关于")) {
             Text(
-                "Pixel Dream $APP_VERSION\n芯片 ${vm.chip.soc.ifEmpty { "未知" }} · Hexagon v${vm.chip.arch} · 内存 ${formatBytes(vm.ramBytes)}\n" +
-                    "引擎来自 Nightmare Mobile / Local Dream，许可证 CC BY-NC 4.0（禁止商用）",
+                tr("Pixel Dream {0}\n芯片 {1} · Hexagon v{2} · 内存 {3}\n", APP_VERSION, vm.chip.soc.ifEmpty { tr("未知") }, vm.chip.arch, formatBytes(vm.ramBytes)) +
+                    tr("引擎来自 Nightmare Mobile / Local Dream，许可证 CC BY-NC 4.0（禁止商用）"),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -92,8 +105,8 @@ fun AdvancedPanel(vm: MainViewModel) {
     if (showLog) {
         AlertDialog(
             onDismissRequest = { showLog = false },
-            confirmButton = { TextButton(onClick = { showLog = false }) { Text("关闭") } },
-            title = { Text("引擎日志") },
+            confirmButton = { TextButton(onClick = { showLog = false }) { Text(tr("关闭")) } },
+            title = { Text(tr("引擎日志")) },
             text = {
                 SelectionContainer {
                     Text(
@@ -107,10 +120,10 @@ fun AdvancedPanel(vm: MainViewModel) {
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            title = { Text("清空历史作品？") },
-            text = { Text("删除后无法恢复。已保存到相册的图片不受影响。") },
-            confirmButton = { TextButton(onClick = { vm.clearHistory(); confirmClear = false }) { Text("清空") } },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("取消") } },
+            title = { Text(tr("清空历史作品？")) },
+            text = { Text(tr("删除后无法恢复。已保存到相册的图片不受影响。")) },
+            confirmButton = { TextButton(onClick = { vm.clearHistory(); confirmClear = false }) { Text(tr("清空")) } },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(tr("取消")) } },
         )
     }
 }
@@ -140,21 +153,21 @@ private fun RunOnSection(vm: MainViewModel) {
     val context = LocalContext.current
     var runOn by remember { mutableStateOf(RunPrefs.runOn(context)) }
     var int8Hmx by remember { mutableStateOf(RunPrefs.int8Hmx(context)) }
-    AdvSection("运行方式") {
-        Text("只影响 DiT 类模型（FLUX.2、Z-Image、Krea 2、MOSS、Anima 等）；改动会在下次生成时重新加载引擎。", style = MaterialTheme.typography.bodySmall)
+    AdvSection(tr("运行方式")) {
+        Text(tr("只影响 DiT 类模型（FLUX.2、Z-Image、Krea 2、MOSS、Anima 等）；改动会在下次生成时重新加载引擎。"), style = MaterialTheme.typography.bodySmall)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             RunOn.entries.forEach { mode ->
                 FilterChip(
                     selected = runOn == mode,
                     onClick = { runOn = mode; RunPrefs.setRunOn(context, mode) },
-                    label = { Text(mode.label) },
+                    label = { Text(tr(mode.label)) },
                     enabled = !vm.busy,
                 )
             }
         }
-        Text(runOn.hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(tr(runOn.hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (Chips.noFp16(vm.chip)) {
-            SwitchRow("INT8 矩阵单元", "8s Gen 3 / 8s Gen 4 的 NPU 没有 fp16；关掉会退回更慢的关闭矩阵单元路线", int8Hmx) {
+            SwitchRow(tr("INT8 矩阵单元"), tr("8s Gen 3 / 8s Gen 4 的 NPU 没有 fp16；关掉会退回更慢的关闭矩阵单元路线"), int8Hmx) {
                 int8Hmx = it
                 RunPrefs.setInt8Hmx(context, it)
             }

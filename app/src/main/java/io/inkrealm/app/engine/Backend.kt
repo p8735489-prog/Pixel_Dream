@@ -1,5 +1,6 @@
 package io.inkrealm.app.engine
 
+import io.inkrealm.app.i18n.tr
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
@@ -58,12 +59,12 @@ class Backend(private val context: Context) {
         stopUpscaler()   // NPU 同一时刻只给一个进程用
         val nativeDir = context.applicationInfo.nativeLibraryDir
         val exe = File(nativeDir, "libstable_diffusion_core.so")
-        if (!exe.exists()) throw IOException("APK 里没有引擎文件，请用 GitHub Actions 构建的安装包")
+        if (!exe.exists()) throw IOException(tr("APK 里没有引擎文件，请用 GitHub Actions 构建的安装包"))
 
         // 只有 NPU 模型需要高通运行库，首次使用时下载
         val libDir = if (model.type.needsNpu) prepareRuntime(onStatus) else null
 
-        onStatus("正在加载 ${model.label}…")
+        onStatus(tr("正在加载 {0}…", model.label))
         val port = ServerSocket(0).use { it.localPort }
         val token = ByteArray(24).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
         val mem = memory()
@@ -76,10 +77,10 @@ class Backend(private val context: Context) {
                 ?: DitImport.familyOf(model.dir)?.let { f ->
                     DitSpec(model.id, model.label, f.type, f.family, f.steps, f.cfg, emptyList())
                 }
-                ?: throw IOException("认不出这个 DiT 模型的家族，请用商店里的“导入 DiT”并选择家族")
+                ?: throw IOException(tr("认不出这个 DiT 模型的家族，请用商店里的“导入 DiT”并选择家族"))
             ditFamily = spec.family
             DitEngine.prepare(context, libDir!!, onStatus)
-            onStatus("正在加载 ${model.label}…")
+            onStatus(tr("正在加载 {0}…", model.label))
             ditLaunch(spec, chip, mem.totalMem, mem.availMem, runOn, int8Hmx)
         } else {
             null
@@ -134,7 +135,7 @@ class Backend(private val context: Context) {
             if (!p.isAlive) {
                 val why = lastError()
                 stop()
-                throw IOException("引擎启动失败：$why")
+                throw IOException(tr("引擎启动失败：{0}", why))
             }
             if (healthy(s)) {
                 session = s
@@ -144,7 +145,7 @@ class Backend(private val context: Context) {
             delay(500)
         }
         stop()
-        throw IOException("引擎加载超时")
+        throw IOException(tr("引擎加载超时"))
     }
 
     /**
@@ -181,7 +182,7 @@ class Backend(private val context: Context) {
         stop()   // NPU 同一时刻只给一个进程用
         val nativeDir = context.applicationInfo.nativeLibraryDir
         val exe = File(nativeDir, "libstable_diffusion_core.so")
-        if (!exe.exists()) throw IOException("APK 里没有引擎文件，请用带引擎的安装包")
+        if (!exe.exists()) throw IOException(tr("APK 里没有引擎文件，请用带引擎的安装包"))
         val libDir = prepareRuntime(onStatus)
         val port = ServerSocket(0).use { it.localPort }
         val token = ByteArray(24).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
@@ -210,7 +211,7 @@ class Backend(private val context: Context) {
             if (!p.isAlive) {
                 val why = lastError()
                 stopUpscaler()
-                throw IOException("超分引擎启动失败：$why")
+                throw IOException(tr("超分引擎启动失败：{0}", why))
             }
             if (healthy(s)) {
                 upSession = s
@@ -219,7 +220,7 @@ class Backend(private val context: Context) {
             delay(500)
         }
         stopUpscaler()
-        throw IOException("超分引擎启动超时")
+        throw IOException(tr("超分引擎启动超时"))
     }
 
     fun stopUpscaler() {
@@ -229,7 +230,7 @@ class Backend(private val context: Context) {
     }
 
     fun lastError(): String = synchronized(log) {
-        log.firstOrNull { "ERROR" in it } ?: log.lastOrNull() ?: "没有日志输出"
+        log.firstOrNull { "ERROR" in it } ?: log.lastOrNull() ?: tr("没有日志输出")
     }
 
     private fun healthy(s: Session): Boolean = runCatching {
@@ -273,7 +274,7 @@ class Backend(private val context: Context) {
     }
 
     private suspend fun prepareRuntime(onStatus: (String) -> Unit): File =
-        downloadRuntime { onStatus("首次下载 NPU 运行库 ${(it * 100).toInt()}%") }
+        downloadRuntime { onStatus(tr("首次下载 NPU 运行库 {0}%", (it * 100).toInt())) }
 
     fun deleteRuntime() {
         stop()

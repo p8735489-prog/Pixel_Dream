@@ -1,5 +1,6 @@
 package io.inkrealm.app.ui
 
+import io.inkrealm.app.i18n.tr
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -32,41 +33,41 @@ fun ToolsPanel(vm: MainViewModel) {
         InpaintCard(vm)
         OutpaintCard(vm)
         UpscaleCard(vm)
-        ToolCard("高清修复") {
+        ToolCard(tr("高清修复")) {
             Text(
-                "把大图切成引擎支持的块分别重画再拼回去，能在不换模型的情况下放大并补细节。" +
-                    "需要先有一张图，且不能和局部重绘同时用。",
+                tr("把大图切成引擎支持的块分别重画再拼回去，能在不换模型的情况下放大并补细节。") +
+                    tr("需要先有一张图，且不能和局部重绘同时用。"),
                 style = MaterialTheme.typography.bodySmall,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("启用", Modifier.weight(1f))
+                Text(tr("启用"), Modifier.weight(1f))
                 ThemedSwitch(vm.ultrafix, vm.image != null && !vm.busy) { vm.ultrafix = it }
             }
         }
-        ToolCard("变体种子") {
-            Text("同一个提示词换一批“像但不一样”的图：主种子定基调，变体种子按强度混入。", style = MaterialTheme.typography.bodySmall)
+        ToolCard(tr("变体种子")) {
+            Text(tr("同一个提示词换一批“像但不一样”的图：主种子定基调，变体种子按强度混入。"), style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(
                 vm.subseedText,
                 { text -> vm.subseedText = text.filter(Char::isDigit).take(10) },
-                Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("变体种子，留空不用") },
+                Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text(tr("变体种子，留空不用")) },
                 shape = MaterialTheme.shapes.medium,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
-            Text("强度 ${(vm.subseedStrength * 100).roundToInt()}%", style = MaterialTheme.typography.bodySmall)
+            Text(tr("强度 {0}%", (vm.subseedStrength * 100).roundToInt()), style = MaterialTheme.typography.bodySmall)
             ThemedSlider(vm.subseedStrength, { vm.subseedStrength = it }, 0f..1f)
         }
         val type = vm.model?.type
         val ratios = type?.let { aspectRatiosFor(it) }.orEmpty()
         if (ratios.isNotEmpty()) {
-            ToolCard("宽高比") {
-                Text("SDXL / Anima 的图固定在 1024 画布上渲染，非 1:1 时引擎会重绘中间一块再裁掉。", style = MaterialTheme.typography.bodySmall)
+            ToolCard(tr("宽高比")) {
+                Text(tr("SDXL / Anima 的图固定在 1024 画布上渲染，非 1:1 时引擎会重绘中间一块再裁掉。"), style = MaterialTheme.typography.bodySmall)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     ratios.forEach { (label, value) ->
                         FilterChip(vm.aspectRatio == value, { vm.aspectRatio = value }, label = { Text(label) })
                     }
                 }
                 val (w, h) = aspectSize(vm.aspectRatio)
-                Text("实际输出 $w × $h", style = MaterialTheme.typography.bodySmall)
+                Text(tr("实际输出 {0} × {1}", w, h), style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -74,26 +75,26 @@ fun ToolsPanel(vm: MainViewModel) {
 
 @Composable
 private fun InpaintCard(vm: MainViewModel) {
-    ToolCard("局部重绘") {
+    ToolCard(tr("局部重绘")) {
         Text(
-            "打开后在画布上拖动就是涂遮罩，白色区域会被重画。" +
-                "必须同时打开“图生图”；Inpaint 专用模型能看到洞里的内容，效果最好。",
+            tr("打开后在画布上拖动就是涂遮罩，白色区域会被重画。") +
+                tr("必须同时打开“图生图”；Inpaint 专用模型能看到洞里的内容，效果最好。"),
             style = MaterialTheme.typography.bodySmall,
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("在画布上涂遮罩", Modifier.weight(1f))
+            Text(tr("在画布上涂遮罩"), Modifier.weight(1f))
             ThemedSwitch(vm.maskMode, vm.image != null && !vm.busy) { vm.maskMode = it }
         }
         if (vm.maskMode) {
-            Text("笔刷 ${vm.brushSize.roundToInt()}", style = MaterialTheme.typography.bodySmall)
+            Text(tr("笔刷 {0}", vm.brushSize.roundToInt()), style = MaterialTheme.typography.bodySmall)
             ThemedSlider(vm.brushSize, { vm.brushSize = it }, 6f..96f)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("橡皮擦", Modifier.weight(1f))
+                Text(tr("橡皮擦"), Modifier.weight(1f))
                 ThemedSwitch(vm.eraser) { vm.eraser = it }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = vm::invertMask) { Text("反选") }
-                OutlinedButton(onClick = vm::clearMask) { Text("清空遮罩") }
+                OutlinedButton(onClick = vm::invertMask) { Text(tr("反选")) }
+                OutlinedButton(onClick = vm::clearMask) { Text(tr("清空遮罩")) }
             }
         }
     }
@@ -105,16 +106,16 @@ private fun OutpaintCard(vm: MainViewModel) {
     var top by remember { mutableStateOf(0) }
     var right by remember { mutableStateOf(64) }
     var bottom by remember { mutableStateOf(0) }
-    ToolCard("扩图") {
-        Text("给画布四周加边，新加出来的部分整片进遮罩，生成时由模型补全。", style = MaterialTheme.typography.bodySmall)
-        EdgeSlider("左", left) { left = it }
-        EdgeSlider("右", right) { right = it }
-        EdgeSlider("上", top) { top = it }
-        EdgeSlider("下", bottom) { bottom = it }
+    ToolCard(tr("扩图")) {
+        Text(tr("给画布四周加边，新加出来的部分整片进遮罩，生成时由模型补全。"), style = MaterialTheme.typography.bodySmall)
+        EdgeSlider(tr("左"), left) { left = it }
+        EdgeSlider(tr("右"), right) { right = it }
+        EdgeSlider(tr("上"), top) { top = it }
+        EdgeSlider(tr("下"), bottom) { bottom = it }
         Button(
             onClick = { vm.outpaint(left, top, right, bottom) },
             enabled = vm.image != null && !vm.busy && left + top + right + bottom > 0,
-        ) { Text("应用扩图") }
+        ) { Text(tr("应用扩图")) }
     }
 }
 
@@ -134,19 +135,19 @@ private fun UpscaleCard(vm: MainViewModel) {
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { vm.importUpscaler(it, vm.displayNameOf(it)) }
     }
-    ToolCard("超分") {
-        Text("把当前图片放大 4 倍并补细节。超分模型是一个小文件，用完即释放，不占生成用的内存。", style = MaterialTheme.typography.bodySmall)
+    ToolCard(tr("超分")) {
+        Text(tr("把当前图片放大 4 倍并补细节。超分模型是一个小文件，用完即释放，不占生成用的内存。"), style = MaterialTheme.typography.bodySmall)
         if (vm.upscalers.isEmpty()) {
-            Text("还没有超分模型，先下载一个。", style = MaterialTheme.typography.bodySmall)
+            Text(tr("还没有超分模型，先下载一个。"), style = MaterialTheme.typography.bodySmall)
         } else {
             vm.upscalers.forEach { id ->
                 val spec = UpscalerCatalog.byId(id)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(spec?.label ?: id, Modifier.weight(1f))
                     RadioButton(vm.upscalerId == id, { vm.upscalerId = id })
-                    TextButton(onClick = { vm.deleteUpscaler(id) }, enabled = !vm.busy) { Text("删除") }
+                    TextButton(onClick = { vm.deleteUpscaler(id) }, enabled = !vm.busy) { Text(tr("删除")) }
                 }
-                spec?.about?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                spec?.about?.let { Text(tr(it), style = MaterialTheme.typography.bodySmall) }
             }
         }
         HorizontalDivider(Modifier.padding(vertical = 6.dp))
@@ -157,7 +158,7 @@ private fun UpscaleCard(vm: MainViewModel) {
                 Column(Modifier.weight(1f)) {
                     Text(spec.label)
                     Text(
-                        if (installed) "已安装" else if (build == null) "本机芯片不支持" else formatBytes(build.bytes),
+                        if (installed) tr("已安装") else if (build == null) tr("本机芯片不支持") else formatBytes(build.bytes),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -165,7 +166,7 @@ private fun UpscaleCard(vm: MainViewModel) {
                     TextButton(
                         onClick = { vm.downloadUpscaler(spec) },
                         enabled = build != null && vm.downloadingId == null,
-                    ) { Text(if (vm.downloadingId == spec.id) "下载中…" else "下载") }
+                    ) { Text(if (vm.downloadingId == spec.id) tr("下载中…") else tr("下载")) }
                 }
             }
         }
@@ -173,11 +174,11 @@ private fun UpscaleCard(vm: MainViewModel) {
             OutlinedButton(
                 onClick = { importer.launch(arrayOf("*/*")) },
                 enabled = vm.downloadingId == null,
-            ) { Text("导入 .bin / .pth") }
+            ) { Text(tr("导入 .bin / .pth")) }
             Button(
                 onClick = { if (vm.upscaling) vm.stopUpscaling() else vm.upscale() },
                 enabled = vm.image != null && vm.upscalerId != null && (!vm.busy || vm.upscaling),
-            ) { Text(if (vm.upscaling) "停止" else "开始超分") }
+            ) { Text(if (vm.upscaling) tr("停止") else tr("开始超分")) }
         }
     }
 }

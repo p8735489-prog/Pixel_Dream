@@ -1,5 +1,6 @@
 package io.inkrealm.app.ui
 
+import io.inkrealm.app.i18n.tr
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -61,7 +62,7 @@ fun MainScreen(vm: MainViewModel) {
     }
     val openPicker = { pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
-    var sheetName by rememberSaveable { mutableStateOf(if (vm.models.isEmpty()) Sheet.STORE.name else null) }
+    var sheetName by rememberSaveable { mutableStateOf<String?>(null) }
     var tab by rememberSaveable { mutableStateOf(SettingsTab.PARAMS) }
     val sheet = sheetName?.let(Sheet::valueOf)
     val open = { s: Sheet -> sheetName = if (sheetName == s.name) null else s.name }
@@ -94,7 +95,9 @@ fun MainScreen(vm: MainViewModel) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             TopRow(vm, open, openPicker)
-            CanvasArea(vm, Modifier.weight(1f).fillMaxWidth())
+            CompositionLocalProvider(LocalGlassBackdrop provides paper.takeIf { isGlass }) {
+                CanvasArea(vm, Modifier.weight(1f).fillMaxWidth())
+            }
             PromptPill(vm, Modifier.widthIn(max = 640.dp).fillMaxWidth(), paper.takeIf { isGlass }) { tab = SettingsTab.PARAMS; sheetName = Sheet.SETTINGS.name }
             Spacer(Modifier.height(if (theme.ui == UiStyle.M3E) 64.dp else 80.dp))   // 给悬浮标签栏留位置
         }
@@ -136,8 +139,8 @@ fun MainScreen(vm: MainViewModel) {
                     ) {
                         Box(Modifier.padding(top = 10.dp).size(32.dp, 4.dp).background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp)))
                         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(last.title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                            IconButton(onClick = close) { Icon(Icons.Outlined.ExpandMore, "收起") }
+                            Text(tr(last.title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                            IconButton(onClick = close) { Icon(Icons.Outlined.ExpandMore, tr("收起")) }
                         }
                     }
                     Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -158,7 +161,7 @@ fun MainScreen(vm: MainViewModel) {
             UiStyle.M3E -> FloatingTabs(sheet, tabsModifier, open)
             UiStyle.GLASS -> GlassTabs(sheet, tabsModifier, workbench, theme.glass, open)
             UiStyle.MIUIX -> FloatingNavigationBar(
-                items = tabs.map { NavigationItem(it.first.title, it.second) },
+                items = tabs.map { NavigationItem(tr(it.first.title), it.second) },
                 selected = tabs.indexOfFirst { it.first == sheet },   // -1 表示没有选中
                 onClick = { open(tabs[it].first) },
                 modifier = tabsModifier,
@@ -166,13 +169,7 @@ fun MainScreen(vm: MainViewModel) {
             )
         }
 
-        vm.error?.let { message ->
-            AlertDialog(
-                onDismissRequest = { vm.error = null },
-                confirmButton = { TextButton(onClick = { vm.error = null }) { Text("知道了") } },
-                text = { Text(message) },
-            )
-        }
+        vm.error?.let { message -> AppNotice(message, workbench.takeIf { isGlass }) { vm.error = null } }
     }
 }
 
@@ -195,18 +192,18 @@ private fun TopRow(vm: MainViewModel, open: (Sheet) -> Unit, openPicker: () -> U
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).clickable { open(Sheet.MODEL) }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(vm.model?.label ?: "未选择模型", Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+            Text(vm.model?.label ?: tr("未选择模型"), Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
             Icon(Icons.Outlined.ExpandMore, null)
         }
-        IconButton(onClick = { open(Sheet.GALLERY) }) { AppIcon(IconKey.GALLERY, "图库") }
-        IconButton(onClick = { open(Sheet.TOOLS) }) { AppIcon(IconKey.TOOLS, "工具") }
+        IconButton(onClick = { open(Sheet.GALLERY) }) { AppIcon(IconKey.GALLERY, tr("图库")) }
+        IconButton(onClick = { open(Sheet.TOOLS) }) { AppIcon(IconKey.TOOLS, tr("工具")) }
         Box {
-            IconButton(onClick = { menu = true }) { AppIcon(IconKey.MORE, "更多") }
+            IconButton(onClick = { menu = true }) { AppIcon(IconKey.MORE, tr("更多")) }
             DropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem({ Text("新画布") }, { menu = false; vm.newCanvas() })
-                DropdownMenuItem({ Text("导入图片") }, { menu = false; openPicker() })
-                DropdownMenuItem({ Text("保存") }, { menu = false; vm.save() }, enabled = vm.image != null)
-                DropdownMenuItem({ Text("分享") }, { menu = false; vm.share() }, enabled = vm.image != null)
+                DropdownMenuItem({ Text(tr("新画布")) }, { menu = false; vm.newCanvas() })
+                DropdownMenuItem({ Text(tr("导入图片")) }, { menu = false; openPicker() })
+                DropdownMenuItem({ Text(tr("保存")) }, { menu = false; vm.save() }, enabled = vm.image != null)
+                DropdownMenuItem({ Text(tr("分享")) }, { menu = false; vm.share() }, enabled = vm.image != null)
             }
         }
     }
@@ -231,14 +228,14 @@ private fun PromptPill(vm: MainViewModel, modifier: Modifier, backdrop: Backdrop
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), maxLines = 3,
                 decorationBox = { inner ->
                     Box {
-                        if (vm.prompt.isEmpty()) Text("描述画面", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (vm.prompt.isEmpty()) Text(tr("描述画面"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         inner()
                     }
                 },
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onMore) { Icon(Icons.Outlined.Add, "参数") }
-                IconButton(onClick = vm::randomGenerate, enabled = !vm.busy) { AppIcon(IconKey.SHUFFLE, "随机") }
+                IconButton(onClick = onMore) { Icon(Icons.Outlined.Add, tr("参数")) }
+                IconButton(onClick = vm::randomGenerate, enabled = !vm.busy) { AppIcon(IconKey.SHUFFLE, tr("随机")) }
                 Spacer(Modifier.weight(1f))
                 GenerateButton(vm)
             }
@@ -262,7 +259,7 @@ private fun FloatingTabs(selected: Sheet?, modifier: Modifier, open: (Sheet) -> 
                     shape = RoundedCornerShape(50),
                     color = if (on) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
                 ) {
-                    Text(s.title, Modifier.padding(horizontal = 24.dp, vertical = 12.dp), style = MaterialTheme.typography.labelLarge)
+                    Text(tr(s.title), Modifier.padding(horizontal = 24.dp, vertical = 12.dp), style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -293,7 +290,7 @@ private fun GlassTabs(selected: Sheet?, modifier: Modifier, backdrop: Backdrop, 
         tabs.forEach { (s, icon) ->
             LiquidBottomTab({ open(s) }) {
                 Icon(icon, null, tint = MaterialTheme.colorScheme.onSurface)
-                Text(s.title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelSmall)
+                Text(tr(s.title), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelSmall)
             }
         }
     }
@@ -312,11 +309,11 @@ private fun ModelList(vm: MainViewModel, onPicked: () -> Unit, onStore: () -> Un
             ) {
                 Column(Modifier.padding(16.dp)) {
                     Text(m.label, style = MaterialTheme.typography.titleSmall)
-                    Text((if (m.type.needsNpu) "NPU" else "CPU") + if (current) " · 使用中" else "", style = MaterialTheme.typography.bodySmall)
+                    Text((if (m.type.needsNpu) "NPU" else "CPU") + if (current) tr(" · 使用中") else "", style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
-        if (vm.models.isEmpty()) TextButton(onClick = onStore) { Text("还没有模型，去商店下载") }
+        if (vm.models.isEmpty()) TextButton(onClick = onStore) { Text(tr("还没有模型，去商店下载")) }
     }
 }
 
@@ -325,12 +322,12 @@ private fun SettingsSheet(vm: MainViewModel, openPicker: () -> Unit, tab: Settin
     Column {
         if (LocalThemeController.current?.state?.ui == UiStyle.MIUIX) {
             TabRowWithContour(
-                SettingsTab.entries.map { it.label }, tab.ordinal, Modifier.padding(horizontal = 12.dp),
+                SettingsTab.entries.map { tr(it.label) }, tab.ordinal, Modifier.padding(horizontal = 12.dp),
                 onTabSelected = { onTab(SettingsTab.entries[it]) },
             )
         } else {
             PrimaryTabRow(selectedTabIndex = tab.ordinal, containerColor = Color.Transparent) {
-                SettingsTab.entries.forEach { t -> Tab(t == tab, { onTab(t) }, text = { Text(t.label) }) }
+                SettingsTab.entries.forEach { t -> Tab(t == tab, { onTab(t) }, text = { Text(tr(t.label)) }) }
             }
         }
         AnimatedContent(tab, Modifier.weight(1f).fillMaxWidth(), label = "settingsTab", transitionSpec = {
