@@ -20,9 +20,6 @@ import io.inkrealm.app.i18n.tr
 import io.inkrealm.app.ui.liquid.GlassParams
 import io.inkrealm.app.ui.liquid.LiquidButton
 import io.inkrealm.app.ui.liquid.glass
-import top.yukonga.miuix.kmp.basic.Button as MiuixButton
-import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 
 /** 画布上可取样的背景层；只有液态玻璃风格下非空。 */
 val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
@@ -48,11 +45,6 @@ fun ThemedButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
                 content = label,
             )
         }
-        style == UiStyle.MIUIX -> MiuixButton(
-            onClick, modifier, enabled = enabled,
-            colors = if (primary) MiuixButtonDefaults.buttonColorsPrimary() else MiuixButtonDefaults.buttonColors(),
-            content = label,
-        )
         primary -> Button(onClick, modifier, enabled = enabled) { Text(text) }
         else -> OutlinedButton(onClick, modifier, enabled = enabled) { Text(text) }
     }
@@ -61,9 +53,7 @@ fun ThemedButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
 /** 跟随界面风格的分组卡片。 */
 @Composable
 fun ThemedCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    if (uiStyle() == UiStyle.MIUIX) {
-        MiuixCard(modifier, insideMargin = PaddingValues(16.dp), content = content)
-    } else if (uiStyle() == UiStyle.GLASS) {
+    if (uiStyle() == UiStyle.GLASS) {
         GlassCard(modifier) { Column(Modifier.padding(16.dp), content = content) }
     } else {
         Surface(modifier, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -98,7 +88,6 @@ fun AppNotice(message: String, backdrop: Backdrop?, onDismiss: () -> Unit) {
                 content = body,
             )
         }
-        style == UiStyle.MIUIX -> Dialog(onDismiss) { MiuixCard(insideMargin = PaddingValues(24.dp), content = body) }
         else -> AlertDialog(
             onDismissRequest = onDismiss,
             title = { Text(tr("提示")) },

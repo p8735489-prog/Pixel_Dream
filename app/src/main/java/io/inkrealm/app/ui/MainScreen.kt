@@ -1,5 +1,10 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.foundation.layout.heightIn
+
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -41,10 +46,6 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.inkrealm.app.ui.liquid.*
-import top.yukonga.miuix.kmp.basic.FloatingNavigationBar
-import top.yukonga.miuix.kmp.basic.FloatingNavigationBarMode
-import top.yukonga.miuix.kmp.basic.NavigationItem
-import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -99,24 +100,23 @@ fun MainScreen(vm: MainViewModel) {
     var menu by remember { mutableStateOf(false) }
     BackHandler(enabled = menu) { menu = false }
     val barSpace = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
-        when (theme.ui) { UiStyle.M3E -> 72.dp; UiStyle.GLASS -> 88.dp; UiStyle.MIUIX -> 96.dp }
+        when (theme.ui) { UiStyle.M3E -> 72.dp; UiStyle.GLASS -> 88.dp }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // 面板高度固定为屏幕的七成左右，永远不盖住顶部状态栏
         val sheetHeight = maxHeight * 0.68f
         Box(Modifier.fillMaxSize().then(if (isGlass) Modifier.layerBackdrop(workbench) else Modifier)) {
-        Box(Modifier.fillMaxSize().then(if (isGlass) Modifier.layerBackdrop(paper) else Modifier).gridPaper())
-        // 顶部淡淡的白色过渡，衬托悬浮按键
-        Box(Modifier.fillMaxWidth().height(112.dp).background(Brush.verticalGradient(listOf(paperColor, paperColor.copy(alpha = 0.7f), Color.Transparent))))
+        Box(Modifier.fillMaxSize().then(if (isGlass) Modifier.layerBackdrop(paper) else Modifier).background(paperColor))
         Column(
-            Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 12.dp),
+            Modifier.fillMaxSize().safeDrawingPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            TopRow(vm, open, paper.takeIf { isGlass }) { menu = true }
+            Box(Modifier.padding(horizontal = 12.dp)) { TopRow(vm, open, paper.takeIf { isGlass }) { menu = true } }
             CompositionLocalProvider(LocalGlassBackdrop provides paper.takeIf { isGlass }) {
                 CanvasArea(vm, Modifier.weight(1f).fillMaxWidth())
             }
-            PromptPill(vm, Modifier.widthIn(max = 640.dp).fillMaxWidth(), paper.takeIf { isGlass }) { tab = SettingsTab.PARAMS; sheetName = Sheet.SETTINGS.name }
+            if (isGlass) IosPromptBar(vm, paper) { tab = SettingsTab.PARAMS; sheetName = Sheet.SETTINGS.name }
+            else PromptPill(vm, Modifier.padding(horizontal = 12.dp).widthIn(max = 640.dp).fillMaxWidth(), paper.takeIf { isGlass }) { tab = SettingsTab.PARAMS; sheetName = Sheet.SETTINGS.name }
             Spacer(Modifier.height(if (theme.ui == UiStyle.M3E) 64.dp else 80.dp))   // 给悬浮标签栏留位置
         }
         }
@@ -141,7 +141,7 @@ fun MainScreen(vm: MainViewModel) {
             Box(if (isGlass) Modifier.layerBackdrop(sheetLayer) else Modifier) {
             Surface(
                 // 面板上文字多，玻璃底色至少 75%，保证看得清
-                Modifier.fillMaxWidth().height(sheetHeight).then(if (isGlass) Modifier.glass(workbench, theme.glass, shape, 0.6f) else Modifier),
+                Modifier.fillMaxWidth().height(sheetHeight).then(if (isGlass) Modifier.glass(workbench, theme.glass, shape, 0.6f, edge = false) else Modifier),
                 shape = shape,
                 color = if (isGlass) Color.Transparent else MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface,
@@ -157,6 +157,13 @@ fun MainScreen(vm: MainViewModel) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Box(Modifier.padding(top = 10.dp).size(32.dp, 4.dp).background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp)))
+                        if (isGlass) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                            Text(tr(last.title), Modifier.align(Alignment.Center), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            IconButton(
+                                onClick = close,
+                                modifier = Modifier.align(Alignment.CenterEnd).size(36.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape),
+                            ) { Icon(Icons.Outlined.Close, tr("收起"), Modifier.size(20.dp)) }
+                        } else
                         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(tr(last.title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                             IconButton(onClick = close) { Icon(Icons.Outlined.ExpandMore, tr("收起")) }
@@ -181,26 +188,28 @@ fun MainScreen(vm: MainViewModel) {
             }
         }
 
+        // 雾：浅色模式是白雾，深色模式是黑雾；只在上下，左右什么都不放
+        Box(
+            Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                .height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp)
+                .background(Brush.verticalGradient(listOf(paperColor.copy(alpha = 0.85f), paperColor.copy(alpha = 0f)))),
+        )
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(barSpace + 24.dp)
+                .background(Brush.verticalGradient(listOf(paperColor.copy(alpha = 0f), paperColor.copy(alpha = 0.85f)))),
+        )
+
         val tabsModifier = Modifier.align(Alignment.BottomCenter)
         when (theme.ui) {
             UiStyle.M3E -> FloatingTabs(sheet, tabsModifier, open)
             UiStyle.GLASS -> GlassTabs(sheet, tabsModifier, floatingSource, theme.glass, open)
-            UiStyle.MIUIX -> Box(tabsModifier) {
-                // 库里把 modifier 用在内层，对齐会丢失（标签栏跑到左上角），外面套一层定位
-                FloatingNavigationBar(
-                    items = tabs.map { NavigationItem(tr(it.first.title), it.second) },
-                    selected = tabs.indexOfFirst { it.first == sheet },   // -1 表示没有选中
-                    onClick = { open(tabs[it].first) },
-                    mode = FloatingNavigationBarMode.IconAndText,
-                )
-            }
         }
 
         if (menu) {
             Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null) { menu = false }) {
                 CompositionLocalProvider(LocalGlassBackdrop provides floatingSource.takeIf { isGlass }) {
                     GlassCard(
-                        Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 60.dp, end = 12.dp).width(200.dp),
+                        Modifier.align(if (isGlass) Alignment.TopStart else Alignment.TopEnd).statusBarsPadding().padding(top = 60.dp, start = 12.dp, end = 12.dp).width(200.dp),
                         color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(28.dp),
                     ) {
                         Spacer(Modifier.height(8.dp))
@@ -218,26 +227,19 @@ fun MainScreen(vm: MainViewModel) {
     }
 }
 
-/** 方格纸背景。 */
-@Composable
-private fun Modifier.gridPaper(): Modifier {
-    val paper = MaterialTheme.colorScheme.surface
-    val line = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-    return background(paper).drawBehind {
-        val step = 20.dp.toPx()
-        var x = step
-        while (x < size.width) { drawLine(line, Offset(x, 0f), Offset(x, size.height)); x += step }
-        var y = step
-        while (y < size.height) { drawLine(line, Offset(0f, y), Offset(size.width, y)); y += step }
-    }
-}
-
 /** 顶部悬浮按键：左边模型胶囊，右边一组图标胶囊。 */
 @Composable
 private fun TopRow(vm: MainViewModel, open: (Sheet) -> Unit, backdrop: Backdrop?, onMenu: () -> Unit) {
     CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
+        val ios = uiStyle() == UiStyle.GLASS
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) {
+            if (ios) {
+                GlassCard(color = MaterialTheme.colorScheme.surface, shape = CircleShape) {
+                    IconButton(onClick = onMenu, modifier = Modifier.size(48.dp)) { AppIcon(IconKey.MORE, tr("更多")) }
+                }
+                Spacer(Modifier.width(8.dp))
+            }
+            Box(Modifier.weight(1f), contentAlignment = if (ios) Alignment.Center else Alignment.CenterStart) {
                 GlassCard(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(50)) {
                     Row(
                         Modifier.clickable { open(Sheet.MODEL) }.height(48.dp).padding(start = 18.dp, end = 12.dp),
@@ -253,7 +255,7 @@ private fun TopRow(vm: MainViewModel, open: (Sheet) -> Unit, backdrop: Backdrop?
                 Row(Modifier.height(48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { open(Sheet.GALLERY) }) { AppIcon(IconKey.GALLERY, tr("图库")) }
                     IconButton(onClick = { open(Sheet.TOOLS) }) { AppIcon(IconKey.TOOLS, tr("工具")) }
-                    IconButton(onClick = onMenu) { AppIcon(IconKey.MORE, tr("更多")) }
+                    if (!ios) IconButton(onClick = onMenu) { AppIcon(IconKey.MORE, tr("更多")) }
                 }
             }
         }
@@ -307,6 +309,36 @@ private fun PromptPill(vm: MainViewModel, modifier: Modifier, backdrop: Backdrop
                 Spacer(Modifier.weight(1f))
                 GenerateButton(vm)
             }
+        }
+    }
+}
+
+@Composable
+private fun IosPromptBar(vm: MainViewModel, backdrop: Backdrop, onMore: () -> Unit) {
+    val params = LocalThemeController.current?.state?.glass ?: GlassParams()
+    val color = MaterialTheme.colorScheme.onSurface
+    Row(Modifier.padding(horizontal = 12.dp).widthIn(max = 640.dp).fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+        IconButton(onClick = onMore, modifier = Modifier.size(52.dp).glass(backdrop, params, CircleShape)) {
+            Icon(Icons.Outlined.Add, tr("参数"), tint = color)
+        }
+        Spacer(Modifier.width(8.dp))
+        Row(
+            Modifier.weight(1f).heightIn(min = 52.dp).glass(backdrop, params, RoundedCornerShape(26.dp)).padding(start = 18.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicTextField(
+                vm.prompt, { vm.prompt = it }, Modifier.weight(1f).padding(vertical = 12.dp),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = color),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), maxLines = 3,
+                decorationBox = { inner ->
+                    Box {
+                        if (vm.prompt.isEmpty()) Text(tr("描述画面"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        inner()
+                    }
+                },
+            )
+            IconButton(onClick = vm::randomGenerate, enabled = !vm.busy) { AppIcon(IconKey.SHUFFLE, tr("随机")) }
+            GenerateButton(vm)
         }
     }
 }
@@ -412,12 +444,7 @@ private fun ModelList(vm: MainViewModel, onPicked: () -> Unit, onStore: () -> Un
 @Composable
 private fun SettingsSheet(vm: MainViewModel, openPicker: () -> Unit, tab: SettingsTab, onTab: (SettingsTab) -> Unit) {
     Column {
-        if (LocalThemeController.current?.state?.ui == UiStyle.MIUIX) {
-            TabRowWithContour(
-                SettingsTab.entries.map { tr(it.label) }, tab.ordinal, Modifier.padding(horizontal = 12.dp),
-                onTabSelected = { onTab(SettingsTab.entries[it]) },
-            )
-        } else if (LocalThemeController.current?.state?.ui == UiStyle.GLASS) {
+        if (LocalThemeController.current?.state?.ui == UiStyle.GLASS) {
             val under = MaterialTheme.colorScheme.surface
             GlassSegments(
                 SettingsTab.entries.map { tr(it.label) }, tab.ordinal, Modifier.padding(horizontal = 12.dp),

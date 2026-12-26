@@ -140,7 +140,7 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier, c
 @Composable
 internal fun GenerateButton(vm: MainViewModel) {
     if (uiStyle() != UiStyle.M3E) {
-        // 液态玻璃 / Miuix 用各自库的按钮；批量张数在面板里设
+        // liquid glass 用自己的按钮；批量张数在面板里设
         ThemedButton(
             if (vm.busy) tr("停止") else tr("生成"),
             { if (vm.busy) vm.stopGenerating() else vm.generate() },

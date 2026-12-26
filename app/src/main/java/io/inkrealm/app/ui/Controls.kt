@@ -10,12 +10,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.kyant.backdrop.backdrops.rememberCanvasBackdrop
 import io.inkrealm.app.ui.liquid.LiquidButton
-import top.yukonga.miuix.kmp.basic.Button as MiuixButton
-import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 
 /*
- * 全应用的按钮、标签、弹窗、菜单都从这里走：按界面风格换成液态玻璃 / Miuix / M3。
+ * 全应用的按钮、标签、弹窗、菜单都从这里走：按界面风格换成liquid glass / M3。
  * 参数名和 M3 一致。液态玻璃按钮没有禁用态，禁用时退回 M3。
  */
 
@@ -41,11 +38,6 @@ private fun StyledButton(kind: Kind, onClick: () -> Unit, modifier: Modifier, en
                 content = inked,
             )
         }
-        style == UiStyle.MIUIX && enabled -> MiuixButton(
-            onClick, modifier,
-            colors = if (strong) MiuixButtonDefaults.buttonColorsPrimary() else MiuixButtonDefaults.buttonColors(),
-            content = inked,
-        )
         kind == Kind.FILLED -> Button(onClick, modifier, enabled = enabled, content = content)
         kind == Kind.TONAL -> FilledTonalButton(onClick, modifier, enabled = enabled, content = content)
         kind == Kind.OUTLINED -> OutlinedButton(onClick, modifier, enabled = enabled, content = content)
@@ -107,8 +99,7 @@ fun AppAlertDialog(
     }
     // 系统弹窗是独立窗口，玻璃取不到背后的画面，这里用半透明玻璃色
     Dialog(onDismissRequest) {
-        if (style == UiStyle.MIUIX) MiuixCard(insideMargin = PaddingValues(24.dp), content = body)
-        else Surface(shape = RoundedCornerShape(32.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)) {
+        Surface(shape = RoundedCornerShape(32.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)) {
             Column(Modifier.padding(24.dp), content = body)
         }
     }

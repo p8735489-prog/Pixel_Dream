@@ -93,7 +93,7 @@ fun AppearancePanel() {
         Group(tr("语言"), languageName(I18n.lang)) {
             Chips(Lang.entries, I18n.lang, { languageName(it) }) { I18n.choose(context0, it) }
         }
-        Group(tr("配色"), "${tr(state.palette.label)} · ${tr(state.intensity.label)}") {
+        if (state.ui != UiStyle.GLASS) Group(tr("配色"), "${tr(state.palette.label)} · ${tr(state.intensity.label)}") {
             Text(tr("莫奈取色预设"))
             Chips(Palette.entries, state.palette, { tr(it.label) }) { v -> controller.update { it.copy(palette = v) } }
             Text(tr("激进程度"))

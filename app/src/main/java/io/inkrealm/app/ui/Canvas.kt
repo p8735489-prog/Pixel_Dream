@@ -1,5 +1,8 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+
 import io.inkrealm.app.ui.liquid.glass
 
 import io.inkrealm.app.i18n.tr
@@ -8,10 +11,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,52 +21,29 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 
-/** 棋盘格画布，中间是“生成区域”，支持双指缩放和平移。 */
+/** 画布：固定不动。没有图片时显示像素图标和一句问候。 */
 @Composable
 fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
-    var zoom by remember { mutableStateOf(1f) }
-    var pan by remember { mutableStateOf(Offset.Zero) }
     val (w, h) = vm.size
-    // 涂遮罩时把视图复位，否则手指落点和图上的位置对不上
-    LaunchedEffect(vm.maskMode, vm.image == null) {
-        if (vm.maskMode || vm.image == null) {
-            zoom = 1f
-            pan = Offset.Zero
-        }
-    }
+    val empty = vm.image == null && vm.previewImage == null
 
     Box(
         modifier
             .padding(vertical = 8.dp)
-            .clipToBounds()
-            .pointerInput(vm.maskMode, vm.image == null) {
-                if (!vm.maskMode && vm.image != null) {
-                    detectTransformGestures { _, drag, scale, _ ->
-                        zoom = (zoom * scale).coerceIn(0.5f, 6f)
-                        pan += drag
-                    }
-                }
-            },
         contentAlignment = Alignment.Center,
     ) {
-        Box(
+        if (empty && vm.videoFile == null) EmptyCanvas()
+        if (!empty) Box(
             Modifier
                 .padding(8.dp)
-                .graphicsLayer(scaleX = zoom, scaleY = zoom, translationX = pan.x, translationY = pan.y)
                 .aspectRatio(w.toFloat() / h)
                 .clip(MaterialTheme.shapes.medium)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
                 .pointerInput(vm.maskMode) {
                     if (vm.maskMode) {
                         // 坐标是相对这张图框的，正好换算成 0..1
@@ -94,19 +72,6 @@ fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
                     )
                 }
             }
-            if (vm.image == null && vm.previewImage == null) {
-                Text(
-                    tr("写好提示词，点底部“生成”"), Modifier.align(Alignment.Center),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge,
-                )
-            }
-            Text(
-                tr("生成区域 {0}×{1}", w, h),
-                Modifier.padding(8.dp)
-                    .background(MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.8f), MaterialTheme.shapes.small)
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.labelMedium,
-            )
         }
         // 视频模型：生成完直接在画布里循环播放
         vm.videoFile?.takeIf { vm.isVideoModel }?.let { file ->
@@ -154,12 +119,48 @@ fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
                 }
             }
         }
-        if (vm.image != null && (zoom != 1f || pan != Offset.Zero)) {
-            AppTonalButton(
-                onClick = { zoom = 1f; pan = Offset.Zero },
-                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
-            ) { Text(tr("复位视图")) }
+    }
+}
+
+/** 问候语：前四句按时间段，其余随时可用。 */
+private val greetings = listOf("早上好", "中午好", "下午好", "晚上好")
+private val prompts = listOf("今天画点什么", "今天要怎么做", "想看见什么画面", "描述你心中的画面", "从一个词开始", "让灵感落下第一个像素")
+
+private val pixelArt = listOf(
+    ".##############.",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#..........#...#",
+    "#.........###..#",
+    "#....#...#####.#",
+    "#...###.######.#",
+    "#.############.#",
+    "#.############.#",
+    "#..............#",
+    ".##############.",
+)
+
+@Composable
+private fun EmptyCanvas() {
+    val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+    val now = greetings[when (hour) { in 5..10 -> 0; in 11..13 -> 1; in 14..17 -> 2; else -> 3 }]
+    // 存下标而不是文字：切换语言后同一句话跟着换
+    val pick = androidx.compose.runtime.saveable.rememberSaveable { (0..prompts.size).random() }
+    val gray = Color(0xFF888888)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        androidx.compose.foundation.Canvas(Modifier.size(112.dp, 98.dp)) {
+            val cell = size.width / pixelArt[0].length
+            pixelArt.forEachIndexed { y, row ->
+                row.forEachIndexed { x, c ->
+                    if (c == '#') drawRect(gray, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
+                }
+            }
         }
+        Spacer(Modifier.height(20.dp))
+        Text(tr(if (pick == prompts.size) now else prompts[pick]), color = gray, style = MaterialTheme.typography.titleMedium)
     }
 }
 
