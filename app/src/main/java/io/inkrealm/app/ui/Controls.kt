@@ -108,7 +108,7 @@ fun AppAlertDialog(
     // 系统弹窗是独立窗口，玻璃取不到背后的画面，这里用半透明玻璃色
     Dialog(onDismissRequest) {
         if (style == UiStyle.MIUIX) MiuixCard(insideMargin = PaddingValues(24.dp), content = body)
-        else Surface(shape = RoundedCornerShape(32.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)) {
+        else Surface(shape = RoundedCornerShape(32.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)) {
             Column(Modifier.padding(24.dp), content = body)
         }
     }
@@ -121,7 +121,7 @@ fun AppDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, content: @C
     DropdownMenu(
         expanded, onDismissRequest,
         shape = RoundedCornerShape(if (style == UiStyle.M3E) 12.dp else 24.dp),
-        containerColor = if (style == UiStyle.GLASS) c.surface.copy(alpha = 0.85f) else c.surfaceContainer,
+        containerColor = c.surfaceContainer,
         content = content,
     )
 }

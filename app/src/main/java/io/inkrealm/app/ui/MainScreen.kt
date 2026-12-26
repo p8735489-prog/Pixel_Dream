@@ -1,5 +1,12 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
+
 import io.inkrealm.app.i18n.tr
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -85,17 +92,27 @@ fun MainScreen(vm: MainViewModel) {
     val paperColor = MaterialTheme.colorScheme.surface
     val paper = rememberLayerBackdrop { drawRect(paperColor); drawContent() }
     val workbench = rememberLayerBackdrop { drawRect(paperColor); drawContent() }
+    // 面板内容单独再录一层：浮在面板上的标签栏要折射的是面板内容，不是它后面的画布
+    val sheetLayer = rememberLayerBackdrop { drawRect(paperColor); drawContent() }
+    val stacked = rememberCombinedBackdrop(workbench, sheetLayer)
+    val floatingSource = if (sheet != null) stacked else workbench
+    var menu by remember { mutableStateOf(false) }
+    BackHandler(enabled = menu) { menu = false }
+    val barSpace = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
+        when (theme.ui) { UiStyle.M3E -> 72.dp; UiStyle.GLASS -> 88.dp; UiStyle.MIUIX -> 96.dp }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // 面板高度固定为屏幕的七成左右，永远不盖住顶部状态栏
         val sheetHeight = maxHeight * 0.68f
         Box(Modifier.fillMaxSize().then(if (isGlass) Modifier.layerBackdrop(workbench) else Modifier)) {
         Box(Modifier.fillMaxSize().then(if (isGlass) Modifier.layerBackdrop(paper) else Modifier).gridPaper())
+        // 顶部淡淡的白色过渡，衬托悬浮按键
+        Box(Modifier.fillMaxWidth().height(112.dp).background(Brush.verticalGradient(listOf(paperColor, paperColor.copy(alpha = 0.7f), Color.Transparent))))
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            TopRow(vm, open, openPicker)
+            TopRow(vm, open, paper.takeIf { isGlass }) { menu = true }
             CompositionLocalProvider(LocalGlassBackdrop provides paper.takeIf { isGlass }) {
                 CanvasArea(vm, Modifier.weight(1f).fillMaxWidth())
             }
@@ -121,15 +138,16 @@ fun MainScreen(vm: MainViewModel) {
         ) {
             val corner = LocalThemeController.current?.state?.corner?.dp ?: 28.dp
             val shape = RoundedCornerShape(topStart = corner, topEnd = corner)
+            Box(if (isGlass) Modifier.layerBackdrop(sheetLayer) else Modifier) {
             Surface(
                 // 面板上文字多，玻璃底色至少 75%，保证看得清
-                Modifier.fillMaxWidth().height(sheetHeight).then(if (isGlass) Modifier.glass(workbench, theme.glass, shape, 0.75f) else Modifier),
+                Modifier.fillMaxWidth().height(sheetHeight).then(if (isGlass) Modifier.glass(workbench, theme.glass, shape, 0.6f) else Modifier),
                 shape = shape,
                 color = if (isGlass) Color.Transparent else MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 shadowElevation = if (isGlass) 0.dp else 8.dp,
             ) {
-                Column(Modifier.navigationBarsPadding().padding(bottom = if (theme.ui == UiStyle.M3E) 68.dp else 84.dp)) {
+                Column {
                     var dragged by remember { mutableFloatStateOf(0f) }
                     Column(
                         Modifier.fillMaxWidth().draggable(
@@ -144,7 +162,11 @@ fun MainScreen(vm: MainViewModel) {
                             IconButton(onClick = close) { Icon(Icons.Outlined.ExpandMore, tr("收起")) }
                         }
                     }
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                    CompositionLocalProvider(
+                        LocalBarPadding provides PaddingValues(bottom = barSpace),
+                        LocalGlassBackdrop provides workbench.takeIf { isGlass },
+                    ) {
+                    Box(Modifier.weight(1f).fillMaxWidth().fadeTop()) {
                         when (last) {
                             Sheet.MODEL -> ModelList(vm, onPicked = close) { sheetName = Sheet.STORE.name }
                             Sheet.STORE -> PanelContent(Panel.STORE, vm)
@@ -153,14 +175,16 @@ fun MainScreen(vm: MainViewModel) {
                             Sheet.SETTINGS -> SettingsSheet(vm, openPicker, tab) { tab = it }
                         }
                     }
+                    }
                 }
+            }
             }
         }
 
         val tabsModifier = Modifier.align(Alignment.BottomCenter)
         when (theme.ui) {
             UiStyle.M3E -> FloatingTabs(sheet, tabsModifier, open)
-            UiStyle.GLASS -> GlassTabs(sheet, tabsModifier, workbench, theme.glass, open)
+            UiStyle.GLASS -> GlassTabs(sheet, tabsModifier, floatingSource, theme.glass, open)
             UiStyle.MIUIX -> Box(tabsModifier) {
                 // 库里把 modifier 用在内层，对齐会丢失（标签栏跑到左上角），外面套一层定位
                 FloatingNavigationBar(
@@ -169,6 +193,24 @@ fun MainScreen(vm: MainViewModel) {
                     onClick = { open(tabs[it].first) },
                     mode = FloatingNavigationBarMode.IconAndText,
                 )
+            }
+        }
+
+        if (menu) {
+            Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null) { menu = false }) {
+                CompositionLocalProvider(LocalGlassBackdrop provides floatingSource.takeIf { isGlass }) {
+                    GlassCard(
+                        Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 60.dp, end = 12.dp).width(200.dp),
+                        color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(28.dp),
+                    ) {
+                        Spacer(Modifier.height(8.dp))
+                        MenuRow(tr("新画布")) { menu = false; vm.newCanvas() }
+                        MenuRow(tr("导入图片")) { menu = false; openPicker() }
+                        MenuRow(tr("保存"), vm.image != null) { menu = false; vm.save() }
+                        MenuRow(tr("分享"), vm.image != null) { menu = false; vm.share() }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                }
             }
         }
 
@@ -190,27 +232,50 @@ private fun Modifier.gridPaper(): Modifier {
     }
 }
 
+/** 顶部悬浮按键：左边模型胶囊，右边一组图标胶囊。 */
 @Composable
-private fun TopRow(vm: MainViewModel, open: (Sheet) -> Unit, openPicker: () -> Unit) {
-    var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).clickable { open(Sheet.MODEL) }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(vm.model?.label ?: tr("未选择模型"), Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
-            Icon(Icons.Outlined.ExpandMore, null)
-        }
-        IconButton(onClick = { open(Sheet.GALLERY) }) { AppIcon(IconKey.GALLERY, tr("图库")) }
-        IconButton(onClick = { open(Sheet.TOOLS) }) { AppIcon(IconKey.TOOLS, tr("工具")) }
-        Box {
-            IconButton(onClick = { menu = true }) { AppIcon(IconKey.MORE, tr("更多")) }
-            AppDropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem({ Text(tr("新画布")) }, { menu = false; vm.newCanvas() })
-                DropdownMenuItem({ Text(tr("导入图片")) }, { menu = false; openPicker() })
-                DropdownMenuItem({ Text(tr("保存")) }, { menu = false; vm.save() }, enabled = vm.image != null)
-                DropdownMenuItem({ Text(tr("分享")) }, { menu = false; vm.share() }, enabled = vm.image != null)
+private fun TopRow(vm: MainViewModel, open: (Sheet) -> Unit, backdrop: Backdrop?, onMenu: () -> Unit) {
+    CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                GlassCard(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(50)) {
+                    Row(
+                        Modifier.clickable { open(Sheet.MODEL) }.height(48.dp).padding(start = 18.dp, end = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(vm.model?.label ?: tr("未选择模型"), Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                        Icon(Icons.Outlined.ExpandMore, null)
+                    }
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            GlassCard(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(50)) {
+                Row(Modifier.height(48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { open(Sheet.GALLERY) }) { AppIcon(IconKey.GALLERY, tr("图库")) }
+                    IconButton(onClick = { open(Sheet.TOOLS) }) { AppIcon(IconKey.TOOLS, tr("工具")) }
+                    IconButton(onClick = onMenu) { AppIcon(IconKey.MORE, tr("更多")) }
+                }
             }
         }
     }
 }
+
+@Composable
+private fun MenuRow(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Text(
+        label,
+        Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp),
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.38f),
+        style = MaterialTheme.typography.bodyLarge,
+    )
+}
+
+/** 列表滚到标题下面时渐隐，不留一条硬边。 */
+private fun Modifier.fadeTop(): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = 0f, endY = 20.dp.toPx()), blendMode = BlendMode.DstIn)
+    }
 
 /** 胶囊输入框：＋ 打开参数面板，右侧生成（带张数）。 */
 @Composable
@@ -325,7 +390,7 @@ private fun GlassSegments(labels: List<String>, index: Int, modifier: Modifier, 
 
 @Composable
 private fun ModelList(vm: MainViewModel, onPicked: () -> Unit, onStore: () -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LocalBarPadding.current).padding(horizontal = 12.dp)) {
         vm.models.forEach { m ->
             val current = m.id == vm.model?.id
             Surface(
@@ -367,7 +432,7 @@ private fun SettingsSheet(vm: MainViewModel, openPicker: () -> Unit, tab: Settin
             (fadeIn() + expandVertically()) togetherWith fadeOut()
         }) { t ->
             when (t) {
-                SettingsTab.PARAMS -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
+                SettingsTab.PARAMS -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LocalBarPadding.current).padding(12.dp)) {
                     PromptPanel(vm, openPicker, Modifier.fillMaxWidth())
                 }
                 SettingsTab.OUTPUT -> PanelContent(Panel.SETTINGS, vm)
