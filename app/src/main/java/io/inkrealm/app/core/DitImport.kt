@@ -22,7 +22,10 @@ enum class DitFamily(
     MOSS("MOSS-Image", EngineType.KREA2, 8, 1f),
     FIBO2("Fibo 2.0", EngineType.KREA2, 30, 5f),
     QWEN21("Qwen Image 2.1", EngineType.QWEN21, 20, 1f),
-    IRIS("Iris 3B", EngineType.IRIS, 4, 1f, needsVae = false);
+    IRIS("Iris 3B", EngineType.IRIS, 4, 1f, needsVae = false),
+    ANIMA_DIT("Anima DiT", EngineType.KREA2, 10, 1f),
+    H3IMAGE("MiniMax H3 Image", EngineType.KREA2, 6, 1f),
+    FLUX1("FLUX.1", EngineType.KREA2, 20, 1f);
 
     /** DiT 引擎启动时按家族拼参数用的名字。 */
     val family: String get() = name.lowercase()
@@ -48,10 +51,24 @@ object DitImport {
         DitFamily.valueOf(o.getString("family"))
     }.getOrNull()
 
-    fun writeMarker(dir: File, family: DitFamily) {
-        File(dir, MARKER).writeText(
-            org.json.JSONObject().put("family", family.name).put("type", family.type.flag).toString(),
+    /** 导入时记下的个别参数：与家族默认值不同的步数、CFG，以及模型自带的加速 LoRA。 */
+    data class Extra(val steps: Int? = null, val cfg: Float? = null, val lora: String? = null)
+
+    fun extraOf(dir: File): Extra = runCatching {
+        val o = org.json.JSONObject(File(dir, MARKER).readText())
+        Extra(
+            o.optInt("steps").takeIf { it > 0 },
+            o.optDouble("cfg").takeIf { !it.isNaN() }?.toFloat(),
+            o.optString("lora").takeIf { it.isNotEmpty() },
         )
+    }.getOrDefault(Extra())
+
+    fun writeMarker(dir: File, family: DitFamily, extra: Extra = Extra()) {
+        val o = org.json.JSONObject().put("family", family.name).put("type", family.type.flag)
+        extra.steps?.let { o.put("steps", it) }
+        extra.cfg?.let { o.put("cfg", it.toDouble()) }
+        extra.lora?.let { o.put("lora", it) }
+        File(dir, MARKER).writeText(o.toString())
     }
 
     /**

@@ -1106,7 +1106,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
 /** 模型自带的蒸馏 LoRA（MOSS、Ideogram、Anima 2.9B）：文件在就每次出图都挂上，强度 1.0。 */
 private fun ownLoras(m: io.inkrealm.app.engine.InstalledModel): List<Pair<String, Double>> =
-    io.inkrealm.app.core.DitCatalog.byId(m.id)?.ownLora
+    (io.inkrealm.app.core.DitCatalog.byId(m.id)?.ownLora ?: io.inkrealm.app.core.DitImport.extraOf(m.dir).lora)
         ?.let { java.io.File(m.dir, it) }?.takeIf { it.isFile }
         ?.let { listOf(it.absolutePath to 1.0) }.orEmpty()
 

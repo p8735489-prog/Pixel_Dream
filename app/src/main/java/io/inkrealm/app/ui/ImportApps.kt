@@ -83,7 +83,7 @@ fun ImportFromApps(vm: MainViewModel, onDismiss: () -> Unit) {
                 result?.models?.forEach { m ->
                     val state = when {
                         m.installed -> tr("已安装")
-                        m.type == null -> tr("不支持")
+                        m.type == null -> tr("不支持") + " · " + m.problem.orEmpty()
                         else -> tr("支持") + " · " + m.type.flag
                     }
                     Text("${m.name}  —  $state", style = MaterialTheme.typography.bodyMedium)
