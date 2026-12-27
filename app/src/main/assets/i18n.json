@@ -2257,5 +2257,16 @@
 ],
   "缺少 {0}": ["缺少 {0}", "Missing {0}", "{0} が不足", "{0} 없음"],
   "int8 权重，引擎不支持": ["int8 權重，引擎不支援", "int8 weights are not supported by the engine", "int8 重みはエンジン非対応", "int8 가중치는 엔진에서 지원되지 않음"],
-  "无法识别模型类型": ["無法識別模型類型", "Unrecognized model type", "モデルの種類を認識できません", "모델 유형을 인식할 수 없음"]
+  "无法识别模型类型": ["無法識別模型類型", "Unrecognized model type", "モデルの種類を認識できません", "모델 유형을 인식할 수 없음"],
+  "模型缺少文件：{0}。请删除后重新下载，或从其他应用重新导入以补齐。": ["模型缺少檔案：{0}。請刪除後重新下載，或從其他應用重新匯入以補齊。", "Model files missing: {0}. Delete and download again, or re-import from the other app.", "モデルのファイルが不足：{0}。削除して再ダウンロードするか、他のアプリから再インポートしてください。", "모델 파일 없음: {0}. 삭제 후 다시 다운로드하거나 다른 앱에서 다시 가져오세요."],
+  "NPU 内存映射失败，以 {0} GB 预算重试": ["NPU 記憶體映射失敗，以 {0} GB 預算重試", "NPU mapping failed, retrying with a {0} GB budget", "NPU マッピングに失敗。{0} GB の上限で再試行", "NPU 매핑 실패, {0} GB 한도로 다시 시도"],
+  "当前模型不支持局部重绘，请切换到带 VAE 编码器的 SD 1.5 或 SDXL 模型。": ["目前模型不支援局部重繪，請切換到含 VAE 編碼器的 SD 1.5 或 SDXL 模型。", "This model cannot inpaint. Switch to an SD 1.5 or SDXL model with a VAE encoder.", "このモデルは部分再描画に非対応です。VAE エンコーダ付きの SD 1.5 / SDXL に切り替えてください。", "이 모델은 인페인트를 지원하지 않습니다. VAE 인코더가 있는 SD 1.5 또는 SDXL로 전환하세요."],
+  "涂抹": ["塗抹", "Brush", "ブラシ", "칠하기"],
+  "完成": ["完成", "Done", "完了", "완료"],
+  "在图片上涂抹需要重绘的区域。需支持图生图的模型。": ["在圖片上塗抹需要重繪的區域。需支援圖生圖的模型。", "Paint over the area to redraw. Needs an img2img-capable model.", "描き直す範囲を塗ってください。img2img 対応モデルが必要です。", "다시 그릴 영역을 칠하세요. img2img 지원 모델이 필요합니다."],
+  "开始涂抹": ["開始塗抹", "Start painting", "塗り始める", "칠하기 시작"],
+  "芯片 {0} · Hexagon v{1} · 内存 {2}": ["晶片 {0} · Hexagon v{1} · 記憶體 {2}", "Chip {0} · Hexagon v{1} · RAM {2}", "チップ {0} · Hexagon v{1} · メモリ {2}", "칩 {0} · Hexagon v{1} · 메모리 {2}"],
+  "引擎基于 Local Dream 推理引擎": ["引擎基於 Local Dream 推理引擎", "Engine based on the Local Dream inference engine", "Local Dream 推論エンジンを基盤", "Local Dream 추론 엔진 기반"],
+  "DiT 支持基于 Nightmare": ["DiT 支援基於 Nightmare", "DiT support based on Nightmare", "DiT 対応は Nightmare を基盤", "DiT 지원은 Nightmare 기반"],
+  "许可证 CC BY-NC 4.0（禁止商用）": ["授權 CC BY-NC 4.0（禁止商用）", "License CC BY-NC 4.0 (non-commercial)", "ライセンス CC BY-NC 4.0（商用不可）", "라이선스 CC BY-NC 4.0 (비상업용)"]
 }

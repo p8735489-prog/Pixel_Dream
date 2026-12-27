@@ -50,6 +50,36 @@ class Backend(private val context: Context) {
         (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it)
     }
 
+    private val limits get() = context.getSharedPreferences("dit_map_limit", Context.MODE_PRIVATE)
+    private var launchedBudget: Double? = null
+
+    private fun budgetCap(id: String): Double? = limits.getFloat(id, 0f).takeIf { it > 0f }?.toDouble()
+
+    /**
+     * NPU 拒绝映射缓冲区时，把该模型的显存预算下调一档（沿用 Nightmare 的做法，最低 1.75 GiB）。
+     * 只改变权重分段大小，不改变精度，也不切换到 CPU。返回新预算；不是这类错误或已到下限时返回 null。
+     */
+    fun lowerMapBudget(model: InstalledModel): Double? {
+        if (!model.type.isDit) return null
+        val refused = synchronized(log) { log.any { "buffer mapping failed" in it || "fastrpc_mmap failed" in it } }
+        if (!refused) return null
+        val current = budgetCap(model.id) ?: launchedBudget ?: 2.75
+        val next = maxOf(1.75, current - 0.5)
+        if (next >= current) return null
+        limits.edit().putFloat(model.id, next.toFloat()).apply()
+        val mem = memory()
+        synchronized(log) {
+            log.addLast("[pixeldream] NPU mapping refused: model=${model.id} soc=${chip.soc} v${chip.arch} avail=${mem.availMem} budget $current -> $next GiB")
+            log.clearFailures()
+        }
+        return next
+    }
+
+    private fun ArrayDeque<String>.clearFailures() {
+        val kept = map { it.replace("mapping failed", "mapping refused").replace("fastrpc_mmap failed", "fastrpc_mmap refused") }
+        clear(); addAll(kept)
+    }
+
     private fun launchKey(model: InstalledModel) = "${model.id}|${runOn.name}|$int8Hmx"
 
     /** 确保引擎正以指定模型运行；模型没变就直接复用。 */
@@ -79,9 +109,13 @@ class Backend(private val context: Context) {
                 }
                 ?: throw IOException(tr("认不出这个 DiT 模型的家族，请用商店里的“导入 DiT”并选择家族"))
             ditFamily = spec.family
+            DitImport.missingFor(model.dir, spec.family).takeIf { it.isNotEmpty() }?.let {
+                throw IOException(tr("模型缺少文件：{0}。请删除后重新下载，或从其他应用重新导入以补齐。", it.joinToString("、")))
+            }
             DitEngine.prepare(context, libDir!!, onStatus)
             onStatus(tr("正在加载 {0}…", model.label))
-            ditLaunch(spec, chip, mem.totalMem, mem.availMem, runOn, int8Hmx)
+            ditLaunch(spec, chip, mem.totalMem, mem.availMem, runOn, int8Hmx, budgetCap = budgetCap(model.id))
+                .also { launch -> launchedBudget = launch.env["DIT_MAX_VRAM"]?.toDoubleOrNull() }
         } else {
             null
         }
