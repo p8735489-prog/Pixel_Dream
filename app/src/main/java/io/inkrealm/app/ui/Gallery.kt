@@ -2,6 +2,7 @@ package io.inkrealm.app.ui
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import androidx.compose.material.icons.outlined.SaveAlt
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -142,6 +143,7 @@ private fun Viewer(vm: MainViewModel, start: Int, onClose: () -> Unit) {
                     Row(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Action(Icons.Outlined.Info, tr("详情")) { details = true }
                         Action(Icons.Outlined.Brush, tr("继续创作")) { vm.openHistory(file); onClose() }
+                        Action(Icons.Outlined.SaveAlt, tr("保存")) { vm.saveHistoryToAlbum(file) }
                         Action(Icons.Outlined.Share, tr("分享")) { vm.shareHistory(file) }
                     }
                 }
@@ -160,7 +162,7 @@ private fun Viewer(vm: MainViewModel, start: Int, onClose: () -> Unit) {
 @Composable
 private fun Action(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
     Column(
-        Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 6.dp),
+        Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(icon, null)

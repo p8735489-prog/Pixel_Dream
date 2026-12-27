@@ -54,6 +54,8 @@ data class ScanResult(val models: List<FoundModel>, val loras: List<String>)
 /** 模型目录管理。每个模型一个文件夹，里面的 type.txt 记录引擎类型（有它才算安装完成）。 */
 class ModelStore(private val context: Context) {
     private val root = File(context.filesDir, "models").apply { mkdirs() }
+
+    fun dirOf(id: String) = File(root, id)
     private val cache = File(context.filesDir, "downloads").apply { mkdirs() }
 
     fun installed(): List<InstalledModel> = root.listFiles().orEmpty().mapNotNull { dir ->
@@ -116,7 +118,7 @@ class ModelStore(private val context: Context) {
         val size = { f: RemoteFile -> if (f.convert != null) f.sourceBytes else f.bytes }
         val total = build.files.sumOf(size)
         val have = build.files.sumOf { File(dir, it.name).length() }
-        val peak = build.files.maxOf { if (it.convert != null) it.sourceBytes + it.bytes else it.bytes }
+        val peak = build.files.maxOf { if (it.convert != null) it.sourceBytes + (if (it.bytes > 0) it.bytes else it.sourceBytes) else it.bytes }
         if (root.usableSpace < total - have + peak + 500_000_000L) throw IOException(tr("存储空间不足"))
         var before = 0L
         val ctx = coroutineContext
@@ -124,14 +126,14 @@ class ModelStore(private val context: Context) {
             val target = File(dir, file.name)
             if (file.convert == null) {
                 fetchWithFallback(file, target, file.bytes) { onProgress(before + it, total, index, build.files.size) }
-            } else if (target.length() != file.bytes || Downloader.looksBlank(target)) {
+            } else if (!target.isFile || (file.bytes > 0 && target.length() != file.bytes) || Downloader.looksBlank(target)) {
                 val src = File(dir, file.name + ".src")
                 fetchWithFallback(file, src, file.sourceBytes) { onProgress(before + it, total, index, build.files.size) }
                 val conv = converterFor(file.convert) ?: throw IOException(tr("不认识的转换器 {0}", file.convert))
                 val tmp = File(dir, file.name + ".tmp")
                 try {
                     conv.run(src, tmp, { _, _ -> }, { !ctx.isActive })
-                    if (tmp.length() != file.bytes) throw IOException(tr("转换结果大小不对（{0}/{1}）", tmp.length(), file.bytes))
+                    if (file.bytes > 0 && tmp.length() != file.bytes) throw IOException(tr("转换结果大小不对（{0}/{1}）", tmp.length(), file.bytes))
                     if (!tmp.renameTo(target)) throw IOException(tr("无法保存 {0}", file.name))
                 } finally {
                     tmp.delete()
