@@ -35,6 +35,8 @@ class ScreenShots {
     }
 
     @Test fun capture() {
+        // 没装 Gradle 插件时需要手动开启录制
+        System.setProperty("roborazzi.test.record", "true")
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         // 放两个占位模型目录，让界面显示已安装状态
         listOf("SDXL Lightning", "Anima").forEach {
