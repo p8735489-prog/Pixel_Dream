@@ -71,3 +71,14 @@ dependencies {
     implementation("dev.rikka.shizuku:provider:13.1.5")
     testImplementation("org.json:json:20240303")   // 单测里 android.jar 的 org.json 只是空壳
 }
+
+// 仅本分支使用：在 JVM 上用真实的 Compose 界面代码截图
+android { testOptions { unitTests.isIncludeAndroidResources = true } }
+dependencies {
+    testImplementation(platform("androidx.compose:compose-bom:2025.10.00"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    testImplementation("org.robolectric:robolectric:4.15.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.46.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.46.1")
+}
