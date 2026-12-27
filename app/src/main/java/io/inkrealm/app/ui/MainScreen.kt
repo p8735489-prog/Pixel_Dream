@@ -125,7 +125,10 @@ fun MainScreen(vm: MainViewModel) {
     var showGroup by rememberSaveable { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     BackHandler(enabled = menu != TopMenu.NONE) { menu = TopMenu.NONE }
-    val typing = WindowInsets.imeAnimationTarget.getBottom(LocalDensity.current) > 0
+    // 弹出时按目标高度立即隐藏；收起时等键盘降到标签栏高度附近再上滑，否则动画会被键盘挡住
+    val density = LocalDensity.current
+    val barHeight = with(density) { 96.dp.roundToPx() }
+    val typing = WindowInsets.imeAnimationTarget.getBottom(density) > 0 || WindowInsets.ime.getBottom(density) > barHeight
     val focus = LocalFocusManager.current
     var wasTyping by remember { mutableStateOf(false) }
     LaunchedEffect(typing) {
@@ -241,8 +244,8 @@ fun MainScreen(vm: MainViewModel) {
         // 键盘弹出时标签栏向下滑出屏幕；键盘完全收起后再滑回原位
         AnimatedVisibility(
             !typing, Modifier.align(Alignment.BottomCenter),
-            enter = slideInVertically(tween(220, easing = Motion.EmphasizedDecelerate)) { it * 2 },
-            exit = slideOutVertically(tween(150, easing = Motion.EmphasizedAccelerate)) { it * 2 },
+            enter = slideInVertically(tween(320, easing = Motion.Standard)) { it },
+            exit = slideOutVertically(tween(150, easing = Motion.EmphasizedAccelerate)) { it },
         ) {
             when (theme.ui) {
                 UiStyle.M3E -> FloatingTabs(sheet, Modifier, open)
