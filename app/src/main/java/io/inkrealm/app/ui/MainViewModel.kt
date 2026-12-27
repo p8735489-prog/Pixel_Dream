@@ -1,5 +1,6 @@
 package io.inkrealm.app.ui
 
+import android.os.SystemClock
 import io.inkrealm.app.engine.ApiServer
 import io.inkrealm.app.engine.ApiResponse
 import io.inkrealm.app.engine.ShizukuAccess
@@ -151,6 +152,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val canUndo get() = undoStack.isNotEmpty()
     val canRedo get() = redoStack.isNotEmpty()
     var history by mutableStateOf(listHistory()); private set
+    /** 画布上这张图的生成参数；超分后随新图一起存入图库。 */
+    private var currentMeta: String? = null
 
     // ---- 视频（Wan）----
     private val videoDir = File(app.filesDir, "videos").apply { mkdirs() }
@@ -703,6 +706,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- 画布操作 ----
     private fun show(next: Bitmap?) {
+        currentMeta = null
         undoStack.add(image)
         if (undoStack.size > 12) undoStack.removeAt(0)
         redoStack.clear()
@@ -935,8 +939,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         upscaleJob = viewModelScope.launch {
             try {
                 val session = backend.ensureUpscaler { text -> status = text }
+                val started = SystemClock.elapsedRealtime()
+                val meta = currentMeta
                 val out = EngineClient.upscale(session, src, file.absolutePath, false)
                 show(out)
+                val record = JSONObject(meta ?: "{}")
+                    .put("width", out.width).put("height", out.height)
+                    .put("upscale", out.width / maxOf(1, src.width)).put("upscaler", id)
+                    .put("upscaleMs", SystemClock.elapsedRealtime() - started).toString()
+                currentMeta = record
+                withContext(Dispatchers.IO) { saveHistory(out, record) }
+                history = listHistory()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -978,6 +991,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openHistory(file: File) {
         BitmapFactory.decodeFile(file.path)?.let(::show)
+        currentMeta = runCatching { File(file.path.removeSuffix(".png") + ".json").readText() }.getOrNull()
         applyParams(file)
     }
 
@@ -990,6 +1004,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             history = listHistory()
         }
+    }
+
+    private fun saveHistory(bitmap: Bitmap, record: String) {
+        val stamp = System.currentTimeMillis()
+        File(historyDir, "$stamp.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        File(historyDir, "$stamp.json").writeText(record)
+    }
+
+    /** 直接分享图库里的文件，不改动画布和当前参数。 */
+    fun shareHistory(file: File) {
+        val app = getApplication<Application>()
+        runCatching {
+            val copy = File(app.cacheDir, "logs/pixeldream-share.png").apply { parentFile?.mkdirs() }
+            file.copyTo(copy, overwrite = true)
+            val uri = androidx.core.content.FileProvider.getUriForFile(app, app.packageName + ".files", copy)
+            val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            send.clipData = android.content.ClipData.newRawUri("", uri)
+            app.startActivity(Intent.createChooser(send, tr("分享")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.onFailure { error = tr("分享失败") }
     }
 
     private fun listHistory(): List<File> =
@@ -1057,6 +1091,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         loras = ownLoras(m) + userLoraList(m),
                     )
                     var result: Bitmap? = null
+                    val started = SystemClock.elapsedRealtime()
                     while (result == null) {
                         try {
                             result = EngineClient.generate(session, request) { s, t, preview ->
@@ -1073,20 +1108,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             session = backend.ensure(m) { text -> status = text }
                         }
                     }
+                    val elapsed = SystemClock.elapsedRealtime() - started
                     previewImage = null
                     show(result)
+                    val loras = org.json.JSONArray()
+                    request.loras.forEach { (path, weight) ->
+                        loras.put(JSONObject().put("name", File(path).name.removeSuffix(".safetensors")).put("weight", weight.toDouble()))
+                    }
+                    val record = JSONObject().put("model", m.id).put("modelName", m.label)
+                        .put("prompt", request.prompt).put("negative", request.negative)
+                        .put("steps", request.steps).put("cfg", request.cfg.toDouble()).put("sampler", request.sampler)
+                        .put("width", w).put("height", h).put("seed", request.seed)
+                        .put("durationMs", elapsed).put("loras", loras).put("upscale", 1).toString()
+                    currentMeta = record
                     // 遮罩只对这一张有意义，画完就清掉，免得下一张被旧遮罩挡住
                     clearMask()
                     withContext(Dispatchers.IO) {
                         if (autoSave) runCatching { writeToGallery(result) }
-                        val stamp = System.currentTimeMillis()
-                        File(historyDir, "$stamp.png").outputStream()
-                            .use { result.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                        File(historyDir, "$stamp.json").writeText(
-                            JSONObject().put("model", m.id).put("prompt", request.prompt).put("negative", request.negative)
-                                .put("steps", request.steps).put("cfg", request.cfg.toDouble()).put("sampler", request.sampler)
-                                .put("width", w).put("height", h).put("seed", request.seed).toString(),
-                        )
+                        saveHistory(result, record)
                     }
                     history = listHistory()
                 }
