@@ -1,5 +1,7 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.graphics.TransformOrigin
@@ -118,8 +120,16 @@ fun MainScreen(vm: MainViewModel) {
     val stacked = rememberCombinedBackdrop(workbench, sheetLayer)
     val floatingSource = if (sheet != null) stacked else workbench
     var menu by remember { mutableStateOf(TopMenu.NONE) }
+    var showGroup by rememberSaveable { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
     BackHandler(enabled = menu != TopMenu.NONE) { menu = TopMenu.NONE }
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val focus = LocalFocusManager.current
+    var wasTyping by remember { mutableStateOf(false) }
+    LaunchedEffect(typing) {
+        if (wasTyping && !typing) focus.clearFocus()
+        wasTyping = typing
+    }
     val barSpace = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
         when (theme.ui) { UiStyle.M3E -> 88.dp; UiStyle.GLASS -> 88.dp }
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -249,13 +259,13 @@ fun MainScreen(vm: MainViewModel) {
         AnimatedVisibility(
             menu != TopMenu.NONE,
             Modifier.align(if (start) Alignment.TopStart else Alignment.TopEnd).statusBarsPadding()
-                .padding(top = 60.dp, start = 12.dp, end = 12.dp),
+                .padding(top = 36.dp),
             enter = scaleIn(spring(dampingRatio = 0.65f, stiffness = 420f), initialScale = 0.4f, transformOrigin = origin) + fadeIn(),
             exit = scaleOut(spring(stiffness = 700f), targetScale = 0.6f, transformOrigin = origin) + fadeOut(),
         ) {
             CompositionLocalProvider(LocalGlassBackdrop provides floatingSource.takeIf { isGlass }) {
                 GlassCard(
-                    Modifier.width(if (shownMenu == TopMenu.MODEL) 260.dp else 200.dp),
+                    Modifier.padding(start = 12.dp, end = 12.dp, top = 24.dp, bottom = 24.dp).width(if (shownMenu == TopMenu.MODEL) 260.dp else 200.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = RoundedCornerShape(24.dp), floating = true,
                 ) {
                     Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
@@ -269,6 +279,12 @@ fun MainScreen(vm: MainViewModel) {
                                 MenuRow(tr("导入图片")) { menu = TopMenu.NONE; openPicker() }
                                 MenuRow(tr("保存"), vm.image != null) { menu = TopMenu.NONE; vm.save() }
                                 MenuRow(tr("分享"), vm.image != null) { menu = TopMenu.NONE; vm.share() }
+                                HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                                MenuRow(tr("赞助")) {
+                                    menu = TopMenu.NONE
+                                    runCatching { uriHandler.openUri("https://ifdian.net/a/cubaicuan") }
+                                }
+                                MenuRow(tr("交流群")) { menu = TopMenu.NONE; showGroup = true }
                             }
                     }
                 }
@@ -276,6 +292,7 @@ fun MainScreen(vm: MainViewModel) {
         }
 
         if (vm.editingMask) MaskEditor(vm)
+        if (showGroup) GroupDialog { showGroup = false }
 
         vm.error?.let { message -> AppNotice(message, workbench.takeIf { isGlass }, onShareLog = vm::shareLog) { vm.error = null } }
     }

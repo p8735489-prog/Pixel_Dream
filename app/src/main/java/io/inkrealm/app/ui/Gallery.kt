@@ -3,6 +3,7 @@ package io.inkrealm.app.ui
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -145,7 +146,11 @@ private fun Viewer(vm: MainViewModel, start: Int, onClose: () -> Unit) {
                     }
                 }
             }
-            AnimatedVisibility(details, Modifier.align(Alignment.BottomCenter), enter = slideInVertically { it }, exit = slideOutVertically { it }) {
+            AnimatedVisibility(
+                details, Modifier.align(Alignment.BottomCenter),
+                enter = slideInVertically(tween(Motion.DurationLong, easing = Motion.EmphasizedDecelerate)) { it },
+                exit = slideOutVertically(tween(Motion.DurationShort, easing = Motion.EmphasizedAccelerate)) { it },
+            ) {
                 Details(file) { details = false }
             }
         }
@@ -219,7 +224,7 @@ private fun Details(file: File, onClose: () -> Unit) {
             runCatching { JSONObject(File(file.path.removeSuffix(".png") + ".json").readText()) }.getOrDefault(JSONObject())
         }
     }
-    val o = record ?: return
+    val o = record ?: JSONObject()
     val missing = tr("未记录")
     fun text(key: String) = o.optString(key).ifEmpty { missing }
     val size = if (o.has("width")) "${o.optInt("width")} × ${o.optInt("height")}" else missing
@@ -242,9 +247,14 @@ private fun Details(file: File, onClose: () -> Unit) {
         color = MaterialTheme.colorScheme.surface,
     ) {
         Column(Modifier.navigationBarsPadding()) {
-            Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp).size(36.dp, 4.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp)),
+            )
+            Row(Modifier.padding(start = 24.dp, end = 16.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(tr("图片详情"), style = MaterialTheme.typography.titleLarge)
+                    Text(tr("图片详情"), style = MaterialTheme.typography.headlineSmall)
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(timeOf(file)),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -155,18 +155,23 @@ private fun EmptyCanvas() {
     val now = greetings[when (hour) { in 5..10 -> 0; in 11..13 -> 1; in 14..17 -> 2; else -> 3 }]
     // 存下标而不是文字：切换语言后同一句话跟着换
     val pick = androidx.compose.runtime.saveable.rememberSaveable { (0..prompts.size).random() }
-    val gray = Color(0xFF888888)
+    val glass = uiStyle() == UiStyle.GLASS
+    val ink = if (glass) Color(0xFF888888) else MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+    val halo = if (glass) Color.Transparent else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+    val caption = if (glass) Color(0xFF888888) else MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(168.dp).background(halo, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
         androidx.compose.foundation.Canvas(Modifier.size(112.dp, 98.dp)) {
             val cell = size.width / pixelArt[0].length
             pixelArt.forEachIndexed { y, row ->
                 row.forEachIndexed { x, c ->
-                    if (c == '#') drawRect(gray, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
+                    if (c == '#') drawRect(ink, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
                 }
             }
         }
-        Spacer(Modifier.height(20.dp))
-        Text(tr(if (pick == prompts.size) now else prompts[pick]), color = gray, style = MaterialTheme.typography.titleMedium)
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(tr(if (pick == prompts.size) now else prompts[pick]), color = caption, style = MaterialTheme.typography.titleMedium)
     }
 }
 
