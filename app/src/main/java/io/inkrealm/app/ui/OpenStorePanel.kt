@@ -40,6 +40,7 @@ import kotlinx.coroutines.launch
 /** 开源商店的界面状态，挂在 ViewModel 上，切换页面后保留。 */
 class OpenStoreState {
     var tab by mutableStateOf(0)
+    var lora by mutableStateOf(false)
     var query by mutableStateOf("")
     var repos by mutableStateOf<List<HubApi.Repo>?>(null)
     var repo by mutableStateOf<HubApi.Repo?>(null)
@@ -74,7 +75,11 @@ class OpenStoreState {
     fun search(scope: CoroutineScope) {
         close()
         repos = null
-        run(scope) { repos = HubApi.search(query.trim()) }
+        run(scope) {
+            val result = HubApi.search(query.trim(), lora)
+            repos = result.repos
+            result.fallback?.let { message = tr("所选接口搜索失败，以下结果来自 {0}", it) }
+        }
     }
 
     fun open(scope: CoroutineScope, target: HubApi.Repo) {
@@ -82,7 +87,7 @@ class OpenStoreState {
         repo = target
         run(scope) {
             val all = HubApi.files(target.id)
-            files = all.filter { OpenStore.candidate(it.path, it.bytes) }
+            files = all.filter { if (lora) OpenStore.candidateLora(it.path, it.bytes) else OpenStore.candidate(it.path, it.bytes) }
             val url = OpenStore.pageImage(target.id, HubApi.readme(target.id), all.map { it.path })
             if (url == null) {
                 imageState = tr("无图片")
@@ -113,6 +118,21 @@ class OpenStoreState {
             reviewing = file.path
             try {
                 approved = file to HubApi.review(id, file)
+            } catch (e: OpenStore.Rejected) {
+                rejected = rejected + (file.path to tr(e.message ?: ""))
+            } finally {
+                reviewing = null
+            }
+        }
+    }
+
+    fun reviewLora(scope: CoroutineScope, file: HubApi.RepoFile, passed: () -> Unit) {
+        val id = repo?.id ?: return
+        run(scope) {
+            reviewing = file.path
+            try {
+                HubApi.reviewLora(id, file)
+                passed()
             } catch (e: OpenStore.Rejected) {
                 rejected = rejected + (file.path to tr(e.message ?: ""))
             } finally {
@@ -154,11 +174,23 @@ fun OpenStorePanel(vm: MainViewModel) {
     val state = vm.openStore
     val repo = state.repo
     BackHandler(repo != null) { state.close() }
-    val search = { if (state.query.isNotBlank()) state.search(vm.scope) }
+    val search = { state.search(vm.scope) }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = LocalBarPadding.current, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { StoreTabs(state) }
         if (repo == null) {
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(false to tr("DiT 模型"), true to "LoRA").forEach { (value, label) ->
+                        AppFilterChip(state.lora == value, {
+                            if (state.lora != value) {
+                                state.lora = value
+                                if (state.repos != null || state.loading) search()
+                            }
+                        }, label = { Text(label) })
+                    }
+                }
+            }
             item {
                 Column {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -187,7 +219,8 @@ fun OpenStorePanel(vm: MainViewModel) {
             }
             item {
                 Text(
-                    tr("审核机制：下载前读取文件头，仅放行可识别且本机能运行或转换的 DiT 模型。社区模型未经内容审查，请自行留意许可协议。"),
+                    if (state.lora) tr("LoRA 仅用于 DiT 模型，下载前检查文件头。请按仓库说明选择与底模匹配的 LoRA。")
+                    else tr("审核机制：下载前读取文件头，仅放行可识别且本机能运行或转换的 DiT 模型。社区模型未经内容审查，请自行留意许可协议。"),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -230,10 +263,10 @@ fun OpenStorePanel(vm: MainViewModel) {
             }
         } else {
             val files = state.files
-            if (files != null && files.isEmpty()) item { Text(tr("此仓库没有可用的 DiT 主模型文件")) }
+            if (files != null && files.isEmpty()) item { Text(if (state.lora) tr("此仓库没有可用的 LoRA 文件") else tr("此仓库没有可用的 DiT 主模型文件")) }
             items(files.orEmpty(), key = { it.path }) { f ->
-                val id = vm.openModelId(repo.id, f.path)
-                val installed = vm.models.any { it.id == id }
+                val id = if (state.lora) vm.openLoraName(repo.id, f.path) else vm.openModelId(repo.id, f.path)
+                val installed = if (state.lora) vm.userLoras.any { it.name == id } else vm.models.any { it.id == id }
                 val active = vm.downloadingId == id
                 val reason = state.rejected[f.path]
                 GlassCard(Modifier.fillMaxWidth()) {
@@ -259,9 +292,12 @@ fun OpenStorePanel(vm: MainViewModel) {
                                 active -> AppOutlinedButton(onClick = vm::cancelDownload) { Text(tr("暂停")) }
                                 installed -> Text(tr("已安装"))
                                 else -> AppTonalButton(
-                                    onClick = { state.review(vm.scope, f) },
+                                    onClick = {
+                                        if (state.lora) state.reviewLora(vm.scope, f) { vm.downloadOpenLora(repo.id, f) }
+                                        else state.review(vm.scope, f)
+                                    },
                                     enabled = !state.loading && vm.downloadingId == null && reason == null,
-                                ) { Text(if (state.reviewing == f.path) tr("审核中") else tr("审核")) }
+                                ) { Text(if (state.reviewing == f.path) tr("审核中") else if (state.lora) tr("下载") else tr("审核")) }
                             }
                         },
                     )

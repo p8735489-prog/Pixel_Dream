@@ -2326,5 +2326,11 @@
  "这是 LoRA，不是 DiT 主模型":["這是 LoRA，不是 DiT 主模型","This is a LoRA, not a DiT model","これは LoRA です","LoRA 파일입니다"],
  "无法确认是受支持的 DiT 家族":["無法確認是受支援的 DiT 家族","Not a supported DiT family","対応する DiT ではありません","지원되는 DiT 계열이 아닙니다"],
  "只能转换 16 位或 32 位权重":["只能轉換 16 位或 32 位權重","Only 16/32-bit weights can be converted","16/32 ビットのみ変換できます","16/32비트만 변환할 수 있습니다"],
- "该家族无法在本机转换，请选择 GGUF 或 fp8 版本":["該家族無法在本機轉換，請選擇 GGUF 或 fp8 版本","No on-device converter; choose a GGUF or fp8 file","端末で変換できません。GGUF か fp8 を選んでください","기기에서 변환할 수 없습니다. GGUF 또는 fp8을 선택하세요"]
+ "该家族无法在本机转换，请选择 GGUF 或 fp8 版本":["該家族無法在本機轉換，請選擇 GGUF 或 fp8 版本","No on-device converter; choose a GGUF or fp8 file","端末で変換できません。GGUF か fp8 を選んでください","기기에서 변환할 수 없습니다. GGUF 또는 fp8을 선택하세요"],
+ "DiT 模型":["DiT 模型","DiT models","DiT モデル","DiT 모델"],
+ "所选接口搜索失败，以下结果来自 {0}":["所選接口搜尋失敗，以下結果來自 {0}","The selected API failed; results are from {0}","選択した API が失敗したため {0} の結果を表示","선택한 API 실패, {0} 결과를 표시합니다"],
+ "LoRA 仅用于 DiT 模型，下载前检查文件头。请按仓库说明选择与底模匹配的 LoRA。":["LoRA 僅用於 DiT 模型，下載前檢查檔案頭。請按倉庫說明選擇與底模相符的 LoRA。","LoRAs apply to DiT models only; the header is checked first. Pick one matching your base model.","LoRA は DiT 専用です。ベースモデルに合うものを選んでください。","LoRA는 DiT 전용입니다. 베이스 모델에 맞는 것을 고르세요."],
+ "此仓库没有可用的 LoRA 文件":["此倉庫沒有可用的 LoRA 檔案","No usable LoRA file in this repository","利用できる LoRA がありません","사용 가능한 LoRA가 없습니다"],
+ "不是 LoRA 权重文件":["不是 LoRA 權重檔案","Not a LoRA file","LoRA ファイルではありません","LoRA 파일이 아닙니다"],
+ "这是 SD/SDXL LoRA，DiT 引擎无法使用":["這是 SD/SDXL LoRA，DiT 引擎無法使用","SD/SDXL LoRA; the DiT engine cannot use it","SD/SDXL 用 LoRA は使えません","SD/SDXL LoRA는 사용할 수 없습니다"]
 }
