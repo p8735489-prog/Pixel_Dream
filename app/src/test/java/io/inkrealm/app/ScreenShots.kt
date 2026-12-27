@@ -7,7 +7,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
-import io.inkrealm.app.engine.EngineType
+import io.inkrealm.app.core.EngineType
 import io.inkrealm.app.i18n.I18n
 import io.inkrealm.app.ui.InkTheme
 import io.inkrealm.app.ui.MainScreen
