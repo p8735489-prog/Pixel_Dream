@@ -11,6 +11,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.inkrealm.app.core.samplersFor
+import io.inkrealm.app.core.schedulesFor
+import io.inkrealm.app.core.splitSampler
+import io.inkrealm.app.core.withSampler
 import io.inkrealm.app.core.sizesFor
 import kotlin.math.roundToInt
 
@@ -26,9 +29,15 @@ fun QuickParams(vm: MainViewModel) {
         AppAssistChip(onClick = { editing = Editing.CFG }, label = { Text("CFG ${"%.1f".format(vm.cfg)}") })
         MenuChip("${vm.size.first}×${vm.size.second}", sizesFor(type).map { s -> "${s.first}×${s.second}" to { vm.size = s } })
         val samplers = samplersFor(type)
+        val (base, suffix) = splitSampler(vm.sampler)
         MenuChip(
-            samplers.firstOrNull { it.second == vm.sampler }?.first ?: vm.sampler,
-            samplers.map { (label, value) -> label to { vm.sampler = value } },
+            samplers.firstOrNull { it.second == base }?.first ?: base,
+            samplers.map { (label, value) -> label to { vm.sampler = withSampler(type, vm.sampler, value) } },
+        )
+        val schedules = schedulesFor(type, vm.sampler)
+        if (schedules.isNotEmpty()) MenuChip(
+            schedules.firstOrNull { it.second == suffix }?.first ?: "Normal",
+            schedules.map { (label, value) -> label to { vm.sampler = base + value } },
         )
         if (type == io.inkrealm.app.core.EngineType.WAN) {
             // 视频：帧数必须是 4n+1，按 24fps 换算成秒数方便选

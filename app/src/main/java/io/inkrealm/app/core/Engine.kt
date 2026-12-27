@@ -1,14 +1,69 @@
 package io.inkrealm.app.core
 
-/** 引擎认识的采样器名字（显示名 to 接口值）。 */
+// 采样器与调度器列表沿用 Nightmare Mobile；接口值为“采样器_调度器”，例如 dpm3_sde_karras。
+
+/** SD 1.5 / SDXL 的采样器（显示名 to 接口值）。 */
 val SAMPLERS = listOf(
     "DPM++ 2M" to "dpm",
-    "DPM++ 2M Karras" to "dpm_karras",
     "DPM++ 2M SDE" to "dpm_sde",
+    "DPM++ 3M" to "dpm3",
+    "DPM++ 3M SDE" to "dpm3_sde",
+    "DPM++ SDE (2x)" to "dpmpp_sde",
+    "Euler a" to "euler_a",
+    "Euler" to "euler",
+    "LCM" to "lcm",
+    "LCM Trailing (DMD2)" to "lcm_trailing",
+)
+
+/** DiT 引擎的采样器。 */
+val DIT_SAMPLERS = listOf(
     "Euler" to "euler",
     "Euler a" to "euler_a",
+    "Heun (2x)" to "heun",
+    "DPM++ 2M" to "dpm++2m",
+    "DPM++ 2M SDE" to "dpm++2m_sde",
+    "ER-SDE" to "er_sde",
+    "Res Multistep" to "res_multistep",
+    "iPNDM" to "ipndm",
     "LCM" to "lcm",
 )
+
+private val SCHEDULES = listOf("Normal" to "", "Karras" to "_karras", "Exponential" to "_exponential")
+
+private val DIT_SCHEDULES = SCHEDULES + listOf(
+    "SGM Uniform" to "_sgm_uniform",
+    "Bong Tangent" to "_bong_tangent",
+    "Simple" to "_simple",
+    "Beta" to "_beta",
+    "Linear Quadratic" to "_linear_quadratic",
+    "Beta57" to "_beta57",
+    "Radiance Shift" to "_radiance_shift",
+)
+
+/** 把接口值拆成（采样器, 调度器后缀）。 */
+fun splitSampler(value: String): Pair<String, String> {
+    val suffix = DIT_SCHEDULES.map { it.second }.firstOrNull { it.isNotEmpty() && value.endsWith(it) }.orEmpty()
+    return value.removeSuffix(suffix) to suffix
+}
+
+/** 当前采样器可选的调度器（显示名 to 后缀）；不支持时为空。 */
+fun schedulesFor(type: EngineType, sampler: String): List<Pair<String, String>> = when {
+    type == EngineType.ANIMA || type == EngineType.WAN || type == EngineType.IRIS -> emptyList()
+    splitSampler(sampler).first.startsWith("lcm") -> emptyList()
+    type.isDit -> DIT_SCHEDULES
+    else -> SCHEDULES
+}
+
+/** 换采样器时尽量保留原来的调度器。 */
+fun withSampler(type: EngineType, old: String, sampler: String): String {
+    val suffix = splitSampler(old).second
+    return if (schedulesFor(type, sampler).any { it.second == suffix }) sampler + suffix else sampler
+}
+
+fun supportsSampler(type: EngineType, value: String): Boolean {
+    val (base, suffix) = splitSampler(value)
+    return samplersFor(type).any { it.second == base } && (suffix.isEmpty() || schedulesFor(type, base).any { it.second == suffix })
+}
 
 /** 画布尺寸：NPU 模型是预编译的固定尺寸；SD1.5 的 CPU 模型可以自选。 */
 fun sizesFor(type: EngineType): List<Pair<Int, Int>> = when {
@@ -48,7 +103,7 @@ fun aspectSize(ratio: String): Pair<Int, Int> {
 
 /** 不同管线支持的采样器不一样。 */
 fun samplersFor(type: EngineType): List<Pair<String, String>> = when {
-    type.isDit -> listOf("Euler" to "euler", "Euler a" to "euler_a", "LCM" to "lcm")
+    type.isDit -> DIT_SAMPLERS
     type == EngineType.ANIMA -> listOf("Euler" to "euler", "Euler a" to "euler_a")
     else -> SAMPLERS
 }

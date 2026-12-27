@@ -1,4 +1,4 @@
-## 0.24.1
+## 0.25.0
 
-- 修复键盘收起后底部标签栏看不到上滑动画的问题。
-- 背景改为接近白色的 M3E 淡色，卡片与底栏色调统一。
+- 采样器与调度器列表对齐 Nightmare：DPM++ 3M、DPM++ SDE、Heun、ER-SDE、Res Multistep、iPNDM 等；DiT 模型支持 Karras、Simple、Beta 等 10 种调度器。
+- 采样器与调度器分开选择。
