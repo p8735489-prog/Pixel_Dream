@@ -1,5 +1,6 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.animation.core.animateDpAsState
@@ -86,6 +87,7 @@ private enum class TopMenu { NONE, MODEL, MORE }
 
 private enum class SettingsTab(val label: String) { OUTPUT("出图"), LOOK("外观"), ADVANCED("高级") }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MainScreen(vm: MainViewModel) {
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
@@ -123,7 +125,7 @@ fun MainScreen(vm: MainViewModel) {
     var showGroup by rememberSaveable { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     BackHandler(enabled = menu != TopMenu.NONE) { menu = TopMenu.NONE }
-    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val typing = WindowInsets.imeAnimationTarget.getBottom(LocalDensity.current) > 0
     val focus = LocalFocusManager.current
     var wasTyping by remember { mutableStateOf(false) }
     LaunchedEffect(typing) {
@@ -239,8 +241,8 @@ fun MainScreen(vm: MainViewModel) {
         // 键盘弹出时标签栏向下滑出屏幕；键盘完全收起后再滑回原位
         AnimatedVisibility(
             !typing, Modifier.align(Alignment.BottomCenter),
-            enter = slideInVertically(motion.defaultSpatialSpec()) { it * 2 } + fadeIn(),
-            exit = slideOutVertically(motion.fastSpatialSpec()) { it * 2 } + fadeOut(),
+            enter = slideInVertically(tween(220, easing = Motion.EmphasizedDecelerate)) { it * 2 },
+            exit = slideOutVertically(tween(150, easing = Motion.EmphasizedAccelerate)) { it * 2 },
         ) {
             when (theme.ui) {
                 UiStyle.M3E -> FloatingTabs(sheet, Modifier, open)

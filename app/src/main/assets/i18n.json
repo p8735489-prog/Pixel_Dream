@@ -2283,5 +2283,15 @@
   "反面提示词": ["反面提示詞", "Negative prompt", "ネガティブプロンプト", "네거티브 프롬프트"],
   "赞助": ["贊助", "Sponsor", "支援する", "후원"],
   "交流群": ["交流群", "Community group", "交流グループ", "커뮤니티"],
-  "复制群号": ["複製群號", "Copy group number", "グループ番号をコピー", "그룹 번호 복사"]
+  "复制群号": ["複製群號", "Copy group number", "グループ番号をコピー", "그룹 번호 복사"],
+  "生成参数": ["生成參數", "Parameters", "生成パラメータ", "생성 설정"],
+  "翻译词表": ["翻譯詞表", "Tag dictionary", "翻訳辞書", "번역 사전"],
+  "内置常用词 {0} 条": ["內建常用詞 {0} 條", "{0} built-in tags", "内蔵タグ {0} 件", "기본 태그 {0}개"],
+  "已导入 {0} 条": ["已匯入 {0} 條", "{0} tags imported", "{0} 件を読み込み済み", "{0}개 가져옴"],
+  "输入提示词时显示中英对照建议，支持用中文查找。可导入与 Local Dream 通用的 CSV 词表。": ["輸入提示詞時顯示中英對照建議，支援用中文查找。可匯入與 Local Dream 通用的 CSV 詞表。", "Shows bilingual suggestions while typing. Accepts the same CSV files as Local Dream.", "入力中に対訳候補を表示します。Local Dream と共通の CSV を読み込めます。", "입력 중 번역 제안을 표시합니다. Local Dream과 같은 CSV를 가져올 수 있습니다."],
+  "导入 CSV": ["匯入 CSV", "Import CSV", "CSV を読み込む", "CSV 가져오기"],
+  "清除": ["清除", "Clear", "消去", "지우기"],
+  "已启用 {0} / {1}": ["已啟用 {0} / {1}", "{0} of {1} enabled", "{1} 件中 {0} 件有効", "{1}개 중 {0}개 사용"],
+  "展开全部": ["展開全部", "Show all", "すべて表示", "모두 보기"],
+  "作者 Shirakawa · 个人开发者": ["作者 Shirakawa · 個人開發者", "By Shirakawa · independent developer", "作者 Shirakawa · 個人開発者", "제작 Shirakawa · 개인 개발자"]
 }

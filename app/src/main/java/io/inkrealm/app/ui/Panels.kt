@@ -110,6 +110,9 @@ private fun Picker(current: String, options: List<Pair<String, () -> Unit>>) {
 }
 
 @Composable
+private fun Label(text: String) = Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+
+@Composable
 private fun SettingsPanel(vm: MainViewModel) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LocalBarPadding.current).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -119,23 +122,20 @@ private fun SettingsPanel(vm: MainViewModel) {
             Picker(vm.model?.label ?: tr("还没有模型"), vm.models.map { m -> m.label to { vm.select(m) } })
         }
         if (vm.model?.type?.isDit == true) LoraSection(vm)
-        Section(tr("尺寸")) {
+        Section(tr("生成参数")) {
+            Label(tr("尺寸"))
             val sizes = vm.model?.let { sizesFor(it.type) } ?: listOf(512 to 512)
             Picker("${vm.size.first} × ${vm.size.second}", sizes.map { s -> "${s.first} × ${s.second}" to { vm.size = s } })
-        }
-        Section(tr("步数 {0}", vm.steps)) {
+            Label(tr("步数 {0}", vm.steps))
             ThemedSlider(vm.steps.toFloat(), { vm.steps = it.roundToInt() }, 1f..50f)
-        }
-        Section(tr("引导强度 CFG {0}", "%.1f".format(vm.cfg))) {
+            Label(tr("引导强度 CFG {0}", "%.1f".format(vm.cfg)))
             ThemedSlider(vm.cfg, { vm.cfg = (it * 2).roundToInt() / 2f }, 1f..20f)
-        }
-        Section(tr("采样器")) {
+            Label(tr("采样器"))
             Picker(
                 samplersFor(vm.model?.type ?: EngineType.SD15_NPU).firstOrNull { it.second == vm.sampler }?.first ?: vm.sampler,
                 samplersFor(vm.model?.type ?: EngineType.SD15_NPU).map { (label, value) -> label to { vm.sampler = value } },
             )
-        }
-        Section(tr("种子")) {
+            Label(tr("种子"))
             OutlinedTextField(
                 vm.seedText, { text -> vm.seedText = text.filter(Char::isDigit).take(10) },
                 Modifier.fillMaxWidth(), placeholder = { Text(tr("留空为随机")) }, singleLine = true,
@@ -143,6 +143,7 @@ private fun SettingsPanel(vm: MainViewModel) {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
         }
+        TagDictionarySection()
         val type = vm.model?.type
         if (type == EngineType.SD15_CPU || type == EngineType.SDXL_MNN) {
             Section(tr("运行设备")) {
@@ -165,19 +166,32 @@ private fun LoraSection(vm: MainViewModel) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(vm::importLora)
     }
+    var expanded by rememberSaveable { mutableStateOf(false) }
     Section("LoRA") {
         if (vm.userLoras.isEmpty()) {
             Text(
                 tr("尚未导入 LoRA。LoRA 须与当前模型属于同一家族。"),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        } else {
+            // 默认只列出已启用的，其余收起，避免设置页过长
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { expanded = !expanded },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    tr("已启用 {0} / {1}", vm.userLoras.count { vm.loraOn[it.name] != null }, vm.userLoras.size),
+                    Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(if (expanded) tr("收起") else tr("展开全部"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
         }
-        vm.userLoras.forEach { f ->
+        vm.userLoras.filter { expanded || vm.loraOn[it.name] != null }.forEach { f ->
             val strength = vm.loraOn[f.name]
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(strength != null, { on -> if (on) vm.loraOn[f.name] = 1f else vm.loraOn.remove(f.name) })
                 Text(f.name.removeSuffix(".safetensors"), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                IconButton(onClick = { vm.deleteLora(f) }) { Icon(Icons.Outlined.Delete, tr("删除")) }
+                if (expanded) IconButton(onClick = { vm.deleteLora(f) }) { Icon(Icons.Outlined.Delete, tr("删除")) }
             }
             if (strength != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

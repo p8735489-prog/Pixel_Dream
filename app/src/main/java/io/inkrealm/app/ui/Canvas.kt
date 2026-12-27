@@ -43,7 +43,7 @@ fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
     ) {
         if (empty && vm.videoFile == null) BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             // 空间不够（键盘弹出、小屏）时不画，避免和面板重叠
-            if (maxHeight > 170.dp) EmptyCanvas()
+            if (maxHeight > 120.dp) EmptyCanvas((maxHeight - 56.dp).coerceAtMost(168.dp))
         }
         if (!empty) Box(
             Modifier
@@ -150,7 +150,7 @@ private val pixelArt = listOf(
 )
 
 @Composable
-private fun EmptyCanvas() {
+private fun EmptyCanvas(art: androidx.compose.ui.unit.Dp) {
     val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
     val now = greetings[when (hour) { in 5..10 -> 0; in 11..13 -> 1; in 14..17 -> 2; else -> 3 }]
     // 存下标而不是文字：切换语言后同一句话跟着换
@@ -160,8 +160,8 @@ private fun EmptyCanvas() {
     val halo = if (glass) Color.Transparent else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
     val caption = if (glass) Color(0xFF888888) else MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(168.dp).background(halo, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
-        androidx.compose.foundation.Canvas(Modifier.size(112.dp, 98.dp)) {
+        Box(Modifier.size(art).background(halo, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.size(art * 2 / 3, art * 7 / 12)) {
             val cell = size.width / pixelArt[0].length
             pixelArt.forEachIndexed { y, row ->
                 row.forEachIndexed { x, c ->
