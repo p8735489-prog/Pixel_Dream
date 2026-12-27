@@ -114,7 +114,7 @@ class OpenStoreState {
             try {
                 approved = file to HubApi.review(id, file)
             } catch (e: OpenStore.Rejected) {
-                rejected = rejected + (file.path to (e.message ?: ""))
+                rejected = rejected + (file.path to tr(e.message ?: ""))
             } finally {
                 reviewing = null
             }

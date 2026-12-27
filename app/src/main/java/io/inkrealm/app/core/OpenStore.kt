@@ -1,6 +1,5 @@
 package io.inkrealm.app.core
 
-import io.inkrealm.app.i18n.tr
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -12,6 +11,7 @@ object OpenStore {
     /** 审核通过后的结果：companion 是商店里提供文本编码器等配套文件的模型 id。 */
     data class Verdict(val family: DitFamily, val companion: String, val convert: String?)
 
+    /** message 是中文原文，界面显示时再翻译。 */
     class Rejected(message: String) : Exception(message)
 
     private val PREFIXES = listOf("model.diffusion_model.", "diffusion_model.", "net.")
@@ -28,11 +28,11 @@ object OpenStore {
     /** 解析 GGUF 文件头（只需要张量表）；数据不够长时抛异常。 */
     fun gguf(bytes: ByteArray): Map<String, Tensor> {
         val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        if (b.int != 0x46554747) throw Rejected(tr("不是有效的 GGUF 文件"))
-        if (b.int < 2) throw Rejected(tr("不是有效的 GGUF 文件"))
+        if (b.int != 0x46554747) throw Rejected("不是有效的 GGUF 文件")
+        if (b.int < 2) throw Rejected("不是有效的 GGUF 文件")
         val tensors = b.long
         val kvs = b.long
-        if (tensors !in 1..100_000 || kvs !in 0..10_000) throw Rejected(tr("不是有效的 GGUF 文件"))
+        if (tensors !in 1..100_000 || kvs !in 0..10_000) throw Rejected("不是有效的 GGUF 文件")
         fun string(): String {
             val n = b.long.toInt()
             require(n in 0..b.remaining())
@@ -51,7 +51,7 @@ object OpenStore {
                     require(count in 0..b.remaining())
                     repeat(count.toInt()) { skip(item) }
                 }
-                else -> throw Rejected(tr("不是有效的 GGUF 文件"))
+                else -> throw Rejected("不是有效的 GGUF 文件")
             }
         }
         repeat(kvs.toInt()) { string(); skip(b.int) }
@@ -70,9 +70,9 @@ object OpenStore {
     fun review(tensors: Map<String, Tensor>, gguf: Boolean, int8: Boolean = false): Verdict {
         val t = tensors.mapKeys { (name, _) -> PREFIXES.fold(name) { s, p -> s.removePrefix(p) } }
         val names = t.keys
-        if (names.any { "lora_" in it }) throw Rejected(tr("这是 LoRA，不是 DiT 主模型"))
-        if (names.any { "distilled_guidance_layer." in it }) throw Rejected(tr("这看起来是 Chroma 检查点，目前引擎跑不了，无法导入"))
-        if (int8 || names.any { "comfy_quant" in it }) throw Rejected(tr("int8 权重，引擎不支持"))
+        if (names.any { "lora_" in it }) throw Rejected("这是 LoRA，不是 DiT 主模型")
+        if (names.any { "distilled_guidance_layer." in it }) throw Rejected("这看起来是 Chroma 检查点，目前引擎跑不了，无法导入")
+        if (int8 || names.any { "comfy_quant" in it }) throw Rejected("int8 权重，引擎不支持")
         val dtypes = t.values.map { it.dtype }.toSet()
         fun has(prefix: String) = names.any { it.startsWith(prefix) }
         fun width(name: String) = t[name]?.shape?.firstOrNull()
@@ -89,14 +89,14 @@ object OpenStore {
                 Verdict(DitFamily.FLUX2, "flux2_klein_9b", null)
             has("double_blocks.") && has("vector_in.") && t["img_in.weight"]?.shape == listOf(3072L, 64L) ->
                 Verdict(DitFamily.FLUX1, "flux1_dev", null)
-            else -> throw Rejected(tr("无法确认是受支持的 DiT 家族"))
+            else -> throw Rejected("无法确认是受支持的 DiT 家族")
         }
         if (!gguf) {
             if (verdict.convert != null) {
-                if (dtypes.any { it != "F16" && it != "BF16" && it != "F32" }) throw Rejected(tr("只能转换 16 位或 32 位权重"))
+                if (dtypes.any { it != "F16" && it != "BF16" && it != "F32" }) throw Rejected("只能转换 16 位或 32 位权重")
             } else if (verdict.family != DitFamily.ANIMA_DIT && dtypes.none { it.startsWith("F8") }) {
                 // 没有本机转换器的家族，只接受引擎能直接读的 fp8
-                throw Rejected(tr("该家族无法在本机转换，请选择 GGUF 或 fp8 版本"))
+                throw Rejected("该家族无法在本机转换，请选择 GGUF 或 fp8 版本")
             }
         }
         return verdict

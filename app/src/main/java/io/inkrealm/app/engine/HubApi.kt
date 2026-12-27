@@ -79,10 +79,10 @@ object HubApi {
                 OpenStore.review(OpenStore.gguf(head), gguf = true)
             } else {
                 val first = request(url, 8) { it.take(8) }
-                if (first.size < 8) throw OpenStore.Rejected(tr("无法读取文件头"))
+                if (first.size < 8) throw OpenStore.Rejected("无法读取文件头")
                 var n = 0L
                 for (i in 7 downTo 0) n = (n shl 8) or (first[i].toLong() and 0xFF)
-                if (n !in 2..(16L shl 20)) throw OpenStore.Rejected(tr("无法读取文件头"))
+                if (n !in 2..(16L shl 20)) throw OpenStore.Rejected("无法读取文件头")
                 val head = request(url, 8 + n) { it.take(8 + n.toInt()) }
                 val json = head.copyOfRange(8, head.size).decodeToString()
                 OpenStore.review(OpenStore.safetensors(json), gguf = false, int8 = "comfy_quant" in json)
@@ -92,7 +92,7 @@ object HubApi {
         } catch (e: IOException) {
             throw e
         } catch (e: Exception) {
-            throw OpenStore.Rejected(tr("无法读取文件头"))
+            throw OpenStore.Rejected("无法读取文件头")
         }
     }
 }
