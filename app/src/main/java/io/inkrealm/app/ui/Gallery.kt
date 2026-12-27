@@ -1,0 +1,287 @@
+package io.inkrealm.app.ui
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import io.inkrealm.app.i18n.tr
+import java.io.File
+import java.text.DateFormat
+import java.util.Date
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+private fun timeOf(file: File) = Date(file.nameWithoutExtension.toLongOrNull() ?: file.lastModified())
+
+/** 图库：按日期分组的缩略图，点开进入大图查看。 */
+@Composable
+fun HistoryPanel(vm: MainViewModel) {
+    if (vm.history.isEmpty()) {
+        Box(Modifier.fillMaxSize().padding(LocalBarPadding.current).padding(16.dp), contentAlignment = Alignment.TopCenter) {
+            Column(
+                Modifier.padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(Icons.Outlined.Collections, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
+                Text(tr("暂无作品"), style = MaterialTheme.typography.titleMedium)
+                Text(tr("生成的作品将显示在此处"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        return
+    }
+    var viewing by rememberSaveable { mutableStateOf<Int?>(null) }
+    val history = vm.history
+    val days = remember(history) { history.groupBy { DateFormat.getDateInstance(DateFormat.LONG).format(timeOf(it)) } }
+    LazyVerticalGrid(
+        GridCells.Adaptive(112.dp), Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 12.dp, end = 12.dp,
+            top = LocalBarPadding.current.calculateTopPadding() + 8.dp,
+            bottom = LocalBarPadding.current.calculateBottomPadding() + 8.dp,
+        ),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        days.forEach { (day, files) ->
+            item(key = day, span = { GridItemSpan(maxLineSpan) }) {
+                Row(Modifier.padding(start = 4.dp, top = 8.dp, bottom = 2.dp), verticalAlignment = Alignment.Bottom) {
+                    Text(day, style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.width(8.dp))
+                    Text("${files.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            items(files, key = { it.name }) { file -> Thumbnail(file) { viewing = history.indexOf(file) } }
+        }
+    }
+    viewing?.let { start -> Viewer(vm, start.coerceIn(0, history.lastIndex)) { viewing = null } }
+}
+
+@Composable
+private fun Thumbnail(file: File, onClick: () -> Unit) {
+    val bitmap by produceState<Bitmap?>(null, file) {
+        value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = 3 }) }
+    }
+    Box(
+        Modifier.aspectRatio(1f).pressScale(0.94f).clip(RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(onClick = onClick),
+    ) {
+        bitmap?.let { Image(it.asImageBitmap(), tr("历史作品"), Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+    }
+}
+
+/** 大图：左右滑动切换，双指缩放，双击放大，单击隐藏按钮，可展开图片详情。 */
+@Composable
+private fun Viewer(vm: MainViewModel, start: Int, onClose: () -> Unit) {
+    val pager = rememberPagerState(start) { vm.history.size }
+    var zoomed by remember { mutableStateOf(false) }
+    var chrome by remember { mutableStateOf(true) }
+    var details by remember { mutableStateOf(false) }
+    val file = vm.history.getOrNull(pager.currentPage) ?: return
+    Dialog(onDismissRequest = { if (details) details = false else onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = !zoomed, pageSpacing = 16.dp, key = { vm.history.getOrNull(it)?.name ?: it }) { page ->
+                vm.history.getOrNull(page)?.let { item ->
+                    ZoomImage(item, pager.currentPage == page, onZoom = { zoomed = it }) { if (details) details = false else chrome = !chrome }
+                }
+            }
+            AnimatedVisibility(chrome, Modifier.align(Alignment.TopCenter), enter = fadeIn(), exit = fadeOut()) {
+                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OverlayIconButton(Icons.Outlined.Close, tr("关闭"), onClick = onClose)
+                    Text(
+                        "${pager.currentPage + 1} / ${vm.history.size}", Modifier.weight(1f), color = Color.White,
+                        style = MaterialTheme.typography.titleSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                    OverlayIconButton(Icons.Outlined.Delete, tr("删除")) {
+                        if (vm.history.size <= 1) onClose()
+                        vm.deleteHistory(file)
+                    }
+                }
+            }
+            AnimatedVisibility(chrome && !details, Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it }) {
+                Surface(Modifier.navigationBarsPadding().padding(bottom = 16.dp), shape = RoundedCornerShape(50), color = Color.White.copy(alpha = 0.14f), contentColor = Color.White) {
+                    Row(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Action(Icons.Outlined.Info, tr("详情")) { details = true }
+                        Action(Icons.Outlined.Brush, tr("继续创作")) { vm.openHistory(file); onClose() }
+                        Action(Icons.Outlined.Share, tr("分享")) { vm.shareHistory(file) }
+                    }
+                }
+            }
+            AnimatedVisibility(details, Modifier.align(Alignment.BottomCenter), enter = slideInVertically { it }, exit = slideOutVertically { it }) {
+                Details(file) { details = false }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Action(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    Column(
+        Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, null)
+        Text(label, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun ZoomImage(file: File, current: Boolean, onZoom: (Boolean) -> Unit, onTap: () -> Unit) {
+    val bitmap by produceState<Bitmap?>(null, file) { value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(file.path) } }
+    var scale by remember { mutableFloatStateOf(1f) }
+    var x by remember { mutableFloatStateOf(0f) }
+    var y by remember { mutableFloatStateOf(0f) }
+    val tap by rememberUpdatedState(onTap)
+    fun apply(next: Float, dx: Float, dy: Float, width: Int, height: Int) {
+        scale = next.coerceIn(1f, 6f)
+        x = (x + dx).coerceIn(-width * (scale - 1) / 2, width * (scale - 1) / 2)
+        y = (y + dy).coerceIn(-height * (scale - 1) / 2, height * (scale - 1) / 2)
+        onZoom(scale > 1.01f)
+    }
+    // 翻到别的页后复位
+    LaunchedEffect(current) { if (!current) { scale = 1f; x = 0f; y = 0f } else onZoom(scale > 1.01f) }
+    Box(
+        Modifier.fillMaxSize()
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = { tap() },
+                    onDoubleTap = { if (scale > 1.01f) { x = 0f; y = 0f; apply(1f, 0f, 0f, size.width, size.height) } else apply(2.5f, 0f, 0f, size.width, size.height) },
+                )
+            }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    do {
+                        val event = awaitPointerEvent()
+                        // 只有双指或已放大时接管手势，否则留给左右翻页
+                        if (event.changes.size > 1 || scale > 1.01f) {
+                            val pan = event.calculatePan()
+                            apply(scale * event.calculateZoom(), pan.x, pan.y, size.width, size.height)
+                            event.changes.forEach { it.consume() }
+                        }
+                    } while (event.changes.any { it.pressed })
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        bitmap?.let {
+            Image(
+                it.asImageBitmap(), tr("历史作品"),
+                Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale; translationX = x; translationY = y },
+                contentScale = ContentScale.Fit,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Details(file: File, onClose: () -> Unit) {
+    val record by produceState<JSONObject?>(null, file) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { JSONObject(File(file.path.removeSuffix(".png") + ".json").readText()) }.getOrDefault(JSONObject())
+        }
+    }
+    val o = record ?: return
+    val missing = tr("未记录")
+    fun text(key: String) = o.optString(key).ifEmpty { missing }
+    val size = if (o.has("width")) "${o.optInt("width")} × ${o.optInt("height")}" else missing
+    val time = if (o.has("durationMs")) tr("{0} 秒", "%.1f".format(o.optLong("durationMs") / 1000.0)) else missing
+    val upscale = when {
+        !o.has("upscale") -> missing
+        o.optInt("upscale") <= 1 -> tr("未启用")
+        else -> "×${o.optInt("upscale")}  ${o.optString("upscaler")}"
+    }
+    val loras = o.optJSONArray("loras")?.let { list ->
+        (0 until list.length()).joinToString("\n") { i ->
+            val l = list.getJSONObject(i)
+            "${l.optString("name")}  ·  ${"%.2f".format(l.optDouble("weight"))}"
+        }.ifEmpty { tr("无") }
+    } ?: missing
+
+    Surface(
+        Modifier.fillMaxWidth().fillMaxHeight(0.62f),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        color = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(Modifier.navigationBarsPadding()) {
+            Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr("图片详情"), style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(timeOf(file)),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(onClick = onClose) { Icon(Icons.Outlined.ExpandMore, tr("收起")) }
+            }
+            SelectionContainer {
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Info(tr("模型"), o.optString("modelName").ifEmpty { text("model") })
+                    Pair2(tr("推理时间"), time, tr("图片尺寸"), size)
+                    Pair2(tr("步数"), text("steps"), "CFG", text("cfg"))
+                    Pair2(tr("采样器"), text("sampler"), tr("超分放大"), upscale)
+                    Info("LoRA", loras)
+                    Info(tr("正面提示词"), text("prompt"))
+                    Info(tr("反面提示词"), if (o.has("negative")) o.optString("negative").ifEmpty { tr("无") } else missing)
+                    Info(tr("种子"), text("seed"))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Info(label: String, value: String, modifier: Modifier = Modifier.fillMaxWidth()) {
+    Surface(modifier, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            Text(value, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+private fun Pair2(first: String, a: String, second: String, b: String) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Info(first, a, Modifier.weight(1f).fillMaxHeight())
+        Info(second, b, Modifier.weight(1f).fillMaxHeight())
+    }
+}

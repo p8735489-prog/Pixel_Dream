@@ -2268,5 +2268,17 @@
   "芯片 {0} · Hexagon v{1} · 内存 {2}": ["晶片 {0} · Hexagon v{1} · 記憶體 {2}", "Chip {0} · Hexagon v{1} · RAM {2}", "チップ {0} · Hexagon v{1} · メモリ {2}", "칩 {0} · Hexagon v{1} · 메모리 {2}"],
   "引擎基于 Local Dream 推理引擎": ["引擎基於 Local Dream 推理引擎", "Engine based on the Local Dream inference engine", "Local Dream 推論エンジンを基盤", "Local Dream 추론 엔진 기반"],
   "DiT 支持基于 Nightmare": ["DiT 支援基於 Nightmare", "DiT support based on Nightmare", "DiT 対応は Nightmare を基盤", "DiT 지원은 Nightmare 기반"],
-  "许可证 CC BY-NC 4.0（禁止商用）": ["授權 CC BY-NC 4.0（禁止商用）", "License CC BY-NC 4.0 (non-commercial)", "ライセンス CC BY-NC 4.0（商用不可）", "라이선스 CC BY-NC 4.0 (비상업용)"]
+  "许可证 CC BY-NC 4.0（禁止商用）": ["授權 CC BY-NC 4.0（禁止商用）", "License CC BY-NC 4.0 (non-commercial)", "ライセンス CC BY-NC 4.0（商用不可）", "라이선스 CC BY-NC 4.0 (비상업용)"],
+  "详情": ["詳情", "Details", "詳細", "상세"],
+  "继续创作": ["繼續創作", "Edit", "編集", "이어서"],
+  "图片详情": ["圖片詳情", "Image details", "画像の詳細", "이미지 정보"],
+  "未记录": ["未記錄", "Not recorded", "記録なし", "기록 없음"],
+  "{0} 秒": ["{0} 秒", "{0} s", "{0} 秒", "{0}초"],
+  "未启用": ["未啟用", "Off", "オフ", "사용 안 함"],
+  "无": ["無", "None", "なし", "없음"],
+  "推理时间": ["推理時間", "Inference time", "推論時間", "추론 시간"],
+  "图片尺寸": ["圖片尺寸", "Image size", "画像サイズ", "이미지 크기"],
+  "超分放大": ["超解析放大", "Upscale", "アップスケール", "업스케일"],
+  "正面提示词": ["正面提示詞", "Prompt", "プロンプト", "프롬프트"],
+  "反面提示词": ["反面提示詞", "Negative prompt", "ネガティブプロンプト", "네거티브 프롬프트"]
 }
