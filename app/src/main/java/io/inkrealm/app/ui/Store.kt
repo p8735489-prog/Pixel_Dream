@@ -107,6 +107,8 @@ fun StorePanel(vm: MainViewModel) {
                 val current = vm.model?.id == m.id
                 ModelCard(Modifier.animateItem().padding(bottom = 10.dp), selected = current) {
                 ListItem(
+                    modifier = Modifier.padding(vertical = if (vm.showCovers) 8.dp else 0.dp),
+                    leadingContent = if (vm.showCovers) ({ Cover(vm, "m_" + m.id, repoOf(m.id)) }) else null,
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     headlineContent = { Text(m.label, style = MaterialTheme.typography.titleMedium) },
                     supportingContent = { Text(if (current) tr("当前使用 · {0}", m.type.flag) else m.type.flag) },
@@ -168,6 +170,8 @@ private fun StoreRow(vm: MainViewModel, e: StoreEntry) {
     val active = vm.downloadingId == e.id
     ModelCard(Modifier, selected = false) {
     ListItem(
+        modifier = Modifier.padding(vertical = if (vm.showCovers) 8.dp else 0.dp),
+        leadingContent = if (vm.showCovers) ({ Cover(vm, "m_" + e.id, repoOf(e.id)) }) else null,
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         headlineContent = { Text(e.label, style = MaterialTheme.typography.titleMedium) },
         supportingContent = {
@@ -201,6 +205,10 @@ private fun StoreRow(vm: MainViewModel, e: StoreEntry) {
     )
     }
 }
+
+/** 官方模型主文件所在的仓库，用来取模型页图片。 */
+private fun repoOf(id: String): String? = DitCatalog.byId(id)?.builds?.firstOrNull()?.files?.firstOrNull()?.url
+    ?.removePrefix("https://huggingface.co/")?.substringBefore("/resolve/")
 
 /** 下载进度条：百分比、已下载/总大小、实时速度，多文件时显示第几个。 */
 @Composable

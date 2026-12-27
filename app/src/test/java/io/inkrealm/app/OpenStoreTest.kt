@@ -35,6 +35,13 @@ class OpenStoreTest {
     }
 
     @Test
+    fun fixedPrompt() {
+        assertEquals("a, b", io.inkrealm.app.core.joinPrompt("a,", "b"))
+        assertEquals("a, b", io.inkrealm.app.core.joinPrompt("a", "a, b"))
+        assertEquals("b", io.inkrealm.app.core.joinPrompt("", "b"))
+    }
+
+    @Test
     fun gguf() {
         val b = ByteBuffer.allocate(512).order(ByteOrder.LITTLE_ENDIAN)
         fun string(s: String) { b.putLong(s.length.toLong()); b.put(s.toByteArray()) }

@@ -55,9 +55,9 @@ object HubApi {
     /** fallback 非空表示所选接口失败，结果来自另一个接口。 */
     data class Search(val repos: List<Repo>, val fallback: String?)
 
-    suspend fun search(query: String, lora: Boolean): Search = withContext(Dispatchers.IO) {
+    suspend fun search(query: String, lora: Boolean, gguf: Boolean = false): Search = withContext(Dispatchers.IO) {
         val path = "/api/models?search=${URLEncoder.encode(query, "UTF-8")}&sort=downloads&direction=-1&limit=40" +
-            if (lora) "&filter=lora" else ""
+            if (lora) "&filter=lora" else if (gguf) "&filter=gguf" else ""
         fun from(base: String): List<Repo> {
             val a = request(base + path, direct = true) { JSONArray(it.take(4 shl 20).decodeToString()) }
             return (0 until a.length()).map { a.getJSONObject(it) }.map { Repo(it.getString("id"), it.optLong("downloads"), it.optLong("likes")) }
