@@ -151,10 +151,12 @@ fun InkTheme(content: @Composable () -> Unit) {
     // M3E 的底色：浅色为白底、深色为黑底，各带一点取色
     val scheme = if (st.ui == UiStyle.GLASS) iosScheme(dark) else {
         val paper = if (dark) androidx.compose.ui.graphics.lerp(Color(0xFF101012), baseScheme.primary, 0.07f)
-        else androidx.compose.ui.graphics.lerp(Color.White, baseScheme.primaryContainer, 0.8f)
+        else androidx.compose.ui.graphics.lerp(Color.White, baseScheme.primaryContainer, 0.2f)
+        // 卡片与底栏沿用同一色相，只逐级加深一点
+        fun level(t: Float) = androidx.compose.ui.graphics.lerp(paper, baseScheme.primaryContainer, t)
         baseScheme.copy(
             background = paper, surface = paper,
-            surfaceContainer = androidx.compose.ui.graphics.lerp(paper, baseScheme.primary, 0.045f),
+            surfaceContainer = level(0.16f), surfaceContainerHigh = level(0.28f), surfaceContainerHighest = level(0.4f),
         )
     }
     CompositionLocalProvider(LocalThemeController provides controller) {
