@@ -2293,5 +2293,6 @@
   "清除": ["清除", "Clear", "消去", "지우기"],
   "已启用 {0} / {1}": ["已啟用 {0} / {1}", "{0} of {1} enabled", "{1} 件中 {0} 件有効", "{1}개 중 {0}개 사용"],
   "展开全部": ["展開全部", "Show all", "すべて表示", "모두 보기"],
-  "作者 Shirakawa · 个人开发者": ["作者 Shirakawa · 個人開發者", "By Shirakawa · independent developer", "作者 Shirakawa · 個人開発者", "제작 Shirakawa · 개인 개발자"]
+  "作者 Shirakawa · 个人开发者": ["作者 Shirakawa · 個人開發者", "By Shirakawa · independent developer", "作者 Shirakawa · 個人開発者", "제작 Shirakawa · 개인 개발자"],
+  "调度器": ["調度器","Scheduler","スケジューラ","스케줄러"]
 }

@@ -43,6 +43,9 @@ import io.inkrealm.app.core.Catalog
 import io.inkrealm.app.core.DitCatalog
 import io.inkrealm.app.core.buildFor
 import io.inkrealm.app.core.samplersFor
+import io.inkrealm.app.core.schedulesFor
+import io.inkrealm.app.core.splitSampler
+import io.inkrealm.app.core.withSampler
 import io.inkrealm.app.core.EngineType
 import io.inkrealm.app.core.sizesFor
 import java.io.File
@@ -131,10 +134,20 @@ private fun SettingsPanel(vm: MainViewModel) {
             Label(tr("引导强度 CFG {0}", "%.1f".format(vm.cfg)))
             ThemedSlider(vm.cfg, { vm.cfg = (it * 2).roundToInt() / 2f }, 1f..20f)
             Label(tr("采样器"))
+            val engine = vm.model?.type ?: EngineType.SD15_NPU
+            val (base, suffix) = splitSampler(vm.sampler)
             Picker(
-                samplersFor(vm.model?.type ?: EngineType.SD15_NPU).firstOrNull { it.second == vm.sampler }?.first ?: vm.sampler,
-                samplersFor(vm.model?.type ?: EngineType.SD15_NPU).map { (label, value) -> label to { vm.sampler = value } },
+                samplersFor(engine).firstOrNull { it.second == base }?.first ?: base,
+                samplersFor(engine).map { (label, value) -> label to { vm.sampler = withSampler(engine, vm.sampler, value) } },
             )
+            val schedules = schedulesFor(engine, vm.sampler)
+            if (schedules.isNotEmpty()) {
+                Label(tr("调度器"))
+                Picker(
+                    schedules.firstOrNull { it.second == suffix }?.first ?: "Normal",
+                    schedules.map { (label, value) -> label to { vm.sampler = base + value } },
+                )
+            }
             Label(tr("种子"))
             OutlinedTextField(
                 vm.seedText, { text -> vm.seedText = text.filter(Char::isDigit).take(10) },

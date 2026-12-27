@@ -37,7 +37,7 @@ import io.inkrealm.app.core.DitFamily
 import io.inkrealm.app.core.EngineType
 import io.inkrealm.app.core.ModelSpec
 import io.inkrealm.app.core.UpscalerSpec
-import io.inkrealm.app.core.samplersFor
+import io.inkrealm.app.core.supportsSampler
 import org.json.JSONObject
 import io.inkrealm.app.core.sizesFor
 import io.inkrealm.app.engine.Backend
@@ -326,7 +326,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         steps = prefs.getInt("steps:${m.id}", m.steps)
         cfg = prefs.getFloat("cfg:${m.id}", m.cfg)
         val saved = prefs.getString("sampler:${m.id}", m.sampler)
-        sampler = samplersFor(m.type).firstOrNull { it.second == saved }?.second ?: m.sampler
+        sampler = saved?.takeIf { supportsSampler(m.type, it) } ?: m.sampler
     }
 
     private fun saveParams(m: InstalledModel) {
