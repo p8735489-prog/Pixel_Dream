@@ -14,7 +14,8 @@ jobs:
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.13", validate-wrappers: false }
-      - run: gradle testDebugUnitTest --tests io.inkrealm.app.ScreenShots --stacktrace
+      - run: |
+          gradle testDebugUnitTest --tests io.inkrealm.app.ScreenShots --stacktrace || { grep -h -A25 "<failure" app/build/test-results/testDebugUnitTest/*.xml | head -60; exit 1; }
       - name: 提交截图
         if: always()
         run: |
