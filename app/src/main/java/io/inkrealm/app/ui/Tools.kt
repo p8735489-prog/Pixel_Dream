@@ -76,27 +76,8 @@ fun ToolsPanel(vm: MainViewModel) {
 @Composable
 private fun InpaintCard(vm: MainViewModel) {
     ToolCard(tr("局部重绘")) {
-        Text(
-            tr("开启后在画布上拖动以绘制遮罩，白色区域将被重绘。") +
-                tr("必须同时打开“图生图”；Inpaint 专用模型能看到洞里的内容，效果最好。"),
-            style = MaterialTheme.typography.bodySmall,
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("在画布上涂遮罩"), Modifier.weight(1f))
-            ThemedSwitch(vm.maskMode, vm.image != null && !vm.busy) { vm.maskMode = it }
-        }
-        if (vm.maskMode) {
-            Text(tr("笔刷 {0}", vm.brushSize.roundToInt()), style = MaterialTheme.typography.bodySmall)
-            ThemedSlider(vm.brushSize, { vm.brushSize = it }, 6f..96f)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("橡皮擦"), Modifier.weight(1f))
-                ThemedSwitch(vm.eraser) { vm.eraser = it }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppOutlinedButton(onClick = vm::invertMask) { Text(tr("反选")) }
-                AppOutlinedButton(onClick = vm::clearMask) { Text(tr("清空遮罩")) }
-            }
-        }
+        Text(tr("在图片上涂抹需要重绘的区域。需支持图生图的模型。"), style = MaterialTheme.typography.bodySmall)
+        AppButton(onClick = vm::openMaskEditor, enabled = vm.image != null && !vm.busy) { Text(tr("开始涂抹")) }
     }
 }
 

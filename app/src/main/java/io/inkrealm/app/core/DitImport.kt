@@ -45,6 +45,12 @@ object DitImport {
         if (family.needsVae && "vae.safetensors" !in files) add("vae.safetensors")
     }
 
+    /** 已安装模型缺少的必需文件；没有对应家族时不检查。 */
+    fun missingFor(dir: File, family: String): List<String> {
+        val known = DitFamily.entries.firstOrNull { it.family == family } ?: return emptyList()
+        return missing(dir.list().orEmpty().filter { File(dir, it).length() > 0 }.toSet(), known)
+    }
+
     /** 读导入模型目录里的家族标记。 */
     fun familyOf(dir: File): DitFamily? = runCatching {
         val o = org.json.JSONObject(File(dir, MARKER).readText())

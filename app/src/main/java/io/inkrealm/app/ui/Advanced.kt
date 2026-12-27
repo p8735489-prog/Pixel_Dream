@@ -1,5 +1,10 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Extension
 import io.inkrealm.app.engine.ShizukuAccess
 
 import io.inkrealm.app.engine.DownloadTier
@@ -31,7 +36,7 @@ import io.inkrealm.app.core.formatBytes
 import io.inkrealm.app.engine.RunPrefs
 import kotlin.math.roundToInt
 
-const val APP_VERSION = "0.20.0"
+const val APP_VERSION = "0.21.0"
 
 /** 高级设置：内存、预览、保存、运行库、存储、日志。 */
 @Composable
@@ -103,11 +108,11 @@ fun AdvancedPanel(vm: MainViewModel) {
             AppOutlinedButton(onClick = vm::resetParams, enabled = vm.model != null) { Text(tr("恢复当前模型的默认参数")) }
         }
         AdvSection(tr("关于")) {
-            Text(
-                tr("Pixel Dream {0}\n芯片 {1} · Hexagon v{2} · 内存 {3}\n", APP_VERSION, vm.chip.soc.ifEmpty { tr("未知") }, vm.chip.arch, formatBytes(vm.ramBytes)) +
-                    tr("引擎来自 Nightmare Mobile / Local Dream，许可证 CC BY-NC 4.0（禁止商用）"),
-                style = MaterialTheme.typography.bodySmall,
-            )
+            AboutRow(Icons.Outlined.Info, "Pixel Dream $APP_VERSION")
+            AboutRow(Icons.Outlined.Memory, tr("芯片 {0} · Hexagon v{1} · 内存 {2}", vm.chip.soc.ifEmpty { tr("未知") }, vm.chip.arch, formatBytes(vm.ramBytes)))
+            AboutRow(Icons.Outlined.Bolt, tr("引擎基于 Local Dream 推理引擎"))
+            AboutRow(Icons.Outlined.Extension, tr("DiT 支持基于 Nightmare"))
+            Text(tr("许可证 CC BY-NC 4.0（禁止商用）"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 
@@ -182,6 +187,15 @@ private fun ApiSection(vm: MainViewModel) {
             }
             Text(tr("请求须携带上述令牌。仅在可信网络中开启。"), style = MaterialTheme.typography.bodySmall)
         }
+    }
+}
+
+@Composable
+private fun AboutRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(12.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium)
     }
 }
 

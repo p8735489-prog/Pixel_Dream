@@ -62,8 +62,8 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppFilterChip(vm.useAsReference, { vm.useAsReference = !vm.useAsReference }, label = { Text(tr("图生图")) })
                     AppFilterChip(
-                        selected = vm.maskMode, enabled = !vm.busy,
-                        onClick = { vm.maskMode = !vm.maskMode; if (vm.maskMode) vm.useAsReference = true },
+                        selected = vm.mask != null && vm.maskVersion >= 0, enabled = !vm.busy,
+                        onClick = vm::openMaskEditor,
                         label = { Text(tr("重绘")) },
                     )
                 }

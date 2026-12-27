@@ -758,6 +758,53 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         maskVersion++
     }
 
+    /** 涂抹编辑器是否打开。 */
+    var editingMask by mutableStateOf(false)
+    private val maskUndo = ArrayDeque<Bitmap?>()
+    var maskSteps by mutableStateOf(0); private set
+
+    fun openMaskEditor() {
+        if (image == null || busy) return
+        maskUndo.clear(); maskSteps = 0
+        maskMode = false
+        editingMask = true
+    }
+
+    fun closeMaskEditor() {
+        editingMask = false
+        maskUndo.clear(); maskSteps = 0
+        if (maskBitmap != null) useAsReference = true
+    }
+
+    /** 每一笔开始前记下当前遮罩，用于撤销。 */
+    fun beginStroke() {
+        maskUndo.addLast(maskBitmap?.let { it.copy(Bitmap.Config.ARGB_8888, true) })
+        if (maskUndo.size > 12) maskUndo.removeFirst()
+        maskSteps = maskUndo.size
+    }
+
+    fun undoStroke() {
+        if (maskUndo.isEmpty()) return
+        maskBitmap = maskUndo.removeLast()
+        maskSteps = maskUndo.size
+        maskVersion++
+    }
+
+    /** 两点之间连续涂抹，坐标为 0..1。 */
+    fun smear(x0: Float, y0: Float, x1: Float, y1: Float) {
+        val m = ensureMask() ?: return
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE
+            strokeCap = android.graphics.Paint.Cap.ROUND
+            strokeWidth = brushSize * m.width / 512f
+            if (eraser) xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+            else color = android.graphics.Color.WHITE
+        }
+        // 长度为零的线段有些设备不画，补一个极小偏移
+        android.graphics.Canvas(m).drawLine(x0 * m.width, y0 * m.height, x1 * m.width + 0.01f, y1 * m.height, paint)
+        maskVersion++
+    }
+
     fun clearMask() {
         if (maskBitmap == null) return
         maskBitmap = null
@@ -997,7 +1044,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         keepAlive()
         job = viewModelScope.launch {
             try {
-                val session = backend.ensure(m) { text -> status = text }
+                var session = backend.ensure(m) { text -> status = text }
                 repeat(batch) { i ->
                     status = if (batch > 1) tr("生成中 {0}/{1}", i + 1, batch) else tr("生成中")
                     progress = 0f
@@ -1009,9 +1056,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         ultrafix = ultrafix && reference != null && mask == null,
                         loras = ownLoras(m) + userLoraList(m),
                     )
-                    val result = EngineClient.generate(session, request) { s, t, preview ->
-                        progress = s.toFloat() / t
-                        if (preview != null) previewImage = preview
+                    var result: Bitmap? = null
+                    while (result == null) {
+                        try {
+                            result = EngineClient.generate(session, request) { s, t, preview ->
+                                progress = s.toFloat() / t
+                                if (preview != null) previewImage = preview
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            val budget = withContext(Dispatchers.IO) { backend.lowerMapBudget(m) } ?: throw e
+                            status = tr("NPU 内存映射失败，以 {0} GB 预算重试", budget)
+                            progress = 0f
+                            withContext(Dispatchers.IO) { backend.stop() }
+                            session = backend.ensure(m) { text -> status = text }
+                        }
                     }
                     previewImage = null
                     show(result)

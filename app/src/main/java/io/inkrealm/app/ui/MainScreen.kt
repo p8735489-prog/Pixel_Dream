@@ -1,5 +1,8 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.layout.ime
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material.icons.outlined.Check
@@ -140,7 +143,8 @@ fun MainScreen(vm: MainViewModel) {
                     PromptPanel(vm, openPicker, Modifier.fillMaxWidth())
                 }
             }
-            Spacer(Modifier.height(if (typing) 0.dp else 80.dp))   // 给悬浮标签栏留位置
+            val reserve by animateDpAsState(if (typing) 0.dp else 80.dp, label = "tabReserve")
+            Spacer(Modifier.height(reserve.coerceAtLeast(0.dp)))   // 给悬浮标签栏留位置
         }
         }
 
@@ -222,23 +226,40 @@ fun MainScreen(vm: MainViewModel) {
                 .background(Brush.verticalGradient(listOf(paperColor.copy(alpha = 0f), paperColor.copy(alpha = 0.85f)))),
         )
 
-        val tabsModifier = Modifier.align(Alignment.BottomCenter)
-        if (!typing) when (theme.ui) {
-            UiStyle.M3E -> FloatingTabs(sheet, tabsModifier, open)
-            UiStyle.GLASS -> GlassTabs(sheet, tabsModifier, floatingSource, theme.glass, open)
+        // 键盘弹出时标签栏向下滑出屏幕；键盘完全收起后再滑回原位
+        AnimatedVisibility(
+            !typing, Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically(motion.defaultSpatialSpec()) { it * 2 } + fadeIn(),
+            exit = slideOutVertically(motion.fastSpatialSpec()) { it * 2 } + fadeOut(),
+        ) {
+            when (theme.ui) {
+                UiStyle.M3E -> FloatingTabs(sheet, Modifier, open)
+                UiStyle.GLASS -> GlassTabs(sheet, Modifier, floatingSource, theme.glass, open)
+            }
         }
 
         if (menu != TopMenu.NONE) {
-            Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null) { menu = TopMenu.NONE }) {
-                CompositionLocalProvider(LocalGlassBackdrop provides floatingSource.takeIf { isGlass }) {
-                    val start = isGlass || menu == TopMenu.MODEL
-                    GlassCard(
-                        Modifier.align(if (start) Alignment.TopStart else Alignment.TopEnd).statusBarsPadding()
-                            .padding(top = 60.dp, start = 12.dp, end = 12.dp).width(if (menu == TopMenu.MODEL) 260.dp else 200.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = RoundedCornerShape(24.dp), floating = true,
-                    ) {
-                        Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-                            if (menu == TopMenu.MODEL) {
+            Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null) { menu = TopMenu.NONE })
+        }
+        // 收起动画期间保留原来的菜单内容
+        var shownMenu by remember { mutableStateOf(TopMenu.MORE) }
+        if (menu != TopMenu.NONE) shownMenu = menu
+        val start = isGlass || shownMenu == TopMenu.MODEL
+        val origin = TransformOrigin(if (start) 0.15f else 0.85f, 0f)
+        AnimatedVisibility(
+            menu != TopMenu.NONE,
+            Modifier.align(if (start) Alignment.TopStart else Alignment.TopEnd).statusBarsPadding()
+                .padding(top = 60.dp, start = 12.dp, end = 12.dp),
+            enter = scaleIn(spring(dampingRatio = 0.65f, stiffness = 420f), initialScale = 0.4f, transformOrigin = origin) + fadeIn(),
+            exit = scaleOut(spring(stiffness = 700f), targetScale = 0.6f, transformOrigin = origin) + fadeOut(),
+        ) {
+            CompositionLocalProvider(LocalGlassBackdrop provides floatingSource.takeIf { isGlass }) {
+                GlassCard(
+                    Modifier.width(if (shownMenu == TopMenu.MODEL) 260.dp else 200.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest, shape = RoundedCornerShape(24.dp), floating = true,
+                ) {
+                    Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
+                            if (shownMenu == TopMenu.MODEL) {
                                 vm.models.forEach { item ->
                                     MenuRow(item.label, !vm.busy, selected = item.id == vm.model?.id) { menu = TopMenu.NONE; vm.select(item) }
                                 }
@@ -249,11 +270,12 @@ fun MainScreen(vm: MainViewModel) {
                                 MenuRow(tr("保存"), vm.image != null) { menu = TopMenu.NONE; vm.save() }
                                 MenuRow(tr("分享"), vm.image != null) { menu = TopMenu.NONE; vm.share() }
                             }
-                        }
                     }
                 }
             }
         }
+
+        if (vm.editingMask) MaskEditor(vm)
 
         vm.error?.let { message -> AppNotice(message, workbench.takeIf { isGlass }, onShareLog = vm::shareLog) { vm.error = null } }
     }

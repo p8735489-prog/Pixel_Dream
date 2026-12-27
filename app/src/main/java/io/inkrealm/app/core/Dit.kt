@@ -101,11 +101,12 @@ fun ditLaunch(
     int8Helps: Boolean = true,
     width: Int = 1024,
     height: Int = 1024,
+    budgetCap: Double? = null,
 ): DitLaunch {
     val old = chip.arch < 79
     val big = ramBytes >= 13 * GIB
     // 限制引擎占用的显存（GiB）
-    val budget: String? = when {
+    val planned: String? = when {
         old -> if (chip.arch < 75) "2.0" else "2.75"
         spec.family == "fibo2" && availBytes < 8_100_000_000L -> "4"
         spec.family in setOf("krea2", "zimage", "flux1", "ideogram", "h3image", "moss") -> {
@@ -125,6 +126,8 @@ fun ditLaunch(
             if (availBytes >= kleinWholeBytes(width, height) + DIT_FLOOR_BYTES) null else "2.75"
         else -> null
     }
+    // NPU 拒绝过映射的模型：用记下的更小预算
+    val budget = if (budgetCap != null && (planned?.toDoubleOrNull() ?: Double.MAX_VALUE) > budgetCap) budgetCap.toString() else planned
     val i8Only = chip.i8Hmx(int8Hmx)
     // 低架构（v73/v75）要屏蔽个别算子；INT8-only 的 8s 系不再屏蔽卷积
     fun MutableMap<String, String>.lowArch() {

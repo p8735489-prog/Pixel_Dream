@@ -229,7 +229,8 @@ class ModelStore(private val context: Context) {
         val catalog = DitCatalog.byId(name)
         val known = Catalog.byId(name)?.type ?: catalog?.type
         val detected = marked ?: known ?: family?.type ?: Catalog.detectType(files.keys)
-        val missing = if (family != null) DitImport.missing(files.keys, family) else emptyList()
+        val required = family ?: catalog?.let { c -> DitFamily.entries.firstOrNull { it.family == c.family } }
+        val missing = if (required != null) DitImport.missing(files.keys, required) else emptyList()
         val problem = when {
             missing.isNotEmpty() -> tr("缺少 {0}", missing.joinToString("、"))
             "dit.gguf" !in files && int8(files["dit.safetensors"], source) -> tr("int8 权重，引擎不支持")
@@ -238,7 +239,7 @@ class ModelStore(private val context: Context) {
         }
         val extra = if (family != null && catalog == null) NightmareImport.extra(name, family, files.keys) else DitImport.Extra()
         return FoundModel(
-            name, files, detected.takeIf { problem == null }, family, extra, File(root, name).exists(), problem,
+            name, files, detected.takeIf { problem == null }, family, extra, File(root, name).let { dst -> dst.exists() && files.keys.all { it in SKIP || File(dst, it).exists() } }, problem,
         )
     }
 
@@ -256,7 +257,19 @@ class ModelStore(private val context: Context) {
     suspend fun importFolder(found: FoundModel, source: FileSource, reference: Boolean) = withContext(Dispatchers.IO) {
         val type = found.type ?: return@withContext
         val dst = File(root, found.name)
-        if (dst.exists()) return@withContext
+        if (dst.exists()) {
+            // 旧版本导入时漏掉了借用的零件：只补齐缺少的文件
+            found.files.filterKeys { it !in SKIP && !File(dst, it).exists() }.forEach { (name, path) ->
+                val part = File(dst, File(name).name + ".part")
+                try {
+                    source.open(path).use { input -> part.outputStream().use { input.copyTo(it, 1 shl 20) } }
+                    if (!part.renameTo(File(dst, File(name).name))) throw IOException(tr("无法安装模型"))
+                } finally {
+                    part.delete()
+                }
+            }
+            return@withContext
+        }
         val tmp = File(root, found.name + ".tmp").apply { deleteRecursively(); mkdirs() }
         try {
             found.files.filterKeys { it != MARKER && it != DitImport.MARKER }.forEach { (name, path) ->
@@ -360,6 +373,7 @@ class ModelStore(private val context: Context) {
 
     private companion object {
         const val MARKER = "type.txt"
+        val SKIP = setOf(MARKER, DitImport.MARKER, "parts-from")
         val UPSCALER_FILES = listOf(UpscalerCatalog.FILE, "upscaler.pth", "upscaler.safetensors")
     }
 }
