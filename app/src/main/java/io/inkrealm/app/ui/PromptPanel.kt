@@ -1,5 +1,7 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
 import io.inkrealm.app.ui.liquid.glass
 
 import io.inkrealm.app.i18n.tr
@@ -47,6 +49,7 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier) {
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Field(vm.prompt, { vm.prompt = it }, tr("描述画面"), 2, false)
+            TagSuggestions(vm.prompt) { vm.prompt = it }
             if (showNegative) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Field(vm.negative, { vm.negative = it }, tr("反向提示词"), 1, true)
@@ -137,9 +140,12 @@ internal fun GenerateButton(vm: MainViewModel) {
 @Composable
 private fun Field(value: String, onChange: (String) -> Unit, hint: String, lines: Int, dim: Boolean) {
     val color = if (dim) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+    // 文字被外部改写（点选词条、套用历史参数）时光标移到末尾
+    var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    if (field.text != value) field = TextFieldValue(value, TextRange(value.length))
     BasicTextField(
-        value = value,
-        onValueChange = onChange,
+        value = field,
+        onValueChange = { field = it; if (it.text != value) onChange(it.text) },
         modifier = Modifier.fillMaxWidth(),
         textStyle = MaterialTheme.typography.bodyMedium.copy(color = color),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
