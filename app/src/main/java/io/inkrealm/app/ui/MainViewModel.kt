@@ -1,5 +1,12 @@
 package io.inkrealm.app.ui
 
+import io.inkrealm.app.core.buildFor
+import io.inkrealm.app.engine.HubApi
+import io.inkrealm.app.core.DitCatalog
+import io.inkrealm.app.core.DitImport
+import io.inkrealm.app.core.DitBuild
+import io.inkrealm.app.core.RemoteFile
+import io.inkrealm.app.core.OpenStore
 import android.os.SystemClock
 import io.inkrealm.app.engine.ApiServer
 import io.inkrealm.app.engine.ApiResponse
@@ -381,6 +388,53 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         downloadJob = viewModelScope.launch {
             try {
                 store.downloadDit(spec, chip, ramBytes, ::onDownloadProgress)
+                refreshModels()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = e.message ?: tr("下载失败")
+            } finally {
+                downloadingId = null
+                keepAlive()
+            }
+        }
+    }
+
+    val openStore = OpenStoreState()
+    val scope get() = viewModelScope
+
+    fun openModelId(repo: String, path: String): String =
+        (repo.substringAfter('/') + "_" + path.substringAfterLast('/').substringBeforeLast('.'))
+            .replace(Regex("[^\\p{L}\\p{N}._-]"), "_").trim('.', '_') + "_hf" + Integer.toHexString("$repo/$path".hashCode())
+
+    /** 配套文件（文本编码器、分词器、VAE）沿用官方商店同家族模型的那一套。 */
+    private fun companionFiles(v: OpenStore.Verdict): List<RemoteFile> {
+        val spec = DitCatalog.byId(v.companion) ?: return emptyList()
+        val build = spec.buildFor(chip, ramBytes) ?: spec.builds.last()
+        return build.files.filter { !it.name.startsWith("dit.") && it.name != spec.ownLora }
+    }
+
+    fun companionBytes(v: OpenStore.Verdict) = companionFiles(v).sumOf { it.bytes }
+
+    /** 下载审核通过的社区 DiT，需要时在本机转换，再按导入模型登记。 */
+    fun downloadOpen(repo: String, file: HubApi.RepoFile, v: OpenStore.Verdict) {
+        if (downloadingId != null) return
+        val id = openModelId(repo, file.path)
+        val url = HubApi.fileUrl(repo, file.path)
+        val dit = when {
+            v.convert != null -> RemoteFile(url, "dit.gguf", 0L, sourceBytes = file.bytes, convert = v.convert)
+            file.path.endsWith(".gguf", true) -> RemoteFile(url, "dit.gguf", file.bytes)
+            else -> RemoteFile(url, "dit.safetensors", file.bytes)
+        }
+        val spec = DitSpec(id, id, v.family.type, v.family.family, v.family.steps, v.family.cfg,
+            listOf(DitBuild(0, 0L, listOf(dit) + companionFiles(v))))
+        downloadingId = id
+        resetDownloadProgress()
+        keepAlive()
+        downloadJob = viewModelScope.launch {
+            try {
+                store.downloadDit(spec, chip, ramBytes, ::onDownloadProgress)
+                withContext(Dispatchers.IO) { DitImport.writeMarker(store.dirOf(id), v.family) }
                 refreshModels()
             } catch (e: CancellationException) {
                 throw e
@@ -1013,10 +1067,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** 直接分享图库里的文件，不改动画布和当前参数。 */
+    /** 把图库里的一张原图复制到系统相册。 */
+    fun saveHistoryToAlbum(file: File) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val resolver = app.contentResolver
+                    val values = ContentValues().apply {
+                        put(MediaStore.Images.Media.DISPLAY_NAME, "pixeldream_${file.name}")
+                        put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                        put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Pixel Dream")
+                    }
+                    val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)!!
+                    try {
+                        resolver.openOutputStream(uri)!!.use { out -> file.inputStream().use { it.copyTo(out) } }
+                    } catch (e: Exception) {
+                        resolver.delete(uri, null, null)
+                        throw e
+                    }
+                }.isSuccess
+            }
+            // 大图是全屏弹窗，用系统提示才看得见
+            android.widget.Toast.makeText(app, if (ok) tr("已保存到相册 Pictures/Pixel Dream") else tr("保存失败"), android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
     fun shareHistory(file: File) {
         val app = getApplication<Application>()
         runCatching {
-            val copy = File(app.cacheDir, "logs/pixeldream-share.png").apply { parentFile?.mkdirs() }
+            val dir = File(app.cacheDir, "logs").apply { mkdirs() }
+            // 清掉一小时前的旧副本
+            dir.listFiles()?.filter { it.name.startsWith("pixeldream-") && it.lastModified() < System.currentTimeMillis() - 3_600_000 }?.forEach { it.delete() }
+            val copy = File(dir, "pixeldream-${file.name}")
             file.copyTo(copy, overwrite = true)
             val uri = androidx.core.content.FileProvider.getUriForFile(app, app.packageName + ".files", copy)
             val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)

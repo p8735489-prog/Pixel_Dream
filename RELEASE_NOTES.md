@@ -1,4 +1,7 @@
-## 0.25.0
+## Pixel Dream 0.26.0
 
-- 采样器与调度器列表对齐 Nightmare：DPM++ 3M、DPM++ SDE、Heun、ER-SDE、Res Multistep、iPNDM 等；DiT 模型支持 Karras、Simple、Beta 等 10 种调度器。
-- 采样器与调度器分开选择。
+- 模型商店分为“官方模型”与“开源商店”两个分页。
+- 开源商店：搜索抱抱脸仓库，可切换镜像 API 与源站 API；显示模型页图片，无图片时给出提示。
+- 下载前审核文件头，支持 Anima、Iris（可本机转换）以及 Z-Image、FLUX.2 Klein、FLUX.1（GGUF 或 fp8）。
+- 图库大图新增“保存”到系统相册。
+- 修复分享时只能分享第一张图片的问题。

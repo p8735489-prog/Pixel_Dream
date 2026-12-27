@@ -40,6 +40,7 @@ import io.inkrealm.app.core.storeEntries
 /** 模型商店：搜索、按家族筛选、只看本机可用、下载进度，顶部显示 NPU 运行库状态。 */
 @Composable
 fun StorePanel(vm: MainViewModel) {
+    if (vm.openStore.tab == 1) { OpenStorePanel(vm); return }
     var pendingFamily by remember { mutableStateOf<DitFamily?>(null) }
     var pickingDit by remember { mutableStateOf(false) }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -59,6 +60,7 @@ fun StorePanel(vm: MainViewModel) {
 
     // 行间距由各个 item 自己的 padding 提供
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = LocalBarPadding.current, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        item { StoreTabs(vm.openStore) }
         item { Box(Modifier.padding(top = 8.dp)) { RuntimeCard(vm) } }
         item {
             OutlinedTextField(
