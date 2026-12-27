@@ -27,6 +27,14 @@ class OpenStoreTest {
     }
 
     @Test
+    fun lora() {
+        fun ok(vararg names: String) = runCatching { OpenStore.reviewLora(names.toSet()) }.isSuccess
+        check(ok("diffusion_model.blocks.0.attn.lora_A.weight"))
+        check(!ok("lora_unet_down_blocks_0.lora_down.weight"))
+        check(!ok("blocks.0.weight"))
+    }
+
+    @Test
     fun gguf() {
         val b = ByteBuffer.allocate(512).order(ByteOrder.LITTLE_ENDIAN)
         fun string(s: String) { b.putLong(s.length.toLong()); b.put(s.toByteArray()) }

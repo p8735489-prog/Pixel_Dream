@@ -102,6 +102,18 @@ object OpenStore {
         return verdict
     }
 
+    fun candidateLora(path: String, bytes: Long): Boolean =
+        path.lowercase().endsWith(".safetensors") && bytes in 1_000L..3_000_000_000L
+
+    /** 只放行能挂到 DiT 上的 LoRA：必须是 LoRA 权重，且不是 SD/SDXL 的 UNet、CLIP 结构。 */
+    fun reviewLora(names: Set<String>) {
+        if (names.none { n -> listOf("lora_A", "lora_B", "lora_down", "lora_up").any { it in n } }) {
+            throw Rejected("不是 LoRA 权重文件")
+        }
+        val unet = listOf("down_blocks", "up_blocks", "input_blocks", "output_blocks", "lora_te")
+        if (names.any { n -> unet.any { it in n } }) throw Rejected("这是 SD/SDXL LoRA，DiT 引擎无法使用")
+    }
+
     /** 仓库里可能是 DiT 主模型的文件：按扩展名、大小和路径粗筛，是否放行由 [review] 决定。 */
     fun candidate(path: String, bytes: Long): Boolean {
         val p = path.lowercase()

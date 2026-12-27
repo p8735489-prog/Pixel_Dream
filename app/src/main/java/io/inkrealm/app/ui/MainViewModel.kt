@@ -447,6 +447,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun openLoraName(repo: String, path: String): String =
+        (repo.substringAfter('/') + "_" + path.substringAfterLast('/').substringBeforeLast('.'))
+            .replace(Regex("[^\\p{L}\\p{N}._-]"), "_").trim('.', '_') + "_hf" + Integer.toHexString("$repo/$path".hashCode()) + ".safetensors"
+
+    fun downloadOpenLora(repo: String, file: HubApi.RepoFile) {
+        if (downloadingId != null) return
+        val name = openLoraName(repo, file.path)
+        downloadingId = name
+        resetDownloadProgress()
+        keepAlive()
+        downloadJob = viewModelScope.launch {
+            try {
+                if (loraDir.usableSpace < file.bytes + 200_000_000L) throw java.io.IOException(tr("存储空间不足"))
+                Downloader.fetch(HubApi.fileUrl(repo, file.path), File(loraDir, name), file.bytes) { onDownloadProgress(it, file.bytes, 0, 1) }
+                userLoras = listLoras()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = e.message ?: tr("下载失败")
+            } finally {
+                downloadingId = null
+                keepAlive()
+            }
+        }
+    }
+
     private fun resetDownloadProgress() {
         downloadProgress = 0f
         downloadBytes = 0L
