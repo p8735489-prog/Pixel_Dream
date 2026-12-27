@@ -148,7 +148,11 @@ fun InkTheme(content: @Composable () -> Unit) {
             }
         }
     }
-    val scheme = if (st.ui == UiStyle.GLASS) iosScheme(dark) else baseScheme
+    // M3E 的底色：浅色为白底、深色为黑底，各带一点取色
+    val scheme = if (st.ui == UiStyle.GLASS) iosScheme(dark) else {
+        val paper = androidx.compose.ui.graphics.lerp(if (dark) Color(0xFF101012) else Color.White, baseScheme.primary, if (dark) 0.05f else 0.035f)
+        baseScheme.copy(background = paper, surface = paper)
+    }
     CompositionLocalProvider(LocalThemeController provides controller) {
         MaterialExpressiveTheme(
             colorScheme = scheme,
