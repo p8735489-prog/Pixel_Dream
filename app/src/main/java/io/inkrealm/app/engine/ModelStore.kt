@@ -41,10 +41,11 @@ data class InstalledModel(
         get() = !type.isDit && (File(dir, "vae_encoder.bin").isFile || File(dir, "vae_encoder.mnn").isFile)
 }
 
-/** 扫描结果。type 为空表示认不出，不支持导入。 */
+/** 扫描结果。type 为空表示不能导入，problem 说明原因。files 为“目标文件名 → 源文件路径”。 */
 data class FoundModel(
-    val path: String, val name: String, val files: List<String>,
-    val type: EngineType?, val family: DitFamily?, val installed: Boolean,
+    val name: String, val files: Map<String, String>,
+    val type: EngineType?, val family: DitFamily?, val extra: DitImport.Extra,
+    val installed: Boolean, val problem: String?,
 )
 
 /** models 为可识别情况，loras 为独立的 .safetensors 文件路径。 */
@@ -63,13 +64,14 @@ class ModelStore(private val context: Context) {
         val dit = DitCatalog.byId(dir.name)
         // 导入的 DiT 没有清单，靠导入时写下的家族标记给默认参数
         val imported = if (dit == null && type.isDit) DitImport.familyOf(dir) else null
+        val extra = if (imported != null) DitImport.extraOf(dir) else DitImport.Extra()
         // 导入的模型没有元数据，按类型给默认参数
         val turbo = type == EngineType.ANIMA
         InstalledModel(
             dir.name, spec?.label ?: dit?.label ?: dir.name, type, dir,
             spec?.prompt ?: "", spec?.negative ?: "",
-            spec?.steps ?: dit?.steps ?: imported?.steps ?: if (turbo) 10 else 20,
-            spec?.cfg ?: dit?.cfg ?: imported?.cfg ?: if (turbo) 1f else 7f,
+            spec?.steps ?: dit?.steps ?: extra.steps ?: imported?.steps ?: if (turbo) 10 else 20,
+            spec?.cfg ?: dit?.cfg ?: extra.cfg ?: imported?.cfg ?: if (turbo) 1f else 7f,
             spec?.sampler ?: imported?.sampler ?: if (type.isDit || turbo) "euler" else "dpm",
         )
     }.sortedBy { it.label }
@@ -201,29 +203,54 @@ class ModelStore(private val context: Context) {
     fun scan(folder: String, source: FileSource): ScanResult? {
         val base = folder.trim().trimEnd('/')
         val children = source.list(base) ?: return null
-        val isModel = children.any { it == MARKER || it == "tokenizer.json" || it.startsWith("unet") }
-        val dirs = if (isModel) listOf(base) else children.filter { it.endsWith("/") }.map { "$base/${it.dropLast(1)}" }
-        val loras = if (isModel) emptyList() else children
+        val isModel = children.any { it == MARKER || it == "tokenizer.json" || it.startsWith("unet") || it.startsWith("dit.") }
+        val dirs = if (isModel) listOf(base) else children.filter { it.endsWith("/") }
+            .map { it.dropLast(1) }.filterNot { NightmareImport.isAux(it) }.map { "$base/$it" }
+        fun lorasIn(folder: String, names: List<String>) = names
             .filter { it.endsWith(".safetensors", true) && !it.startsWith("dit.") && !it.startsWith("vae.") }
-            .map { "$base/$it" }
-        val models = dirs.mapNotNull { dir ->
-            val name = dir.substringAfterLast('/')
-            val files = source.list(dir)?.filterNot { it.endsWith("/") } ?: return@mapNotNull null
-            if (files.isEmpty()) return@mapNotNull null
-            fun text(file: String) = runCatching { source.open("$dir/$file").use { it.readBytes().decodeToString() } }.getOrNull()
-            val marked = if (MARKER in files) text(MARKER)?.let { EngineType.fromFlag(it.trim()) } else null
-            val family = if (DitImport.MARKER in files) text(DitImport.MARKER)?.let { raw ->
-                runCatching { DitFamily.valueOf(org.json.JSONObject(raw).getString("family")) }.getOrNull()
-            } else null
-            val known = Catalog.byId(name)?.type ?: DitCatalog.byId(name)?.type
-            val type = (marked ?: known ?: family?.type ?: Catalog.detectType(files.toSet()))?.takeIf {
-                // DiT 要知道家族（清单里有，或带 dit.json），否则启动参数对不上
-                !it.isDit || family != null || DitCatalog.byId(name) != null
-            }
-            FoundModel(dir, name, files, type, family, File(root, name).exists())
-        }
+            .map { "$folder/$it" }
+        val loras = if (isModel) emptyList() else lorasIn(base, children) +
+            if ("_loras/" in children) lorasIn("$base/_loras", source.list("$base/_loras").orEmpty()) else emptyList()
+        val models = dirs.mapNotNull { dir -> inspect(dir, source) }
         return ScanResult(models.sortedBy { it.name }, loras)
     }
+
+    private fun inspect(dir: String, source: FileSource): FoundModel? {
+        val name = dir.substringAfterLast('/')
+        val own = source.list(dir)?.filterNot { it.endsWith("/") } ?: return null
+        if (own.isEmpty()) return null
+        val files = NightmareImport.resolve(dir, own, source)
+        fun text(file: String) = runCatching { source.open("$dir/$file").use { it.readBytes().decodeToString() } }.getOrNull()
+        val marked = if (MARKER in own) text(MARKER)?.let { EngineType.fromFlag(it.trim()) } else null
+        val json = if (DitImport.MARKER in own) text(DitImport.MARKER)?.let { raw ->
+            runCatching { DitFamily.valueOf(org.json.JSONObject(raw).getString("family")) }.getOrNull()
+        } else null
+        val family = json ?: NightmareImport.familyOf(own.toSet())
+        val catalog = DitCatalog.byId(name)
+        val known = Catalog.byId(name)?.type ?: catalog?.type
+        val detected = marked ?: known ?: family?.type ?: Catalog.detectType(files.keys)
+        val missing = if (family != null) DitImport.missing(files.keys, family) else emptyList()
+        val problem = when {
+            missing.isNotEmpty() -> tr("缺少 {0}", missing.joinToString("、"))
+            "dit.gguf" !in files && int8(files["dit.safetensors"], source) -> tr("int8 权重，引擎不支持")
+            detected == null || (detected.isDit && family == null && catalog == null) -> tr("无法识别模型类型")
+            else -> null
+        }
+        val extra = if (family != null && catalog == null) NightmareImport.extra(name, family, files.keys) else DitImport.Extra()
+        return FoundModel(
+            name, files, detected.takeIf { problem == null }, family, extra, File(root, name).exists(), problem,
+        )
+    }
+
+    /** ComfyUI 的 int8 权重在文件头里带 comfy_quant 条目。 */
+    private fun int8(path: String?, source: FileSource): Boolean = path != null && runCatching {
+        source.open(path).use { input ->
+            val data = java.io.DataInputStream(input)
+            val length = java.lang.Long.reverseBytes(data.readLong())
+            length in 2..(16L shl 20) &&
+                "comfy_quant" in ByteArray(length.toInt()).also { data.readFully(it) }.decodeToString()
+        }
+    }.getOrDefault(false)
 
     /** reference=true 时只建软链接（源目录须为公共目录且不能删除）；否则复制到私有目录。 */
     suspend fun importFolder(found: FoundModel, source: FileSource, reference: Boolean) = withContext(Dispatchers.IO) {
@@ -232,13 +259,13 @@ class ModelStore(private val context: Context) {
         if (dst.exists()) return@withContext
         val tmp = File(root, found.name + ".tmp").apply { deleteRecursively(); mkdirs() }
         try {
-            found.files.filter { it != MARKER && it != DitImport.MARKER }.forEach { name ->
+            found.files.filterKeys { it != MARKER && it != DitImport.MARKER }.forEach { (name, path) ->
                 coroutineContext.ensureActive()
                 val target = File(tmp, File(name).name)
                 if (reference) {
-                    android.system.Os.symlink("${found.path}/$name", target.path)
+                    android.system.Os.symlink(path, target.path)
                 } else {
-                    source.open("${found.path}/$name").use { input ->
+                    source.open(path).use { input ->
                         target.outputStream().use { output ->
                             val buffer = ByteArray(1 shl 20)
                             while (true) {
@@ -253,7 +280,7 @@ class ModelStore(private val context: Context) {
                 }
             }
             File(tmp, MARKER).writeText(type.flag)
-            found.family?.let { DitImport.writeMarker(tmp, it) }
+            found.family?.let { DitImport.writeMarker(tmp, it, found.extra) }
             if (!tmp.renameTo(dst)) throw IOException(tr("无法安装模型"))
         } finally {
             tmp.deleteRecursively()
