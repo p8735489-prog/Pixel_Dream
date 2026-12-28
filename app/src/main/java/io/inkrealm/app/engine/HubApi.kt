@@ -55,13 +55,18 @@ object HubApi {
     /** fallback 非空表示所选接口失败，结果来自另一个接口。 */
     data class Search(val repos: List<Repo>, val fallback: String?)
 
-    suspend fun search(query: String, lora: Boolean, gguf: Boolean = false): Search = withContext(Dispatchers.IO) {
-        val path = "/api/models?search=${URLEncoder.encode(query, "UTF-8")}&sort=downloads&direction=-1&limit=40" +
-            if (lora) "&filter=lora" else if (gguf) "&filter=gguf" else ""
-        fun from(base: String): List<Repo> {
+    suspend fun search(query: String, lora: Boolean, arch: Int): Search = withContext(Dispatchers.IO) {
+        // 留空时按本机支持的家族逐个搜索再合并
+        val terms = if (query.isEmpty()) OpenStore.searchTerms(arch) else listOf(query)
+        fun from(base: String): List<Repo> = terms.flatMap { term ->
+            val path = "/api/models?search=${URLEncoder.encode(term, "UTF-8")}&sort=downloads&direction=-1&limit=100" +
+                "&filter=safetensors" + if (lora) "&filter=lora" else ""
             val a = request(base + path, direct = true) { JSONArray(it.take(4 shl 20).decodeToString()) }
-            return (0 until a.length()).map { a.getJSONObject(it) }.map { Repo(it.getString("id"), it.optLong("downloads"), it.optLong("likes")) }
-        }
+            (0 until a.length()).map { a.getJSONObject(it) }.filter { o ->
+                val tags = o.optJSONArray("tags")
+                OpenStore.supportedRepo(o.getString("id"), (0 until (tags?.length() ?: 0)).map { tags!!.getString(it) }, arch)
+            }.map { Repo(it.getString("id"), it.optLong("downloads"), it.optLong("likes")) }
+        }.distinctBy { it.id }.sortedByDescending { it.downloads }
         val other = if (Downloader.mirror) "https://huggingface.co" else "https://hf-mirror.com"
         try {
             Search(from(host), null)
@@ -109,13 +114,8 @@ object HubApi {
     suspend fun review(repo: String, file: RepoFile): OpenStore.Verdict = withContext(Dispatchers.IO) {
         val url = fileUrl(repo, file.path)
         try {
-            if (file.path.endsWith(".gguf", true)) {
-                val head = request(url, 4L shl 20) { it.take(4 shl 20) }
-                OpenStore.review(OpenStore.gguf(head), gguf = true)
-            } else {
-                val json = header(url)
-                OpenStore.review(OpenStore.safetensors(json), gguf = false, int8 = "comfy_quant" in json)
-            }
+            val json = header(url)
+            OpenStore.review(OpenStore.safetensors(json), int8 = "comfy_quant" in json)
         } catch (e: OpenStore.Rejected) {
             throw e
         } catch (e: IOException) {

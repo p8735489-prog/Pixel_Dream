@@ -41,7 +41,6 @@ import kotlinx.coroutines.launch
 class OpenStoreState {
     var tab by mutableStateOf(0)
     var lora by mutableStateOf(false)
-    var gguf by mutableStateOf(false)
     var query by mutableStateOf("")
     var repos by mutableStateOf<List<HubApi.Repo>?>(null)
     var repo by mutableStateOf<HubApi.Repo?>(null)
@@ -73,11 +72,11 @@ class OpenStoreState {
         }
     }
 
-    fun search(scope: CoroutineScope) {
+    fun search(scope: CoroutineScope, arch: Int) {
         close()
         repos = null
         run(scope) {
-            val result = HubApi.search(query.trim(), lora, gguf)
+            val result = HubApi.search(query.trim(), lora, arch)
             repos = result.repos
             result.fallback?.let { message = tr("所选接口搜索失败，以下结果来自 {0}", it) }
         }
@@ -170,19 +169,12 @@ fun StoreTabs(state: OpenStoreState) {
     }
 }
 
-/** 官方商店已在使用、确认可用的 GGUF 仓库。 */
-private val PINNED = listOf(
-    "leejet/FLUX.2-klein-4B-GGUF",
-    "leejet/FLUX.2-klein-9B-GGUF",
-    "city96/FLUX.1-dev-gguf",
-)
-
 @Composable
 fun OpenStorePanel(vm: MainViewModel) {
     val state = vm.openStore
     val repo = state.repo
     BackHandler(repo != null) { state.close() }
-    val search = { state.search(vm.scope) }
+    val search = { state.search(vm.scope, vm.chip.arch) }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = LocalBarPadding.current, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { StoreTabs(state) }
@@ -220,8 +212,7 @@ fun OpenStorePanel(vm: MainViewModel) {
             }
             item {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!state.lora) AppFilterChip(state.gguf, { state.gguf = !state.gguf; search() }, label = { Text(tr("仅 GGUF")) })
-                    listOf("Anima", "Z-Image", "FLUX.2 klein", "FLUX.1", "Iris").forEach { q ->
+                    (if (vm.chip.arch >= 79) listOf("Anima", "Iris", "Z-Image", "FLUX.2 klein", "FLUX.1") else listOf("Anima", "Iris")).forEach { q ->
                         AppFilterChip(state.query == q, { state.query = q; search() }, label = { Text(q) })
                     }
                 }
@@ -253,18 +244,6 @@ fun OpenStorePanel(vm: MainViewModel) {
                 }
             }
         }
-        if (repo == null && !state.lora) {
-            item { Text(tr("固定推荐（GGUF）"), style = MaterialTheme.typography.titleSmall) }
-            items(PINNED, key = { "pin-$it" }) { id ->
-                GlassCard(Modifier.fillMaxWidth()) {
-                    ListItem(
-                        modifier = Modifier.clickable { state.open(vm.scope, HubApi.Repo(id, 0, 0)) },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        headlineContent = { Text(id) },
-                    )
-                }
-            }
-        }
         if (state.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         state.message?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
         if (repo == null) {
@@ -285,7 +264,7 @@ fun OpenStorePanel(vm: MainViewModel) {
         } else {
             val files = state.files
             if (files != null && files.isEmpty()) item { Text(if (state.lora) tr("此仓库没有可用的 LoRA 文件") else tr("此仓库没有可用的 DiT 主模型文件")) }
-            items(files.orEmpty().sortedByDescending { it.path.endsWith(".gguf", true) }, key = { it.path }) { f ->
+            items(files.orEmpty(), key = { it.path }) { f ->
                 val id = if (state.lora) vm.openLoraName(repo.id, f.path) else vm.openModelId(repo.id, f.path)
                 val installed = if (state.lora) vm.userLoras.any { it.name == id } else vm.models.any { it.id == id }
                 val active = vm.downloadingId == id
@@ -333,7 +312,7 @@ fun OpenStorePanel(vm: MainViewModel) {
         val (file, verdict) = approved
         val companion = DitCatalog.byId(verdict.companion)
         val usable = companion?.buildFor(vm.chip, vm.ramBytes) != null &&
-            (file.path.endsWith(".gguf", true) || verdict.convert != null || vm.chip.arch >= 79)
+            (verdict.convert != null || vm.chip.arch >= 79)
         AppAlertDialog(
             onDismissRequest = { state.approved = null },
             title = { Text(if (usable) tr("审核通过") else tr("本机不支持")) },

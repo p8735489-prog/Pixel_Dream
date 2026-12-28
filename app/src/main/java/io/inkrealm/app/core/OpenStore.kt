@@ -1,7 +1,5 @@
 package io.inkrealm.app.core
 
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 
 /** 开源商店的审核规则：只放行能确认家族、引擎能跑（或本机能转换）的 DiT 主模型。 */
 object OpenStore {
@@ -25,49 +23,8 @@ object OpenStore {
         }
     }
 
-    /** 解析 GGUF 文件头（只需要张量表）；数据不够长时抛异常。 */
-    fun gguf(bytes: ByteArray): Map<String, Tensor> {
-        val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        if (b.int != 0x46554747) throw Rejected("不是有效的 GGUF 文件")
-        if (b.int < 2) throw Rejected("不是有效的 GGUF 文件")
-        val tensors = b.long
-        val kvs = b.long
-        if (tensors !in 1..100_000 || kvs !in 0..10_000) throw Rejected("不是有效的 GGUF 文件")
-        fun string(): String {
-            val n = b.long.toInt()
-            require(n in 0..b.remaining())
-            return String(ByteArray(n).also { b.get(it) }, Charsets.UTF_8)
-        }
-        fun skip(type: Int) {
-            when (type) {
-                0, 1, 7 -> b.get()
-                2, 3 -> b.short
-                4, 5, 6 -> b.int
-                10, 11, 12 -> b.long
-                8 -> string()
-                9 -> {
-                    val item = b.int
-                    val count = b.long
-                    require(count in 0..b.remaining())
-                    repeat(count.toInt()) { skip(item) }
-                }
-                else -> throw Rejected("不是有效的 GGUF 文件")
-            }
-        }
-        repeat(kvs.toInt()) { string(); skip(b.int) }
-        return buildMap {
-            repeat(tensors.toInt()) {
-                val name = string()
-                val dims = LongArray(b.int.also { require(it in 0..8) }) { b.long }
-                val type = b.int
-                b.long
-                put(name, Tensor(dims.reversed(), "GGML_$type"))
-            }
-        }
-    }
-
     /** @param int8 文件头里带 comfy_quant 条目。 */
-    fun review(tensors: Map<String, Tensor>, gguf: Boolean, int8: Boolean = false): Verdict {
+    fun review(tensors: Map<String, Tensor>, int8: Boolean = false): Verdict {
         val t = tensors.mapKeys { (name, _) -> PREFIXES.fold(name) { s, p -> s.removePrefix(p) } }
         val names = t.keys
         if (names.any { "lora_" in it }) throw Rejected("这是 LoRA，不是 DiT 主模型")
@@ -78,9 +35,9 @@ object OpenStore {
         fun width(name: String) = t[name]?.shape?.firstOrNull()
 
         val verdict = when {
-            has("llm_adapter.") -> Verdict(DitFamily.ANIMA_DIT, "anima_turbo_1_1", if (gguf) null else "anima")
+            has("llm_adapter.") -> Verdict(DitFamily.ANIMA_DIT, "anima_turbo_1_1", "anima")
             "y_embedder.layer_pool.weight" in names && has("pixel_blocks.") ->
-                Verdict(DitFamily.IRIS, "iris_3b_turbo", if (gguf) null else "iris")
+                Verdict(DitFamily.IRIS, "iris_3b_turbo", "iris")
             has("noise_refiner.") && t["cap_embedder.0.weight"]?.shape == listOf(2560L) ->
                 Verdict(DitFamily.ZIMAGE, "z_image_turbo", null)
             has("double_stream_modulation_img.") && width("img_in.weight") == 3072L ->
@@ -91,13 +48,11 @@ object OpenStore {
                 Verdict(DitFamily.FLUX1, "flux1_dev", null)
             else -> throw Rejected("无法确认是受支持的 DiT 家族")
         }
-        if (!gguf) {
-            if (verdict.convert != null) {
-                if (dtypes.any { it != "F16" && it != "BF16" && it != "F32" }) throw Rejected("只能转换 16 位或 32 位权重")
-            } else if (verdict.family != DitFamily.ANIMA_DIT && dtypes.none { it.startsWith("F8") }) {
-                // 没有本机转换器的家族，只接受引擎能直接读的 fp8
-                throw Rejected("该家族无法在本机转换，请选择 GGUF 或 fp8 版本")
-            }
+        if (verdict.convert != null) {
+            if (dtypes.any { it != "F16" && it != "BF16" && it != "F32" }) throw Rejected("只能转换 16 位或 32 位权重")
+        } else if (dtypes.none { it.startsWith("F8") }) {
+            // 没有本机转换器的家族，只接受引擎能直接读的 fp8
+            throw Rejected("该家族无法在本机转换，请选择 fp8 版本")
         }
         return verdict
     }
@@ -114,10 +69,23 @@ object OpenStore {
         if (names.any { n -> unet.any { it in n } }) throw Rejected("这是 SD/SDXL LoRA，DiT 引擎无法使用")
     }
 
+    /** 本机能用的家族关键字。没有转换器的家族只有 fp8 可用，需要 v79 以上的 NPU。 */
+    fun searchTerms(arch: Int): List<String> =
+        listOf("anima", "iris") + if (arch >= 79) listOf("z-image", "flux.2 klein", "flux.1") else emptyList()
+
+    /** 强制锁定：仓库名或标签必须属于本机支持的家族，且不是 GGUF 仓库。 */
+    fun supportedRepo(id: String, tags: List<String>, arch: Int): Boolean {
+        val text = (listOf(id) + tags).joinToString(" ").lowercase()
+        if ("gguf" in text) return false
+        val names = mutableListOf("""anima(?![a-z])""", """(?<![a-z])iris(?![a-z])""")
+        if (arch >= 79) names += listOf("""z[-_. ]?image""", """flux[-_. ]?2[-_. ]?klein""", """flux[-_. ]?1(?![0-9])""")
+        return names.any { Regex(it).containsMatchIn(text) }
+    }
+
     /** 仓库里可能是 DiT 主模型的文件：按扩展名、大小和路径粗筛，是否放行由 [review] 决定。 */
     fun candidate(path: String, bytes: Long): Boolean {
         val p = path.lowercase()
-        if (!(p.endsWith(".safetensors") || p.endsWith(".gguf")) || bytes < 500_000_000L) return false
+        if (!p.endsWith(".safetensors") || bytes < 500_000_000L) return false
         if (Regex("""-\d{5}-of-\d{5}""").containsMatchIn(p)) return false   // 分片权重装不了
         return listOf("lora", "text_encoder", "vae/", "clip", "t5", "mmproj").none { it in p }
     }

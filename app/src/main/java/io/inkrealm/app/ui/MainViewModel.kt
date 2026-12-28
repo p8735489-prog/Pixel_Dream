@@ -540,7 +540,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val url = HubApi.fileUrl(repo, file.path)
         val dit = when {
             v.convert != null -> RemoteFile(url, "dit.gguf", 0L, sourceBytes = file.bytes, convert = v.convert)
-            file.path.endsWith(".gguf", true) -> RemoteFile(url, "dit.gguf", file.bytes)
             else -> RemoteFile(url, "dit.safetensors", file.bytes)
         }
         val spec = DitSpec(id, id, v.family.type, v.family.family, v.family.steps, v.family.cfg,
