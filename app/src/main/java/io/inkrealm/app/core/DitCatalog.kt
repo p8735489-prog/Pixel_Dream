@@ -257,7 +257,7 @@ object DitCatalog {
             )),
         )),
         DitSpec("wan22_t2v_a14b", "Wan 2.2 14B T2V", EngineType.WAN, "wan", 4, 1.0f, listOf(
-            DitBuild(75, 10L shl 30, listOf(
+            DitBuild(79, 10L shl 30, listOf(
                 RemoteFile("https://huggingface.co/QuantStack/Wan2.2-T2V-A14B-GGUF/resolve/main/LowNoise/Wan2.2-T2V-A14B-LowNoise-Q4_0.gguf", "dit.gguf", 8556458496L),
                 RemoteFile("https://huggingface.co/QuantStack/Wan2.2-T2V-A14B-GGUF/resolve/main/HighNoise/Wan2.2-T2V-A14B-HighNoise-Q4_0.gguf", "dit_high.gguf", 8556458496L),
                 RemoteFile("https://huggingface.co/AbrahamPJ/nightmare-wan22-a14b-lightning/resolve/main/wan22_t2v_a14b_lightning_high_fp16.safetensors", "lightning_high.safetensors", 613558320L),
