@@ -72,11 +72,11 @@ class OpenStoreState {
         }
     }
 
-    fun search(scope: CoroutineScope, arch: Int) {
+    fun search(scope: CoroutineScope) {
         close()
         repos = null
         run(scope) {
-            val result = HubApi.search(query.trim(), lora, arch)
+            val result = HubApi.search(query.trim(), lora)
             repos = result.repos
             result.fallback?.let { message = tr("所选接口搜索失败，以下结果来自 {0}", it) }
         }
@@ -174,7 +174,7 @@ fun OpenStorePanel(vm: MainViewModel) {
     val state = vm.openStore
     val repo = state.repo
     BackHandler(repo != null) { state.close() }
-    val search = { state.search(vm.scope, vm.chip.arch) }
+    val search = { state.search(vm.scope) }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = LocalBarPadding.current, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { StoreTabs(state) }
@@ -212,7 +212,7 @@ fun OpenStorePanel(vm: MainViewModel) {
             }
             item {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (if (vm.chip.arch >= 79) listOf("Anima", "Iris", "Z-Image", "FLUX.2 klein", "FLUX.1") else listOf("Anima", "Iris")).forEach { q ->
+                    OpenStore.searchTerms().forEach { q ->
                         AppFilterChip(state.query == q, { state.query = q; search() }, label = { Text(q) })
                     }
                 }
@@ -247,6 +247,19 @@ fun OpenStorePanel(vm: MainViewModel) {
         if (state.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         state.message?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
         if (repo == null) {
+            val official = if (state.lora) emptyList() else OpenStore.officialMatches(state.query).mapNotNull(DitCatalog::byId)
+            items(official, key = { "official-" + it.id }) { spec ->
+                GlassCard(Modifier.fillMaxWidth()) {
+                    ListItem(
+                        modifier = Modifier.clickable { state.tab = 0 },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        headlineContent = { Text(spec.label) },
+                        supportingContent = {
+                            Text(if (spec.buildFor(vm.chip, vm.ramBytes) != null) tr("官方模型，点击前往下载") else tr("官方模型，本机不支持"))
+                        },
+                    )
+                }
+            }
             val repos = state.repos
             if (repos != null) {
                 if (repos.isEmpty()) item { Text(tr("没有搜索到仓库")) }
