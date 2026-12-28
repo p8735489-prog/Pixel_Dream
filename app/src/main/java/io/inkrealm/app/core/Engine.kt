@@ -66,10 +66,26 @@ fun supportsSampler(type: EngineType, value: String): Boolean {
 }
 
 /** 画布尺寸：NPU 模型是预编译的固定尺寸；SD1.5 的 CPU 模型可以自选。 */
+/** DiT 的任意尺寸范围，照搬 Nightmare：512 到 2048，64 一档；MiniMax H3 到 4096 但总像素不超过 3072²。 */
+const val DIT_MIN = 512
+const val DIT_STEP = 64
+
+fun ditMax(family: String?): Int = if (family == "h3image") 4096 else 2048
+
+fun ditSnap(value: Float, max: Int): Int =
+    (DIT_MIN + Math.round((value - DIT_MIN) / DIT_STEP) * DIT_STEP).coerceIn(DIT_MIN, max)
+
+/** H3 超过像素上限时缩短另一条边。 */
+fun ditFit(changed: Int, other: Int): Int =
+    if (changed.toLong() * other <= 3072L * 3072L) other else ditSnap((3072L * 3072L / changed / DIT_STEP * DIT_STEP).toFloat(), 4096)
+
 fun sizesFor(type: EngineType): List<Pair<Int, Int>> = when {
     type == EngineType.WAN -> listOf(832 to 480, 480 to 832, 640 to 384, 384 to 640)   // 视频边长要是 16 的倍数
     type == EngineType.IRIS -> listOf(1024 to 1024, 896 to 1200, 1200 to 896, 896 to 1344, 1344 to 896, 752 to 1344, 1344 to 752)
-    type.isDit -> listOf(1024 to 1024, 768 to 768, 512 to 512, 768 to 1024, 1024 to 768, 832 to 1216, 1216 to 832)
+    type.isDit -> listOf(
+        1024 to 1024, 768 to 768, 512 to 512, 768 to 1024, 1024 to 768, 832 to 1216, 1216 to 832,
+        1536 to 1536, 1536 to 2048, 2048 to 1536, 1152 to 2048, 2048 to 1152, 2048 to 2048,
+    )
     type.isSdxl || type == EngineType.ANIMA -> listOf(1024 to 1024)
     type == EngineType.SD15_NPU || type == EngineType.SD15_INPAINT -> listOf(512 to 512)
     else -> listOf(512 to 512, 512 to 768, 768 to 512)
