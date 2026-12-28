@@ -124,7 +124,25 @@ fun MainScreen(vm: MainViewModel) {
     var menu by remember { mutableStateOf(TopMenu.NONE) }
     var showGroup by rememberSaveable { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
-    if (vm.askStar) AppAlertDialog(
+    val update = vm.update
+    if (update != null) AppAlertDialog(
+        onDismissRequest = vm::dismissUpdate,
+        title = { Text(tr("发现新版本 {0}", update.version)) },
+        text = {
+            Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                Text(update.notes.replace("## ", ""))
+            }
+        },
+        confirmButton = {
+            AppTextButton(onClick = {
+                vm.dismissUpdate()
+                runCatching { uriHandler.openUri(update.url) }
+            }) { Text(tr("前往 GitHub 更新")) }
+        },
+        dismissButton = { AppTextButton(onClick = vm::dismissUpdate) { Text(tr("以后再说")) } },
+    )
+    // 有更新弹窗时先不弹点星提示
+    if (vm.askStar && update == null) AppAlertDialog(
         onDismissRequest = vm::postponeStar,
         title = { Text(tr("喜欢 Pixel Dream 吗？")) },
         text = { Text(tr("你已经打开应用很多次了。愿意在 GitHub 上为项目点亮一颗星吗？")) },

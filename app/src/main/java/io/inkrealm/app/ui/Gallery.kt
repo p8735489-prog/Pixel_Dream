@@ -1,5 +1,9 @@
 package io.inkrealm.app.ui
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.FastOutSlowInEasing
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.material.icons.outlined.SaveAlt
@@ -187,11 +191,31 @@ private fun ZoomImage(file: File, current: Boolean, onZoom: (Boolean) -> Unit, o
     var x by remember { mutableFloatStateOf(0f) }
     var y by remember { mutableFloatStateOf(0f) }
     val tap by rememberUpdatedState(onTap)
+    val scope = rememberCoroutineScope()
+    var anim by remember { mutableStateOf<Job?>(null) }
     fun apply(next: Float, dx: Float, dy: Float, width: Int, height: Int) {
         scale = next.coerceIn(1f, 6f)
         x = (x + dx).coerceIn(-width * (scale - 1) / 2, width * (scale - 1) / 2)
         y = (y + dy).coerceIn(-height * (scale - 1) / 2, height * (scale - 1) / 2)
         onZoom(scale > 1.01f)
+    }
+    // 双击：以点击处为中心平滑放大，再次双击平滑还原
+    fun doubleTap(px: Float, py: Float, width: Int, height: Int) {
+        val target = if (scale > 1.01f) 1f else 2.5f
+        val startScale = scale
+        val startX = x
+        val startY = y
+        val endX = (width / 2f - px) * (target - 1)
+        val endY = (height / 2f - py) * (target - 1)
+        anim?.cancel()
+        onZoom(target > 1f)
+        anim = scope.launch {
+            animate(0f, 1f, animationSpec = tween(280, easing = FastOutSlowInEasing)) { f, _ ->
+                scale = startScale + (target - startScale) * f
+                x = startX + (endX - startX) * f
+                y = startY + (endY - startY) * f
+            }
+        }
     }
     // 翻到别的页后复位
     LaunchedEffect(current) { if (!current) { scale = 1f; x = 0f; y = 0f } else onZoom(scale > 1.01f) }
@@ -200,7 +224,7 @@ private fun ZoomImage(file: File, current: Boolean, onZoom: (Boolean) -> Unit, o
             .pointerInput(Unit) {
                 detectTapGestures(
                     onTap = { tap() },
-                    onDoubleTap = { if (scale > 1.01f) { x = 0f; y = 0f; apply(1f, 0f, 0f, size.width, size.height) } else apply(2.5f, 0f, 0f, size.width, size.height) },
+                    onDoubleTap = { doubleTap(it.x, it.y, size.width, size.height) },
                 )
             }
             .pointerInput(Unit) {
@@ -211,6 +235,7 @@ private fun ZoomImage(file: File, current: Boolean, onZoom: (Boolean) -> Unit, o
                         // 只有双指或已放大时接管手势，否则留给左右翻页
                         if (event.changes.size > 1 || scale > 1.01f) {
                             val pan = event.calculatePan()
+                            anim?.cancel()
                             apply(scale * event.calculateZoom(), pan.x, pan.y, size.width, size.height)
                             event.changes.forEach { it.consume() }
                         }
