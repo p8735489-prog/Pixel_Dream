@@ -53,6 +53,22 @@ class Backend(private val context: Context) {
     private val limits get() = context.getSharedPreferences("dit_map_limit", Context.MODE_PRIVATE)
     private var launchedBudget: Double? = null
 
+    /** Wan 2.2 14B 的启动环境，照 Nightmare 的 wanA14Env。 */
+    private fun wanA14Env(id: String, dir: File, arch: Int): Map<String, String> {
+        val high = File(dir, "dit_high.gguf").takeIf { it.isFile } ?: return emptyMap()
+        return buildMap {
+            put("NM_WAN_HIGH_NOISE_MODEL", high.absolutePath)
+            File(dir, "lightning_high.safetensors").takeIf { it.isFile }?.let { put("NM_WAN_HIGH_LORA", it.absolutePath) }
+            File(dir, "lightning_low.safetensors").takeIf { it.isFile }?.let { put("NM_WAN_LOW_LORA", it.absolutePath) }
+            put("DIT_MAX_VRAM", if (arch < 79) "2.75" else "4")
+            if (id == "wan22_i2v_a14b") {
+                put("NM_WAN_MOE_BOUNDARY", "0.9")
+                put("SD_TAEHV_ENCODE_CHUNK_MPX", if (arch < 79) "3" else "7.4")
+                put("SD_TAEHV_ENCODE_CHUNK", "24")
+            }
+        }
+    }
+
     private fun budgetCap(id: String): Double? = limits.getFloat(id, 0f).takeIf { it > 0f }?.toDouble()
 
     /**
@@ -129,7 +145,9 @@ class Backend(private val context: Context) {
                 else -> big && mem.totalMem < 13_000_000_000L
             },
             img2img = dit != null || model.canImg2Img,
-        ) + dit?.args.orEmpty()
+        ) + dit?.args.orEmpty() +
+            // Wan 14B 的两个专家模型各约 8.5 GB，只能从磁盘分块读取
+            (if (File(model.dir, "dit_high.gguf").isFile && dit?.args?.contains("all=disk") != true) listOf("--dit_params_backend", "all=disk") else emptyList())
 
         val p = ProcessBuilder(cmd).apply {
             directory(File(nativeDir))
@@ -145,6 +163,7 @@ class Backend(private val context: Context) {
                 environment()["ADSP_LIBRARY_PATH"] = dsp
                 environment()["DSP_LIBRARY_PATH"] = dsp
                 environment().putAll(dit.env)
+                environment().putAll(wanA14Env(model.id, model.dir, chip.arch))
                 File(model.dir, "clip_l.safetensors").takeIf { it.isFile }?.let { environment()["NM_DIT_CLIP_L"] = it.absolutePath }
                 File(model.dir, "clipproj.safetensors").takeIf { it.isFile }?.let { environment()["NM_H3_CLIPPROJ"] = it.absolutePath }
                 if (ditFamily == "moss") {

@@ -138,7 +138,9 @@ private fun SettingsPanel(vm: MainViewModel) {
         if (vm.model?.type?.isDit == true) LoraPage(vm)
         Section(tr("生成参数")) {
             Label(tr("尺寸"))
-            val sizes = vm.model?.let { sizesFor(it.type) } ?: listOf(512 to 512)
+            val sizes = (vm.model?.let { sizesFor(it.type) } ?: listOf(512 to 512)) +
+                // 14B 支持 720p，v79 以下只验证到 832×480
+                (if (vm.model?.id?.endsWith("a14b") == true && vm.chip.arch >= 79) listOf(1280 to 720, 720 to 1280) else emptyList())
             Picker("${vm.size.first} × ${vm.size.second}", sizes.map { s -> "${s.first} × ${s.second}" to { vm.size = s } })
             vm.model?.takeIf { it.type.isDit && it.type != EngineType.IRIS && it.type != EngineType.WAN }?.let { m ->
                 val max = ditMax(DitCatalog.byId(m.id)?.family ?: DitImport.familyOf(m.dir)?.family)

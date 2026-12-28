@@ -124,6 +124,11 @@ class ModelStore(private val context: Context) {
         val ctx = coroutineContext
         build.files.forEachIndexed { index, file ->
             val target = File(dir, file.name)
+            // 同名同大小的文件（如 umT5 文本编码器）已在别的模型里时直接硬链接，不重复下载
+            if (!target.exists() && file.convert == null && file.bytes > 1_000_000_000L) {
+                root.listFiles().orEmpty().map { File(it, file.name) }.firstOrNull { it != target && it.length() == file.bytes }
+                    ?.let { runCatching { java.nio.file.Files.createLink(target.toPath(), it.toPath()) } }
+            }
             if (file.convert == null) {
                 fetchWithFallback(file, target, file.bytes) { onProgress(before + it, total, index, build.files.size) }
             } else if (!target.isFile || (file.bytes > 0 && target.length() != file.bytes) || Downloader.looksBlank(target)) {
