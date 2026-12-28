@@ -132,22 +132,23 @@ fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
 private val greetings = listOf("早上好", "中午好", "下午好", "晚上好")
 private val prompts = listOf("今天画点什么", "今天要怎么做", "想看见什么画面", "描述你心中的画面", "从一个词开始", "让灵感落下第一个像素")
 
-private val pixelArt = listOf(
-    ".##############.",
-    "#..............#",
-    "#..............#",
-    "#..............#",
-    "#..............#",
-    "#..............#",
-    "#..........#...#",
-    "#.........###..#",
-    "#....#...#####.#",
-    "#...###.######.#",
-    "#.############.#",
-    "#.############.#",
-    "#..............#",
-    ".##############.",
-)
+private const val SCENE = 32
+
+/** 圆形像素风景：天空、太阳、星星、两层山和水面，铺满整个圆。返回颜色层级，0 为天空。 */
+private fun scenePixel(x: Int, y: Int): Int {
+    val far = 17 + kotlin.math.abs((x + 5) % 18 - 9) * 2 / 3
+    val near = 16 + kotlin.math.abs(x - 21) * 2 / 3
+    val sun = (x - 10) * (x - 10) + (y - 10) * (y - 10) <= 16
+    val stars = (x == 21 && y in 5..7) || (y == 6 && x in 20..22) || (x == 26 && y == 11) || (x == 16 && y == 4)
+    return when {
+        y >= 24 -> if ((y == 25 && x in 6..12) || (y == 27 && x in 17..25) || (y == 29 && x in 9..15)) 1 else 4
+        y >= near -> if (y - near < 2 && near < 20) 1 else 4
+        y >= far -> 3
+        sun || stars -> 2
+        y >= 13 && (x + y) % 2 == 0 && y >= 15 -> 5
+        else -> 0
+    }
+}
 
 @Composable
 private fun EmptyCanvas(art: androidx.compose.ui.unit.Dp) {
@@ -156,19 +157,21 @@ private fun EmptyCanvas(art: androidx.compose.ui.unit.Dp) {
     // 存下标而不是文字：切换语言后同一句话跟着换
     val pick = androidx.compose.runtime.saveable.rememberSaveable { (0..prompts.size).random() }
     val glass = uiStyle() == UiStyle.GLASS
-    val ink = if (glass) Color(0xFF888888) else MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-    val halo = if (glass) Color.Transparent else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-    val caption = if (glass) Color(0xFF888888) else MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
+    val c = MaterialTheme.colorScheme
+    // 依次是天空、高光、太阳、远山、近山、晚霞
+    val colors = if (glass) listOf(0x22888888, 0xCCFFFFFF, 0xFFB0B0B0, 0xFF9A9A9A, 0xFF777777, 0x44888888).map { Color(it) }
+    else listOf(c.primaryContainer, c.surface, c.tertiary, c.primary.copy(alpha = 0.55f), c.primary, c.secondaryContainer)
+    val caption = if (glass) Color(0xFF888888) else c.primary.copy(alpha = 0.8f)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(art).background(halo, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
-        androidx.compose.foundation.Canvas(Modifier.size(art * 2 / 3, art * 7 / 12)) {
-            val cell = size.width / pixelArt[0].length
-            pixelArt.forEachIndexed { y, row ->
-                row.forEachIndexed { x, c ->
-                    if (c == '#') drawRect(ink, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
-                }
+        androidx.compose.foundation.Canvas(Modifier.size(art)) {
+            val cell = size.width / SCENE
+            for (y in 0 until SCENE) for (x in 0 until SCENE) {
+                // 圆外的格子不画，边缘保持像素锯齿
+                val dx = x + 0.5f - SCENE / 2f
+                val dy = y + 0.5f - SCENE / 2f
+                if (dx * dx + dy * dy > SCENE * SCENE / 4f) continue
+                drawRect(colors[scenePixel(x, y)], Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
             }
-        }
         }
         Spacer(Modifier.height(12.dp))
         Text(tr(if (pick == prompts.size) now else prompts[pick]), color = caption, style = MaterialTheme.typography.titleMedium)
