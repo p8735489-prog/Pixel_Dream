@@ -29,6 +29,42 @@ Open source, free and non-commercial. Models run on the phone; the network is on
 - Material 3 Expressive and liquid glass themes
 - 简体中文, 繁體中文, English, 日本語, 한국어, Русский
 
+## Highlights
+
+### Creating and editing
+
+Inpainting, outpainting, image-to-image strength, hi-res fix and 4x upscaling. Steps, CFG, size, sampler, scheduler, seed and variation seed are adjustable, with batch generation.
+
+### Open store
+
+Search Hugging Face directly, via the mirror or the origin. Results are locked to safetensors models this device supports, headers are checked before download, and model page images are shown when present. DiT LoRAs can be searched too.
+
+### LoRA presets
+
+Group LoRAs like a phone folder: fixed weights, a name, a cover and a fixed prompt, applied with one tap. Pin favourites and add notes.
+
+### Gallery
+
+Browse by date, inspect every parameter, continue from a result, save it or share it.
+
+## Models
+
+| Type | Runs on | Notes |
+|---|---|---|
+| SD 1.5 | NPU / CPU | Image-to-image and inpainting |
+| SDXL | NPU / MNN | 1024 canvas |
+| Anima, Iris | DiT engine | Converted on device from the open store |
+| FLUX, Z-Image, Krea 2, Qwen Image, MOSS and more | DiT engine | From the built-in store; availability depends on chip and RAM |
+
+## Interface
+
+| Area | Contents |
+|---|---|
+| Top | Model switcher, gallery, tools, more |
+| Canvas | Results and mask painting |
+| Panel | Prompts, fixed prompt, steps, CFG, size, sampler, LoRA |
+| Bottom | Models, store, settings |
+
 ## Requirements
 
 - Android 12+, arm64
@@ -40,6 +76,24 @@ Open source, free and non-commercial. Models run on the phone; the network is on
 1. Download the APK from Releases and install it
 2. Choose a language and download source
 3. Get a model from the store, type a prompt and generate
+
+## FAQ
+
+### Generation failed
+
+Share the log from the dialog, or export it in Settings → Advanced. Check it before sharing.
+
+### Downloads are slow
+
+In mainland China use the hf-mirror.com mirror and adjust the thread count.
+
+### Can I import models
+
+Local Dream / Nightmare zips are supported, as is scanning other apps. Private folders need Shizuku.
+
+## Privacy
+
+All inference is local; prompts and images are never uploaded. The network is used to download models and runtimes and to browse the open store. All-files access is only requested when importing from another app.
 
 ## LAN API
 
