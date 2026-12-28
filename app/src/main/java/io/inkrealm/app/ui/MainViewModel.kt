@@ -1,5 +1,6 @@
 package io.inkrealm.app.ui
 
+import io.inkrealm.app.core.isNewerVersion
 import io.inkrealm.app.engine.H3Engine
 import io.inkrealm.app.engine.LibraryStore
 import io.inkrealm.app.core.joinPrompt
@@ -291,6 +292,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     init { prefs.edit().putInt("launches", launches).apply() }
+
+    // ---- 启动时后台检查一次更新；没网或接口失败就什么都不显示 ----
+    data class Update(val version: String, val notes: String, val url: String)
+    var update by mutableStateOf<Update?>(null); private set
+
+    init { checkUpdate() }
+
+    private fun checkUpdate() {
+        viewModelScope.launch {
+            update = withContext(Dispatchers.IO) {
+                runCatching {
+                    val c = java.net.URL("https://api.github.com/repos/p8735489-prog/Pixel_Dream/releases/latest").openConnection() as java.net.HttpURLConnection
+                    c.connectTimeout = 8_000
+                    c.readTimeout = 8_000
+                    c.setRequestProperty("User-Agent", "PixelDream")
+                    c.setRequestProperty("Accept", "application/vnd.github+json")
+                    try {
+                        val o = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+                        val tag = o.getString("tag_name")
+                        if (isNewerVersion(tag, APP_VERSION)) Update(tag, o.optString("body"), o.getString("html_url")) else null
+                    } finally {
+                        c.disconnect()
+                    }
+                }.getOrNull()
+            }
+        }
+    }
+
+    fun dismissUpdate() {
+        update = null
+    }
 
     fun dismissStar() {
         askStar = false

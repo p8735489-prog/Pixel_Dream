@@ -1,4 +1,4 @@
-## Pixel Dream 0.34.0
+## Pixel Dream 0.35.0
 
-- 试验功能：新增 MiniMax H3 Image Fast 模型，使用 yukkuri-Dev/local-dream 分支的加速引擎（CC BY-NC 4.0）。
-- 仅支持 v73、v75 芯片与 12 GB 级内存，仅文生图；需下载约 17 GB。尚未经过真机验证。
+- 启动时在后台检查 GitHub 是否有新版本，有则弹窗显示更新内容并可跳转下载。
+- 图库双击放大、还原增加过渡动画，并以点击位置为中心。
