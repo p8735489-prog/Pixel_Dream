@@ -266,6 +266,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 已启用的 LoRA：文件名 → 强度。不在表里就是没启用。 */
     val loraOn = mutableStateMapOf<String, Float>()
 
+    // ---- 打开满 100 次后询问一次是否点星；“以后再说”则再过 100 次 ----
+    private val launches = prefs.getInt("launches", 0) + 1
+    var askStar by mutableStateOf(!prefs.getBoolean("star_done", false) && launches >= prefs.getInt("star_at", 100))
+        private set
+
+    init { prefs.edit().putInt("launches", launches).apply() }
+
+    fun dismissStar() {
+        askStar = false
+        prefs.edit().putBoolean("star_done", true).apply()
+    }
+
+    fun postponeStar() {
+        askStar = false
+        prefs.edit().putInt("star_at", launches + 100).apply()
+    }
+
     // ---- 个人整理：封面、备注、置顶、预设、固定提示词 ----
     val library = LibraryStore(app)
     var showCovers by mutableStateOf(prefs.getBoolean("covers", true)); private set
