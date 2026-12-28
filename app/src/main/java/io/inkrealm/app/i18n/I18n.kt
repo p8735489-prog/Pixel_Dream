@@ -10,11 +10,11 @@ import org.json.JSONObject
 /** 语言选项：每种语言用它自己的文字命名。空代码 = 跟随系统。 */
 enum class Lang(val code: String, val selfName: String) {
     SYSTEM("", ""), ZH_CN("zh-CN", "简体中文"), ZH_TW("zh-TW", "繁體中文"),
-    EN("en", "English"), JA("ja", "日本語"), KO("ko", "한국어"),
+    EN("en", "English"), JA("ja", "日本語"), KO("ko", "한국어"), RU("ru", "Русский"),
 }
 
 /**
- * 轻量翻译：中文原文就是键，assets/i18n.json 里按 [繁中, 英, 日, 韩] 给译文，缺了就显示中文。
+ * 轻量翻译：中文原文就是键，assets/i18n.json 里按 [繁中, 英, 日, 韩, 俄] 给译文，缺了就显示中文。
  * lang 是 Compose 状态，切换后界面立刻重组，不用重启。
  */
 object I18n {
@@ -44,12 +44,14 @@ object I18n {
         Lang.EN -> 1
         Lang.JA -> 2
         Lang.KO -> 3
+        Lang.RU -> 4
         Lang.SYSTEM -> {
             val l = Resources.getSystem().configuration.locales[0]
             when (l.language) {
                 "zh" -> if (l.script == "Hant" || (l.script.isEmpty() && l.country in setOf("TW", "HK", "MO"))) 0 else -1
                 "ja" -> 2
                 "ko" -> 3
+                "ru" -> 4
                 else -> 1
             }
         }
