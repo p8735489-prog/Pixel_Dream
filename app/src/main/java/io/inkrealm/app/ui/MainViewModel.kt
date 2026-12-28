@@ -169,6 +169,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val videoDir = File(app.filesDir, "videos").apply { mkdirs() }
     /** 最近生成的视频；有值时画布显示播放器。 */
     var videoFile by mutableStateOf<File?>(null); private set
+    var videos by mutableStateOf<List<File>>(emptyList()); private set
+
+    fun refreshVideos() {
+        videos = videoDir.listFiles().orEmpty().filter { it.extension == "mp4" }.sortedByDescending { it.name }
+    }
+
+    fun deleteVideo(file: File) {
+        if (videoFile == file) videoFile = null
+        file.delete()
+        File(videoDir, file.nameWithoutExtension + ".json").delete()
+        refreshVideos()
+    }
+
+    fun saveVideoWithToast(file: File) = saveVideo(file, toast = true)
     /** 帧数必须是 4n+1：17 ≈ 0.7 秒，33 ≈ 1.4 秒，49 ≈ 2 秒（24fps）。 */
     var videoFrames by mutableIntStateOf(33)
     var videoFps by mutableIntStateOf(24)
@@ -188,7 +202,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val (w, h) = size
         val firstSeed = seedText.toLongOrNull() ?: Random.nextLong(0, 0xFFFF_FFFFL)
         // 有参考图就是图生视频：以这张图作为第一帧
-        val start = image?.takeIf { useAsReference }?.let { centerCrop(it, w, h) }
+        // 14B 文生视频版不接收首帧图；图生视频版必须有
+        val start = image?.takeIf { useAsReference && m.id != "wan22_t2v_a14b" }?.let { centerCrop(it, w, h) }
+        if (m.id == "wan22_i2v_a14b" && start == null) { error = tr("该模型需要先添加参考图并开启“图生图”"); return }
         saveParams(m)
         lastSeed = firstSeed
         busy = true; error = null; videoPaused = false
@@ -219,6 +235,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     raw.delete()   // 原始帧动辄几百 MB，编完就删
                 }
                 videoFile = mp4
+                refreshVideos()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -234,7 +251,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun saveVideo(mp4: File) {
+    fun saveVideo(mp4: File, toast: Boolean = false) {
         viewModelScope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
@@ -248,11 +265,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     resolver.openOutputStream(uri)!!.use { o -> mp4.inputStream().use { it.copyTo(o) } }
                 }.isSuccess
             }
-            error = if (ok) tr("已保存到相册 Movies/Pixel Dream") else tr("保存失败")
+            val text = if (ok) tr("已保存到相册 Movies/Pixel Dream") else tr("保存失败")
+            if (toast) android.widget.Toast.makeText(getApplication<Application>(), text, android.widget.Toast.LENGTH_SHORT).show() else error = text
         }
     }
 
-    private fun shareVideo(mp4: File) {
+    fun shareVideo(mp4: File) {
         val ctx = getApplication<Application>()
         val uri = androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", mp4)
         val send = Intent(Intent.ACTION_SEND).setType("video/mp4")
@@ -436,6 +454,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (busy) return
         model = m
         size = sizesFor(m.type).first()
+        if (m.type == EngineType.WAN) {
+            // 14B 按 16 fps 训练，5B 按 24 fps
+            videoFps = if (m.id.endsWith("a14b")) 16 else 24
+            videoFrames = 33
+        }
         aspectRatio = "1:1"
         clearMask()
         if (prompt.isBlank()) prompt = m.prompt

@@ -57,8 +57,17 @@ private fun timeOf(file: File) = Date(file.nameWithoutExtension.toLongOrNull() ?
 /** 图库：按日期分组的缩略图，点开进入大图查看。 */
 @Composable
 fun HistoryPanel(vm: MainViewModel) {
+    var videoTab by rememberSaveable { mutableStateOf(false) }
+    val tabs: @Composable () -> Unit = {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppFilterChip(!videoTab, { videoTab = false }, label = { Text(tr("图片")) })
+            AppFilterChip(videoTab, { videoTab = true }, label = { Text(tr("视频")) })
+        }
+    }
+    if (videoTab) { VideoHistory(vm, tabs); return }
     if (vm.history.isEmpty()) {
         Box(Modifier.fillMaxSize().padding(LocalBarPadding.current).padding(16.dp), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.align(Alignment.TopStart)) { tabs() }
             Column(
                 Modifier.padding(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -83,6 +92,7 @@ fun HistoryPanel(vm: MainViewModel) {
         ),
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        item(span = { GridItemSpan(maxLineSpan) }) { tabs() }
         days.forEach { (day, files) ->
             item(key = day, span = { GridItemSpan(maxLineSpan) }) {
                 Row(Modifier.padding(start = 4.dp, top = 8.dp, bottom = 2.dp), verticalAlignment = Alignment.Bottom) {

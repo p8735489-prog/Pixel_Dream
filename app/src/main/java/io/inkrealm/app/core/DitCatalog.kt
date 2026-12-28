@@ -248,6 +248,24 @@ object DitCatalog {
                 RemoteFile("https://huggingface.co/AbrahamPJ/nightmare-dit-engine/resolve/main/taehv/taew2_2.safetensors", "tae.safetensors", 22848048L, fallbackUrl = "https://raw.githubusercontent.com/madebyollin/taehv/fa579a9a726b0a55951998d73e309bfdf0abd342/safetensors/taew2_2.safetensors"),
             )),
         )),
+        DitSpec("wan22_i2v_a14b", "Wan 2.2 14B I2V", EngineType.WAN, "wan", 4, 1.0f, listOf(
+            DitBuild(75, 10L shl 30, listOf(
+                RemoteFile("https://huggingface.co/jayn7/WAN2.2-I2V_A14B-DISTILL-LIGHTX2V-4STEP-GGUF/resolve/main/low_noise/wan2.2_i2v_A14b_low_noise_lightx2v_4step-Q4_0.gguf", "dit.gguf", 8567937664L),
+                RemoteFile("https://huggingface.co/jayn7/WAN2.2-I2V_A14B-DISTILL-LIGHTX2V-4STEP-GGUF/resolve/main/high_noise_1030/wan2.2_i2v_A14b_high_noise_lightx2v_4step_1030-Q4_0.gguf", "dit_high.gguf", 8567937664L),
+                RemoteFile("https://huggingface.co/city96/umt5-xxl-encoder-gguf/resolve/main/umt5-xxl-encoder-Q4_K_M.gguf", "umt5.gguf", 3655145312L),
+                RemoteFile("https://huggingface.co/AbrahamPJ/nightmare-dit-engine/resolve/main/taehv/taew2_1.safetensors", "tae.safetensors", 22642902L, fallbackUrl = "https://raw.githubusercontent.com/madebyollin/taehv/fa579a9a726b0a55951998d73e309bfdf0abd342/safetensors/taew2_1.safetensors"),
+            )),
+        )),
+        DitSpec("wan22_t2v_a14b", "Wan 2.2 14B T2V", EngineType.WAN, "wan", 4, 1.0f, listOf(
+            DitBuild(75, 10L shl 30, listOf(
+                RemoteFile("https://huggingface.co/QuantStack/Wan2.2-T2V-A14B-GGUF/resolve/main/LowNoise/Wan2.2-T2V-A14B-LowNoise-Q4_0.gguf", "dit.gguf", 8556458496L),
+                RemoteFile("https://huggingface.co/QuantStack/Wan2.2-T2V-A14B-GGUF/resolve/main/HighNoise/Wan2.2-T2V-A14B-HighNoise-Q4_0.gguf", "dit_high.gguf", 8556458496L),
+                RemoteFile("https://huggingface.co/AbrahamPJ/nightmare-wan22-a14b-lightning/resolve/main/wan22_t2v_a14b_lightning_high_fp16.safetensors", "lightning_high.safetensors", 613558320L),
+                RemoteFile("https://huggingface.co/AbrahamPJ/nightmare-wan22-a14b-lightning/resolve/main/wan22_t2v_a14b_lightning_low_fp16.safetensors", "lightning_low.safetensors", 613558320L),
+                RemoteFile("https://huggingface.co/city96/umt5-xxl-encoder-gguf/resolve/main/umt5-xxl-encoder-Q4_K_M.gguf", "umt5.gguf", 3655145312L),
+                RemoteFile("https://huggingface.co/AbrahamPJ/nightmare-dit-engine/resolve/main/taehv/taew2_1.safetensors", "tae.safetensors", 22642902L, fallbackUrl = "https://raw.githubusercontent.com/madebyollin/taehv/fa579a9a726b0a55951998d73e309bfdf0abd342/safetensors/taew2_1.safetensors"),
+            )),
+        )),
     )
 
     fun byId(id: String): DitSpec? = all.firstOrNull { it.id == id }

@@ -43,7 +43,7 @@ fun QuickParams(vm: MainViewModel) {
             // 视频：帧数必须是 4n+1，按 24fps 换算成秒数方便选
             MenuChip(
                 tr("时长 %.1f秒").format((vm.videoFrames - 1).toFloat() / vm.videoFps),
-                listOf(17, 33, 49, 81).map { n -> tr("{0} 帧 ≈ %.1f 秒", n).format((n - 1).toFloat() / vm.videoFps) to { vm.videoFrames = n } },
+                (if (vm.model?.id?.endsWith("a14b") == true) listOf(17, 33, 49) else listOf(17, 33, 49, 81)).map { n -> tr("{0} 帧 ≈ %.1f 秒", n).format((n - 1).toFloat() / vm.videoFps) to { vm.videoFrames = n } },
             )
             MenuChip("${vm.videoFps} fps", listOf(16, 24).map { f -> "$f fps" to { vm.videoFps = f } })
         }
