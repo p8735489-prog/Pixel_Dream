@@ -7,6 +7,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     container: ghcr.io/snapdragon-toolchain/arm64-android:v0.3
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: 拉取固定版本源码
         run: |
