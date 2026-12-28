@@ -44,7 +44,8 @@ private fun DitSpec.chipBlocked(chip: Chip): Boolean = family == "iris" && chip.
 
 /** 挑出本机能跑的最优一套文件；null 表示跑不了。 */
 fun DitSpec.buildFor(chip: Chip, ramBytes: Long): DitBuild? =
-    if (!chip.qualcomm || !Chips.isKnown(chip) || chip.soc in DIT_UNSUPPORTED_SOCS || chipBlocked(chip)) null
+    if (!chip.qualcomm || !Chips.isKnown(chip) || chip.soc in DIT_UNSUPPORTED_SOCS || chipBlocked(chip) ||
+        (id == "minimax_h3_fast" && chip.arch >= 79)) null
     else builds.firstOrNull { b ->
         val ramOk = b.minRamBytes == 0L || ramBytes >= b.minRamBytes
         // 8s 系用更低的门槛（MOSS）：它们是 v73，按架构会被当成 8 Gen 2

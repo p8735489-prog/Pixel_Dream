@@ -47,7 +47,7 @@ class CoreTest {
         check(got == listOf("progress" to "{\"step\":1}", "complete" to "{}"))
         // Anima 与 DiT
         check(Catalog.all.count { it.type == EngineType.ANIMA } == 9)
-        check(DitCatalog.all.size == 24)
+        check(DitCatalog.all.size == 25)
         // 需要转换的模型：转换后大小必须小于源文件，且源大小已填
         for (id in listOf("anima_turbo_1_1", "anima_turbo_1_2b", "anima_29b_preview", "iris_3b_turbo")) {
             val f = DitCatalog.byId(id)!!.builds.first().files.first { it.convert != null }

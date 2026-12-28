@@ -35,6 +35,8 @@ class Backend(private val context: Context) {
     private var key: String? = null
     private val log = ArrayDeque<String>()
 
+    val h3 = H3Engine(context)
+
     val chip: Chip = Chips.describe(Build.SOC_MODEL, Build.SOC_MANUFACTURER)
 
     /** auto 按内存自动判断；on 强制分段加载；off 关闭（Anima 例外，始终分段）。 */
@@ -218,6 +220,7 @@ class Backend(private val context: Context) {
     }
 
     fun stop() {
+        h3.stop()
         kill(process)
         process = null
         session = null
@@ -337,5 +340,5 @@ class Backend(private val context: Context) {
         runtimeDir().deleteRecursively()
     }
 
-    fun logTail(): List<String> = synchronized(log) { log.toList() }
+    fun logTail(): List<String> = synchronized(log) { log.toList() } + h3.logTail()
 }

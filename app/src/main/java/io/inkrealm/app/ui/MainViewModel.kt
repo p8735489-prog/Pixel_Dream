@@ -1,5 +1,6 @@
 package io.inkrealm.app.ui
 
+import io.inkrealm.app.engine.H3Engine
 import io.inkrealm.app.engine.LibraryStore
 import io.inkrealm.app.core.joinPrompt
 import io.inkrealm.app.core.LoraPreset
@@ -1309,10 +1310,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         generate()
     }
 
+    private var lastFastModel: String? = null
+
     fun generate() {
         val m = model ?: run { error = tr("请先下载或导入模型"); return }
         if (busy || prompt.isBlank()) return
         if (m.type == EngineType.WAN) { generateVideo(m); return }
+        val fastH3 = m.id == H3Engine.MODEL_ID
+        if (fastH3 && useAsReference && image != null) {
+            error = tr("该模型仅支持文生图，请关闭“图生图”")
+            return
+        }
         if (useAsReference && image != null && !m.canImg2Img) {
             error = tr("该模型缺少 VAE 编码器，仅支持文生图，请关闭“图生图”")
             return
@@ -1332,7 +1340,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         keepAlive()
         job = viewModelScope.launch {
             try {
-                var session = backend.ensure(m, w, h) { text -> status = text }
+                // 加速版 H3 走单独的引擎进程，先停掉常规引擎让出 NPU
+                if (fastH3) withContext(Dispatchers.IO) { backend.stopUpscaler(); if (lastFastModel != m.id) backend.stop() }
+                lastFastModel = if (fastH3) m.id else null
+                var session = if (fastH3) null else backend.ensure(m, w, h) { text -> status = text }
                 repeat(batch) { i ->
                     status = if (batch > 1) tr("生成中 {0}/{1}", i + 1, batch) else tr("生成中")
                     progress = 0f
@@ -1342,13 +1353,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         mask = mask, aspectRatio = ratio,
                         subseed = subseed, subseedStrength = subseedStrength,
                         ultrafix = ultrafix && reference != null && mask == null,
-                        loras = ownLoras(m) + userLoraList(m),
+                        loras = if (fastH3) emptyList() else ownLoras(m) + userLoraList(m),
                     )
                     var result: Bitmap? = null
                     val started = SystemClock.elapsedRealtime()
+                    if (fastH3) {
+                        status = tr("正在加载 {0}…", m.label)
+                        result = backend.h3.generate(m.dir, request.prompt, negative, w, h, steps, cfg, request.seed) { s, t ->
+                            status = tr("生成中")
+                            progress = s.toFloat() / t
+                        }
+                    }
                     while (result == null) {
                         try {
-                            result = EngineClient.generate(session, request) { s, t, preview ->
+                            result = EngineClient.generate(session!!, request) { s, t, preview ->
                                 progress = s.toFloat() / t
                                 if (preview != null) previewImage = preview
                             }
