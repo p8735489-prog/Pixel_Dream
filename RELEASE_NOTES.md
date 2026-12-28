@@ -1,4 +1,4 @@
-## Pixel Dream 0.33.0
+## Pixel Dream 0.34.0
 
-- 引擎升级到 Nightmare Mobile 1.6.489 的源码版本。
-- 开源商店可搜索 MOSS-Image、Krea 2、Qwen-Image 等全部支持的家族，并直接列出匹配的官方模型。
+- 试验功能：新增 MiniMax H3 Image Fast 模型，使用 yukkuri-Dev/local-dream 分支的加速引擎（CC BY-NC 4.0）。
+- 仅支持 v73、v75 芯片与 12 GB 级内存，仅文生图；需下载约 17 GB。尚未经过真机验证。

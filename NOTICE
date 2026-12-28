@@ -8,6 +8,10 @@
     https://github.com/xororz/local-dream
   引擎第三方依赖（MNN、tokenizers-cpp 等）见上游 NOTICE。
 
+  - yukkuri-Dev/local-dream  DiT 引擎（MiniMax H3 加速版）  CC BY-NC 4.0
+    https://github.com/yukkuri-Dev/local-dream
+    含 happyyzy/stable-diffusion.cpp 与 ggml（MIT）
+
 数据与行为参考
   - 芯片对照表、模型清单、运行库校验值、引擎启动参数参考自 Nightmare Mobile（CC BY-NC 4.0）。
 
