@@ -69,17 +69,33 @@ object OpenStore {
         if (names.any { n -> unet.any { it in n } }) throw Rejected("这是 SD/SDXL LoRA，DiT 引擎无法使用")
     }
 
-    /** 本机能用的家族关键字。没有转换器的家族只有 fp8 可用，需要 v79 以上的 NPU。 */
-    fun searchTerms(arch: Int): List<String> =
-        listOf("anima", "iris") + if (arch >= 79) listOf("z-image", "flux.2 klein", "flux.1") else emptyList()
+    /** 商店里可搜索的家族：显示名到仓库名匹配规则。不按芯片过滤，能否运行由审核结果说明。 */
+    val FAMILIES: List<Pair<String, String>> = listOf(
+        "Anima" to """anima(?![a-z])""",
+        "Iris" to """(?<![a-z])iris(?![a-z])""",
+        "MOSS-Image" to """moss[-_. ]?image""",
+        "Z-Image" to """z[-_. ]?image""",
+        "FLUX.2 klein" to """flux[-_. ]?2[-_. ]?klein""",
+        "FLUX.1" to """flux[-_. ]?1(?![0-9])""",
+        "Krea 2" to """krea[-_. ]?2""",
+        "Qwen-Image" to """qwen[-_. ]?image""",
+        "Fibo" to """(?<![a-z])fibo""",
+        "MiniMax H3" to """minimax[-_. ]?h3""",
+    )
 
-    /** 强制锁定：仓库名或标签必须属于本机支持的家族，且不是 GGUF 仓库。 */
-    fun supportedRepo(id: String, tags: List<String>, arch: Int): Boolean {
+    fun searchTerms(): List<String> = FAMILIES.map { it.first }
+
+    /** 强制锁定：仓库名或标签必须属于支持的家族，且不是 GGUF 仓库。 */
+    fun supportedRepo(id: String, tags: List<String>): Boolean {
         val text = (listOf(id) + tags).joinToString(" ").lowercase()
-        if ("gguf" in text) return false
-        val names = mutableListOf("""anima(?![a-z])""", """(?<![a-z])iris(?![a-z])""")
-        if (arch >= 79) names += listOf("""z[-_. ]?image""", """flux[-_. ]?2[-_. ]?klein""", """flux[-_. ]?1(?![0-9])""")
-        return names.any { Regex(it).containsMatchIn(text) }
+        return "gguf" !in text && FAMILIES.any { Regex(it.second).containsMatchIn(text) }
+    }
+
+    /** 搜索词能对上的官方模型 id。 */
+    fun officialMatches(query: String): List<String> {
+        fun plain(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+        val q = plain(query)
+        return if (q.length < 3) emptyList() else DitCatalog.all.filter { q in plain(it.label) || q in plain(it.id) }.map { it.id }
     }
 
     /** 仓库里可能是 DiT 主模型的文件：按扩展名、大小和路径粗筛，是否放行由 [review] 决定。 */

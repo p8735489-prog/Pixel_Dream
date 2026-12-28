@@ -41,12 +41,11 @@ class OpenStoreTest {
 
     @Test
     fun locked() {
-        check(OpenStore.supportedRepo("circlestone-labs/Anima", emptyList(), 75))
-        check(!OpenStore.supportedRepo("cagliostrolab/animagine-xl-4.0", emptyList(), 75))
-        check(!OpenStore.supportedRepo("Comfy-Org/Wan-Animate-2", emptyList(), 75))
-        check(!OpenStore.supportedRepo("x/anima-GGUF", emptyList(), 75))
-        check(!OpenStore.supportedRepo("x/Z-Image-fp8", emptyList(), 75))
-        check(OpenStore.supportedRepo("x/Z-Image-fp8", emptyList(), 79))
+        check(OpenStore.supportedRepo("circlestone-labs/Anima", emptyList()))
+        check(!OpenStore.supportedRepo("cagliostrolab/animagine-xl-4.0", emptyList()))
+        check(!OpenStore.supportedRepo("Comfy-Org/Wan-Animate-2", emptyList()))
+        check(!OpenStore.supportedRepo("x/anima-GGUF", emptyList()))
+        check(OpenStore.supportedRepo("x/Z-Image-fp8", emptyList()))
     }
 
     @Test

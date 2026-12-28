@@ -55,16 +55,16 @@ object HubApi {
     /** fallback 非空表示所选接口失败，结果来自另一个接口。 */
     data class Search(val repos: List<Repo>, val fallback: String?)
 
-    suspend fun search(query: String, lora: Boolean, arch: Int): Search = withContext(Dispatchers.IO) {
-        // 留空时按本机支持的家族逐个搜索再合并
-        val terms = if (query.isEmpty()) OpenStore.searchTerms(arch) else listOf(query)
+    suspend fun search(query: String, lora: Boolean): Search = withContext(Dispatchers.IO) {
+        // 留空时按支持的家族逐个搜索再合并
+        val terms = if (query.isEmpty()) OpenStore.searchTerms() else listOf(query)
         fun from(base: String): List<Repo> = terms.flatMap { term ->
             val path = "/api/models?search=${URLEncoder.encode(term, "UTF-8")}&sort=downloads&direction=-1&limit=100" +
                 "&filter=safetensors" + if (lora) "&filter=lora" else ""
             val a = request(base + path, direct = true) { JSONArray(it.take(4 shl 20).decodeToString()) }
             (0 until a.length()).map { a.getJSONObject(it) }.filter { o ->
                 val tags = o.optJSONArray("tags")
-                OpenStore.supportedRepo(o.getString("id"), (0 until (tags?.length() ?: 0)).map { tags!!.getString(it) }, arch)
+                OpenStore.supportedRepo(o.getString("id"), (0 until (tags?.length() ?: 0)).map { tags!!.getString(it) })
             }.map { Repo(it.getString("id"), it.optLong("downloads"), it.optLong("likes")) }
         }.distinctBy { it.id }.sortedByDescending { it.downloads }
         val other = if (Downloader.mirror) "https://huggingface.co" else "https://hf-mirror.com"
