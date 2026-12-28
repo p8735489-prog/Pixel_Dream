@@ -124,6 +124,23 @@ fun MainScreen(vm: MainViewModel) {
     var menu by remember { mutableStateOf(TopMenu.NONE) }
     var showGroup by rememberSaveable { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
+    if (vm.askStar) AppAlertDialog(
+        onDismissRequest = vm::postponeStar,
+        title = { Text(tr("喜欢 Pixel Dream 吗？")) },
+        text = { Text(tr("你已经打开应用很多次了。愿意在 GitHub 上为项目点亮一颗星吗？")) },
+        confirmButton = {
+            AppTextButton(onClick = {
+                vm.dismissStar()
+                runCatching { uriHandler.openUri("https://github.com/p8735489-prog/Pixel_Dream") }
+            }) { Text(tr("去点亮")) }
+        },
+        dismissButton = {
+            Row {
+                AppTextButton(onClick = vm::dismissStar) { Text(tr("不再提示")) }
+                AppTextButton(onClick = vm::postponeStar) { Text(tr("以后再说")) }
+            }
+        },
+    )
     BackHandler(enabled = menu != TopMenu.NONE) { menu = TopMenu.NONE }
     // 弹出时按目标高度立即隐藏；收起时等键盘降到标签栏高度附近再上滑，否则动画会被键盘挡住
     val density = LocalDensity.current
@@ -469,9 +486,15 @@ private fun ModelList(vm: MainViewModel, onPicked: () -> Unit, onStore: () -> Un
                 shape = MaterialTheme.shapes.large,
                 color = if (current) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
             ) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(m.label, style = MaterialTheme.typography.titleSmall)
-                    Text((if (m.type.needsNpu) "NPU" else "CPU") + if (current) tr(" · 使用中") else "", style = MaterialTheme.typography.bodySmall)
+                Row(Modifier.padding(if (vm.showCovers) 12.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (vm.showCovers) {
+                        Cover(vm, "m_" + m.id, repoOf(m.id))
+                        Spacer(Modifier.width(14.dp))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(m.label, style = MaterialTheme.typography.titleSmall)
+                        Text((if (m.type.needsNpu) "NPU" else "CPU") + if (current) tr(" · 使用中") else "", style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }

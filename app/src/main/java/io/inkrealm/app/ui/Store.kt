@@ -207,7 +207,7 @@ private fun StoreRow(vm: MainViewModel, e: StoreEntry) {
 }
 
 /** 官方模型主文件所在的仓库，用来取模型页图片。 */
-private fun repoOf(id: String): String? = DitCatalog.byId(id)?.builds?.firstOrNull()?.files?.firstOrNull()?.url
+internal fun repoOf(id: String): String? = DitCatalog.byId(id)?.builds?.firstOrNull()?.files?.firstOrNull()?.url
     ?.removePrefix("https://huggingface.co/")?.substringBefore("/resolve/")
 
 /** 下载进度条：百分比、已下载/总大小、实时速度，多文件时显示第几个。 */

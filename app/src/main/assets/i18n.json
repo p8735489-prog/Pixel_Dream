@@ -2356,5 +2356,10 @@
  "显示模型与 LoRA 图片":["顯示模型與 LoRA 圖片","Show model and LoRA images","モデルと LoRA の画像を表示","모델 및 LoRA 이미지 표시"],
  "关闭后列表恢复为纯文字样式":["關閉後清單恢復為純文字樣式","Off restores the text-only list","オフで文字のみの表示に戻ります","끄면 텍스트 목록으로 돌아갑니다"],
  "仅 GGUF":["僅 GGUF","GGUF only","GGUF のみ","GGUF만"],
- "固定推荐（GGUF）":["固定推薦（GGUF）","Pinned (GGUF)","おすすめ（GGUF）","추천(GGUF)"]
+ "固定推荐（GGUF）":["固定推薦（GGUF）","Pinned (GGUF)","おすすめ（GGUF）","추천(GGUF)"],
+ "喜欢 Pixel Dream 吗？":["喜歡 Pixel Dream 嗎？","Enjoying Pixel Dream?","Pixel Dream は気に入りましたか？","Pixel Dream이 마음에 드나요?"],
+ "你已经打开应用很多次了。愿意在 GitHub 上为项目点亮一颗星吗？":["你已經開啟應用很多次了。願意在 GitHub 上為專案點亮一顆星嗎？","You have opened the app many times. Would you star the project on GitHub?","何度もご利用ありがとうございます。GitHub でスターを付けていただけますか？","앱을 여러 번 사용하셨네요. GitHub에서 스타를 눌러 주시겠어요?"],
+ "去点亮":["去點亮","Star it","スターする","스타 누르기"],
+ "不再提示":["不再提示","Don't ask again","今後表示しない","다시 묻지 않기"],
+ "以后再说":["以後再說","Later","後で","나중에"]
 }
