@@ -1,5 +1,8 @@
 package io.inkrealm.app.ui
 
+import io.inkrealm.app.engine.LibraryStore
+import io.inkrealm.app.core.joinPrompt
+import io.inkrealm.app.core.LoraPreset
 import io.inkrealm.app.core.buildFor
 import io.inkrealm.app.engine.HubApi
 import io.inkrealm.app.core.DitCatalog
@@ -199,7 +202,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val result = EngineClient.video(
                     session,
                     EngineClient.VideoRequest(
-                        prompt, negative, steps, cfg, firstSeed, w, h, videoFrames, videoFps,
+                        joinPrompt(fixedPrompt(m), prompt), negative, steps, cfg, firstSeed, w, h, videoFrames, videoFps,
                         image = start, loras = ownLoras(m) + userLoraList(m), out = raw,
                     ),
                 ) { s, t -> progress = s.toFloat() / t * 0.9f }   // 后 10% 留给编码
@@ -263,6 +266,98 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 已启用的 LoRA：文件名 → 强度。不在表里就是没启用。 */
     val loraOn = mutableStateMapOf<String, Float>()
 
+    // ---- 个人整理：封面、备注、置顶、预设、固定提示词 ----
+    val library = LibraryStore(app)
+    var showCovers by mutableStateOf(prefs.getBoolean("covers", true)); private set
+    var coverVersion by mutableStateOf(0); private set
+    var pins by mutableStateOf(library.pins()); private set
+    var presets by mutableStateOf(library.presets()); private set
+    var activePreset by mutableStateOf<String?>(null); private set
+    val notes = mutableStateMapOf<String, String>().apply { putAll(library.texts("note_")) }
+    val modelPrompts = mutableStateMapOf<String, String>().apply { putAll(library.texts("prefix_")) }
+
+    fun updateCovers(on: Boolean) {
+        showCovers = on
+        prefs.edit().putBoolean("covers", on).apply()
+    }
+
+    fun setCover(key: String, uri: Uri) {
+        viewModelScope.launch {
+            runCatching { withContext(Dispatchers.IO) { library.saveCover(key, uri) } }
+                .onFailure { error = tr("无法读取图片") }
+            coverVersion++
+        }
+    }
+
+    fun coverFromRepo(key: String, repo: String) {
+        viewModelScope.launch {
+            try {
+                if (!withContext(Dispatchers.IO) { library.coverFromRepo(key, repo) }) error = tr("无图片")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = tr("图片加载失败")
+            }
+            coverVersion++
+        }
+    }
+
+    fun removeCover(key: String) {
+        library.removeCover(key)
+        coverVersion++
+    }
+
+    fun setModelPrompt(id: String, text: String) {
+        modelPrompts[id] = text
+        library.setText("prefix_$id", text)
+    }
+
+    fun setNote(name: String, text: String) {
+        notes[name] = text.trim()
+        library.setText("note_$name", text)
+    }
+
+    fun togglePin(name: String) {
+        pins = if (name in pins) pins - name else pins + name
+        library.setPins(pins)
+    }
+
+    fun setLora(name: String, weight: Float?) {
+        if (weight == null) loraOn.remove(name) else loraOn[name] = weight
+    }
+
+    /** 启用预设即按它的固定权重替换当前组合；再点一次停用。 */
+    fun togglePreset(p: LoraPreset) {
+        loraOn.clear()
+        if (activePreset == p.id) {
+            activePreset = null
+        } else {
+            activePreset = p.id
+            p.items.filterKeys { name -> userLoras.any { it.name == name } }.forEach { (n, w) -> loraOn[n] = w }
+        }
+    }
+
+    fun savePreset(p: LoraPreset) {
+        presets = if (presets.any { it.id == p.id }) presets.map { if (it.id == p.id) p else it } else presets + p
+        library.setPresets(presets)
+        if (activePreset == p.id) {
+            activePreset = null
+            togglePreset(p)
+        }
+    }
+
+    fun deletePreset(p: LoraPreset) {
+        if (activePreset == p.id) togglePreset(p)
+        presets = presets.filterNot { it.id == p.id }
+        library.setPresets(presets)
+        removeCover("p_" + p.id)
+    }
+
+    private fun fixedPrompt(m: io.inkrealm.app.engine.InstalledModel): String {
+        val preset = presets.firstOrNull { it.id == activePreset }?.prompt?.takeIf { m.type.isDit }.orEmpty()
+        return joinPrompt(modelPrompts[m.id].orEmpty(), preset)
+    }
+
     private fun listLoras(): List<File> =
         loraDir.listFiles().orEmpty().filter { it.extension == "safetensors" }.sortedBy { it.name }
 
@@ -287,6 +382,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteLora(file: File) {
         loraOn.remove(file.name)
+        setNote(file.name, "")
+        removeCover("l_" + file.name)
+        if (file.name in pins) togglePin(file.name)
+        presets = presets.map { it.copy(items = it.items - file.name) }
+        library.setPresets(presets)
         viewModelScope.launch {
             withContext(Dispatchers.IO) { file.delete() }
             userLoras = listLoras()
@@ -433,8 +533,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         keepAlive()
         downloadJob = viewModelScope.launch {
             try {
+                val picture = openStore.image
                 store.downloadDit(spec, chip, ramBytes, ::onDownloadProgress)
-                withContext(Dispatchers.IO) { DitImport.writeMarker(store.dirOf(id), v.family) }
+                withContext(Dispatchers.IO) {
+                    DitImport.writeMarker(store.dirOf(id), v.family)
+                    // 模型页的图片直接作为封面
+                    if (picture != null) runCatching { library.saveCover("m_$id", picture) }
+                }
+                coverVersion++
                 refreshModels()
             } catch (e: CancellationException) {
                 throw e
@@ -1192,7 +1298,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     status = if (batch > 1) tr("生成中 {0}/{1}", i + 1, batch) else tr("生成中")
                     progress = 0f
                     val request = GenRequest(
-                        prompt, negative, steps, cfg, (firstSeed + i) and 0xFFFF_FFFFL, sampler, w, h,
+                        joinPrompt(fixedPrompt(m), prompt), negative, steps, cfg, (firstSeed + i) and 0xFFFF_FFFFL, sampler, w, h,
                         useGpu && !m.type.needsNpu, reference, strength, livePreview, previewStride,
                         mask = mask, aspectRatio = ratio,
                         subseed = subseed, subseedStrength = subseedStrength,
@@ -1225,7 +1331,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         loras.put(JSONObject().put("name", File(path).name.removeSuffix(".safetensors")).put("weight", weight.toDouble()))
                     }
                     val record = JSONObject().put("model", m.id).put("modelName", m.label)
-                        .put("prompt", request.prompt).put("negative", request.negative)
+                        .put("prompt", prompt).put("fixedPrompt", fixedPrompt(m)).put("negative", request.negative)
                         .put("steps", request.steps).put("cfg", request.cfg.toDouble()).put("sampler", request.sampler)
                         .put("width", w).put("height", h).put("seed", request.seed)
                         .put("durationMs", elapsed).put("loras", loras).put("upscale", 1).toString()
