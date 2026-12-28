@@ -1,5 +1,10 @@
 package io.inkrealm.app.ui
 
+import io.inkrealm.app.core.ditFit
+import io.inkrealm.app.core.ditSnap
+import io.inkrealm.app.core.ditMax
+import io.inkrealm.app.core.DIT_MIN
+import io.inkrealm.app.core.DitImport
 import io.inkrealm.app.i18n.tr
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -135,6 +140,23 @@ private fun SettingsPanel(vm: MainViewModel) {
             Label(tr("尺寸"))
             val sizes = vm.model?.let { sizesFor(it.type) } ?: listOf(512 to 512)
             Picker("${vm.size.first} × ${vm.size.second}", sizes.map { s -> "${s.first} × ${s.second}" to { vm.size = s } })
+            vm.model?.takeIf { it.type.isDit && it.type != EngineType.IRIS && it.type != EngineType.WAN }?.let { m ->
+                val max = ditMax(DitCatalog.byId(m.id)?.family ?: DitImport.familyOf(m.dir)?.family)
+                Label(tr("宽度 {0}", vm.size.first))
+                ThemedSlider(vm.size.first.toFloat(), {
+                    val w = ditSnap(it, max)
+                    vm.size = w to ditFit(w, vm.size.second)
+                }, DIT_MIN.toFloat()..max.toFloat())
+                Label(tr("高度 {0}", vm.size.second))
+                ThemedSlider(vm.size.second.toFloat(), {
+                    val h = ditSnap(it, max)
+                    vm.size = ditFit(h, vm.size.first) to h
+                }, DIT_MIN.toFloat()..max.toFloat())
+                if (vm.size.first.toLong() * vm.size.second > 1024L * 1024L) Text(
+                    tr("超过 1024×1024 后耗时与内存占用大幅增加，引擎可能被系统关闭。"),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+                )
+            }
             Label(tr("步数 {0}", vm.steps))
             ThemedSlider(vm.steps.toFloat(), { vm.steps = it.roundToInt() }, 1f..50f)
             Label(tr("引导强度 CFG {0}", "%.1f".format(vm.cfg)))

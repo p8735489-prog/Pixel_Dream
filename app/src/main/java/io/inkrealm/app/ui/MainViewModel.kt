@@ -1309,7 +1309,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         keepAlive()
         job = viewModelScope.launch {
             try {
-                var session = backend.ensure(m) { text -> status = text }
+                var session = backend.ensure(m, w, h) { text -> status = text }
                 repeat(batch) { i ->
                     status = if (batch > 1) tr("生成中 {0}/{1}", i + 1, batch) else tr("生成中")
                     progress = 0f
@@ -1336,7 +1336,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             status = tr("NPU 内存映射失败，以 {0} GB 预算重试", budget)
                             progress = 0f
                             withContext(Dispatchers.IO) { backend.stop() }
-                            session = backend.ensure(m) { text -> status = text }
+                            session = backend.ensure(m, w, h) { text -> status = text }
                         }
                     }
                     val elapsed = SystemClock.elapsedRealtime() - started
