@@ -244,7 +244,7 @@ fun OpenStorePanel(vm: MainViewModel) {
                 }
             }
         }
-        if (state.loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+        if (state.loading) item { IndeterminateWavyProgressIndicator(Modifier.fillMaxWidth()) }
         state.message?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
         if (repo == null) {
             val official = if (state.lora) emptyList() else OpenStore.officialMatches(state.query).mapNotNull(DitCatalog::byId)

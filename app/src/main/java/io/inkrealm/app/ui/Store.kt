@@ -106,21 +106,17 @@ fun StorePanel(vm: MainViewModel) {
             items(vm.models, key = { "i-" + it.id }) { m ->
                 val current = vm.model?.id == m.id
                 ModelCard(Modifier.animateItem().padding(bottom = 10.dp), selected = current) {
-                ListItem(
-                    modifier = Modifier.padding(vertical = if (vm.showCovers) 8.dp else 0.dp),
-                    leadingContent = if (vm.showCovers) ({ Cover(vm, "m_" + m.id, repoOf(m.id)) }) else null,
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    headlineContent = { Text(m.label, style = MaterialTheme.typography.titleMedium) },
-                    supportingContent = { Text(if (current) tr("当前使用 · {0}", m.type.flag) else m.type.flag) },
-                    trailingContent = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp)) {
+                        Text(m.label, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            if (current) tr("当前使用 · {0}", m.type.flag) else m.type.flag,
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                            AppTextButton(onClick = { vm.delete(m) }, enabled = !vm.busy) { Text(tr("删除"), color = MaterialTheme.colorScheme.error) }
                             if (!current) AppTonalButton(onClick = { vm.select(m) }, enabled = !vm.busy) { Text(tr("使用")) }
-                            AppTextButton(
-                                onClick = { vm.delete(m) }, enabled = !vm.busy,
-                            ) { Text(tr("删除"), color = MaterialTheme.colorScheme.error) }
                         }
-                    },
-                )
+                    }
                 }
             }
         }
@@ -169,40 +165,36 @@ fun StorePanel(vm: MainViewModel) {
 private fun StoreRow(vm: MainViewModel, e: StoreEntry) {
     val active = vm.downloadingId == e.id
     ModelCard(Modifier, selected = false) {
-    ListItem(
-        modifier = Modifier.padding(vertical = if (vm.showCovers) 8.dp else 0.dp),
-        leadingContent = if (vm.showCovers) ({ Cover(vm, "m_" + e.id, repoOf(e.id)) }) else null,
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        headlineContent = { Text(e.label, style = MaterialTheme.typography.titleMedium) },
-        supportingContent = {
-            Column {
-                val tags = buildList {
-                    add(e.family.label)
-                    add(formatBytes(e.bytes))
-                    if (e.needsNpu) add(tr("需 NPU 运行库"))
-                    if (!e.runnable) add(tr("本机不支持"))
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(e.label, style = MaterialTheme.typography.titleMedium)
+                    val tags = buildList {
+                        add(e.family.label)
+                        add(formatBytes(e.bytes))
+                        if (e.needsNpu) add(tr("需 NPU 运行库"))
+                        if (!e.runnable) add(tr("本机不支持"))
+                    }
+                    Text(
+                        tags.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
+                        color = if (e.runnable) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                    )
                 }
-                Text(
-                    tags.joinToString(" · "),
-                    color = if (e.runnable) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
-                )
-                if (active) DownloadProgress(vm)
+                Spacer(Modifier.width(12.dp))
+                if (active) {
+                    AppOutlinedButton(onClick = vm::cancelDownload) { Text(tr("暂停")) }
+                } else {
+                    AppTonalButton(
+                        onClick = {
+                            if (e.family == Family.DIT || e.family == Family.VIDEO) DitCatalog.byId(e.id)?.let(vm::downloadDit)
+                            else Catalog.byId(e.id)?.let(vm::download)
+                        },
+                        enabled = e.runnable && vm.downloadingId == null,
+                    ) { Text(tr("下载")) }
+                }
             }
-        },
-        trailingContent = {
-            if (active) {
-                AppOutlinedButton(onClick = vm::cancelDownload) { Text(tr("暂停")) }
-            } else {
-                AppTonalButton(
-                    onClick = {
-                        if (e.family == Family.DIT || e.family == Family.VIDEO) DitCatalog.byId(e.id)?.let(vm::downloadDit)
-                        else Catalog.byId(e.id)?.let(vm::download)
-                    },
-                    enabled = e.runnable && vm.downloadingId == null,
-                ) { Text(tr("下载")) }
-            }
-        },
-    )
+            if (active) DownloadProgress(vm)
+        }
     }
 }
 

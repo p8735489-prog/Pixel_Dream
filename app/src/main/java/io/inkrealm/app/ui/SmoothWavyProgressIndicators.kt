@@ -20,6 +20,7 @@ fun SmoothLinearWavyProgressIndicator(progress: Float, modifier: Modifier = Modi
         animationSpec = Motion.Progress,
         label = "linearProgress",
     )
+    if (uiStyle() == UiStyle.GLASS) { LiquidProgress(animated, modifier); return }
     when (LocalThemeController.current?.state?.progress) {
         ProgressStyle.LINEAR -> LinearProgressIndicator(progress = { animated }, modifier = modifier)
         ProgressStyle.CIRCLE -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator(progress = { animated }) }
@@ -31,6 +32,7 @@ fun SmoothLinearWavyProgressIndicator(progress: Float, modifier: Modifier = Modi
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun IndeterminateWavyProgressIndicator(modifier: Modifier = Modifier) {
+    if (uiStyle() == UiStyle.GLASS) { LiquidProgress(null, modifier); return }
     when (LocalThemeController.current?.state?.progress) {
         ProgressStyle.LINEAR -> LinearProgressIndicator(modifier = modifier)
         ProgressStyle.CIRCLE -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
