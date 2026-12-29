@@ -20,7 +20,7 @@ class DownloadPauseTest {
 
     @Test
     fun pauseThenResume() = runBlocking {
-        @Volatile var stall = true
+        val stall = java.util.concurrent.atomic.AtomicBoolean(true)
         val starts = java.util.Collections.synchronizedList(mutableListOf<Int>())
         val server = ServerSocket(0)
         thread(isDaemon = true) {
@@ -39,7 +39,7 @@ class DownloadPauseTest {
                         val out = socket.getOutputStream()
                         val status = if (from > 0) "206 Partial Content" else "200 OK"
                         out.write("HTTP/1.1 $status\r\nContent-Length: ${data.size - from}\r\nConnection: close\r\n\r\n".toByteArray())
-                        if (stall) {
+                        if (stall.get()) {
                             out.write(data, from, 2 shl 20)
                             out.flush()
                             Thread.sleep(30_000)   // 模拟网络卡住
@@ -56,7 +56,7 @@ class DownloadPauseTest {
         val job = launch(Dispatchers.IO) { Downloader.fetch(url, dest, data.size.toLong()) { seen = it } }
         withTimeout(10_000) { while (seen < (2 shl 20)) delay(20) }
         withTimeout(5_000) { job.cancelAndJoin() }
-        stall = false
+        stall.set(false)
         Downloader.fetch(url, dest, data.size.toLong()) {}
         assertTrue(starts.last() >= (1 shl 20))
         assertArrayEquals(data, dest.readBytes())
