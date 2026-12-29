@@ -230,15 +230,6 @@ object DitCatalog {
                 RemoteFile("https://huggingface.co/ostris/ideogram_4_turbotime_lora/resolve/main/ideogram_4_turbotime_v1.safetensors", "turbotime.safetensors", 846778576L),
             )),
         ), ownLora = "turbotime.safetensors"),
-        DitSpec("minimax_h3_image", "MiniMax H3 Image", EngineType.KREA2, "h3image", 6, 1.0f, listOf(
-            DitBuild(75, 12L shl 30, listOf(
-                RemoteFile("https://huggingface.co/AbrahamPJ/minimax-h3-image-q4_0-gguf/resolve/main/minimax_h3_image_q4_0.gguf", "dit.gguf", 11573102144L),
-                RemoteFile("https://huggingface.co/Comfy-Org/MiniMax-H3-Image/resolve/main/vae/minimax_h3_image_vae_fp16.safetensors", "vae.safetensors", 1168505312L),
-                RemoteFile("https://huggingface.co/NicoLab28/ClipProj-MiniMax-H3/resolve/main/mmh3-4b-ClipProj-v3.1.safetensors", "clipproj.safetensors", 26256128L),
-                RemoteFile("https://huggingface.co/bartowski/Qwen_Qwen3-VL-4B-Instruct-GGUF/resolve/main/Qwen_Qwen3-VL-4B-Instruct-Q4_0.gguf", "llm.gguf", 2375774112L),
-                RemoteFile("https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct/resolve/main/tokenizer.json", "tokenizer.json", 7032403L),
-            )),
-        ), ownLora = null),
     ) + listOf(
         // Wan 2.2 TI2V 5B Turbo：文生视频 / 图生视频，自带 umT5 和 TAEHV，不借别的模型的零件
         DitSpec("wan22_ti2v_turbo", "Wan 2.2 Turbo（视频）", EngineType.WAN, "wan", 4, 1.0f, listOf(

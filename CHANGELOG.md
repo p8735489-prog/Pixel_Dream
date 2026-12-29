@@ -2,6 +2,10 @@
 
 各版本最新说明见 Releases。以下为早期版本记录。
 
+## 0.36.0
+
+- 移除普通版 MiniMax H3 Image，仅保留 MiniMax H3 Image Fast（限 v73、v75）。
+
 ## 0.35.0
 
 - 启动时在后台检查 GitHub 是否有新版本，有则弹窗显示更新内容并可跳转下载。
