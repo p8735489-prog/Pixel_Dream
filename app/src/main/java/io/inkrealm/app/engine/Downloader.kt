@@ -98,6 +98,7 @@ object Downloader {
                 reset(part)   // 服务端这次不认 Range：丢掉分段进度，整文件单线程重来
             }
         }
+        coroutineContext.ensureActive()   // 掐线后读取可能正常返回 -1：这是暂停，不是文件不完整
         if (bySegments) {
             // 大小和每段的进度都要对上：截断的下载绝不能当成品
             if (!segmentsDone(part, bytes, chunks)) {
@@ -106,6 +107,7 @@ object Downloader {
         } else {
             if (segmentMarkers(part).isNotEmpty()) reset(part)   // 分段进度和单线程进度不能混用
             singleStream(real, part, bytes, onProgress, conns)
+            coroutineContext.ensureActive()
             if (part.length() != bytes || markerValue(singleMarker(part)) != bytes) {
                 throw IOException(tr("文件不完整（{0}/{1}），请重试继续下载", part.length(), bytes))
             }
