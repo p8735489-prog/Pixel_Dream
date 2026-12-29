@@ -8,6 +8,7 @@ import android.net.Uri
 import io.inkrealm.app.convert.converterFor
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.ensureActive
 import io.inkrealm.app.core.RemoteFile
 import io.inkrealm.app.core.Catalog
 import io.inkrealm.app.core.Chip
@@ -56,6 +57,14 @@ class ModelStore(private val context: Context) {
     private val root = File(context.filesDir, "models").apply { mkdirs() }
 
     fun dirOf(id: String) = File(root, id)
+
+    /** 有没有上次没下完的进度（按钮显示“继续下载”）。 */
+    fun hasPartial(id: String, chip: Chip): Boolean {
+        val dir = dirOf(id)
+        if (dir.isDirectory && !File(dir, MARKER).isFile && !dir.list().isNullOrEmpty()) return true
+        val zip = Catalog.byId(id)?.buildFor(chip)?.file ?: return false
+        return File(cache, "$zip.part").isFile
+    }
     private val cache = File(context.filesDir, "downloads").apply { mkdirs() }
 
     fun installed(): List<InstalledModel> = root.listFiles().orEmpty().mapNotNull { dir ->
@@ -156,6 +165,7 @@ class ModelStore(private val context: Context) {
         try {
             Downloader.fetch(file.url, dest, bytes, null, onProgress)
         } catch (e: IOException) {
+            coroutineContext.ensureActive()
             val alt = file.fallbackUrl ?: throw e
             if (!coroutineContext.isActive) throw e
             Downloader.fetch(alt, dest, bytes, null, onProgress)

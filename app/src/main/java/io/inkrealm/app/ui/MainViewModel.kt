@@ -1,5 +1,8 @@
 package io.inkrealm.app.ui
 
+import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.CoroutineStart
 import io.inkrealm.app.core.isNewerVersion
 import io.inkrealm.app.engine.H3Engine
 import io.inkrealm.app.engine.LibraryStore
@@ -533,43 +536,47 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun keepAlive() = KeepAliveService.set(getApplication(), busy || downloadingId != null || runtimeBusy)
 
-    fun download(spec: ModelSpec) {
+    /** 所有模型下载共用：暂停后界面立即可再点，新任务会等上一个收尾后再写文件。 */
+    private fun startDownload(id: String, block: suspend () -> Unit) {
         if (downloadingId != null) return
-        downloadingId = spec.id
+        downloadingId = id
         resetDownloadProgress()
         keepAlive()
-        downloadJob = viewModelScope.launch {
+        val previous = downloadJob
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
             try {
-                store.download(spec, chip, ::onDownloadProgress)
-                refreshModels()
+                withContext(NonCancellable) { previous?.join() }
+                ensureActive()
+                block()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                ensureActive()
                 error = e.message ?: tr("下载失败")
             } finally {
-                downloadingId = null
-                keepAlive()
+                if (downloadJob === coroutineContext[Job]) {
+                    downloadingId = null
+                    keepAlive()
+                }
             }
+        }
+        downloadJob = job
+        job.start()
+    }
+
+    fun hasPartial(id: String) = store.hasPartial(id, chip)
+
+    fun download(spec: ModelSpec) {
+        startDownload(spec.id) {
+            store.download(spec, chip, ::onDownloadProgress)
+            refreshModels()
         }
     }
 
     fun downloadDit(spec: DitSpec) {
-        if (downloadingId != null) return
-        downloadingId = spec.id
-        resetDownloadProgress()
-        keepAlive()
-        downloadJob = viewModelScope.launch {
-            try {
-                store.downloadDit(spec, chip, ramBytes, ::onDownloadProgress)
-                refreshModels()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                error = e.message ?: tr("下载失败")
-            } finally {
-                downloadingId = null
-                keepAlive()
-            }
+        startDownload(spec.id) {
+            store.downloadDit(spec, chip, ramBytes, ::onDownloadProgress)
+            refreshModels()
         }
     }
 
@@ -600,28 +607,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         val spec = DitSpec(id, id, v.family.type, v.family.family, v.family.steps, v.family.cfg,
             listOf(DitBuild(0, 0L, listOf(dit) + companionFiles(v))))
-        downloadingId = id
-        resetDownloadProgress()
-        keepAlive()
-        downloadJob = viewModelScope.launch {
-            try {
-                val picture = openStore.image
-                store.downloadDit(spec, chip, ramBytes, ::onDownloadProgress)
-                withContext(Dispatchers.IO) {
-                    DitImport.writeMarker(store.dirOf(id), v.family)
-                    // 模型页的图片直接作为封面
-                    if (picture != null) runCatching { library.saveCover("m_$id", picture) }
-                }
-                coverVersion++
-                refreshModels()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                error = e.message ?: tr("下载失败")
-            } finally {
-                downloadingId = null
-                keepAlive()
+        startDownload(id) {
+            val picture = openStore.image
+            store.downloadDit(spec, chip, ramBytes, ::onDownloadProgress)
+            withContext(Dispatchers.IO) {
+                DitImport.writeMarker(store.dirOf(id), v.family)
+                // 模型页的图片直接作为封面
+                if (picture != null) runCatching { library.saveCover("m_$id", picture) }
             }
+            coverVersion++
+            refreshModels()
         }
     }
 
@@ -632,22 +627,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun downloadOpenLora(repo: String, file: HubApi.RepoFile) {
         if (downloadingId != null) return
         val name = openLoraName(repo, file.path)
-        downloadingId = name
-        resetDownloadProgress()
-        keepAlive()
-        downloadJob = viewModelScope.launch {
-            try {
-                if (loraDir.usableSpace < file.bytes + 200_000_000L) throw java.io.IOException(tr("存储空间不足"))
-                Downloader.fetch(HubApi.fileUrl(repo, file.path), File(loraDir, name), file.bytes) { onDownloadProgress(it, file.bytes, 0, 1) }
-                userLoras = listLoras()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                error = e.message ?: tr("下载失败")
-            } finally {
-                downloadingId = null
-                keepAlive()
-            }
+        startDownload(name) {
+            if (loraDir.usableSpace < file.bytes + 200_000_000L) throw java.io.IOException(tr("存储空间不足"))
+            Downloader.fetch(HubApi.fileUrl(repo, file.path), File(loraDir, name), file.bytes) { onDownloadProgress(it, file.bytes, 0, 1) }
+            userLoras = listLoras()
         }
     }
 
@@ -664,6 +647,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** 每 500ms 刷一次速度，避免进度回调太密导致界面卡顿。 */
     private fun onDownloadProgress(done: Long, total: Long, fileIndex: Int, fileCount: Int) {
+        if (downloadTotal == 0L) speedBytes = done   // 续传的已有部分不算进网速
         downloadBytes = done
         downloadTotal = total
         downloadFileIndex = fileIndex
@@ -901,6 +885,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun cancelDownload() {
         downloadJob?.cancel()
+        downloadingId = null
+        keepAlive()
     }
 
     fun importModel(uri: Uri) {
@@ -1129,22 +1115,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ---- 超分 ----
 
     fun downloadUpscaler(spec: UpscalerSpec) {
-        if (downloadingId != null) return
-        downloadingId = spec.id
-        resetDownloadProgress()
-        keepAlive()
-        downloadJob = viewModelScope.launch {
-            try {
-                store.downloadUpscaler(spec, chip) { done, total -> onDownloadProgress(done, total, 0, 1) }
-                refreshUpscalers()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                error = e.message ?: tr("下载失败")
-            } finally {
-                downloadingId = null
-                keepAlive()
-            }
+        startDownload(spec.id) {
+            store.downloadUpscaler(spec, chip) { done, total -> onDownloadProgress(done, total, 0, 1) }
+            refreshUpscalers()
         }
     }
 

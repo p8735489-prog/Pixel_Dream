@@ -5,14 +5,18 @@ import android.content.Context
 import java.io.File
 import java.io.IOException
 import java.util.zip.ZipInputStream
+import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.ensureActive
 
 /** DiT 引擎（libdit_engine.so）首次使用时下载；DSP 端的 skel 文件随 APK 打包。 */
 object DitEngine {
-    private const val TAG_DIR = "dit-engine-abi111-fuse183"
+    private const val TAG_DIR = "dit-engine-abi112-next6"
     private const val URL = "https://github.com/AbrahamPaulJ/nightmare-mobile/releases/download/$TAG_DIR/$TAG_DIR.zip"
-    private const val ZIP_BYTES = 23_450_308L
-    private const val SO_BYTES = 56_481_192L
-    private const val SHA = "972f1476716126428bf3a4df11e8405325c78223baf13d9cb81aa8c77250dc4b"
+    /** GitHub 连不上时的备用源：同一个压缩包。版本必须和 upstream.lock 的引擎核心一起换，否则报 ABI mismatch。 */
+    private const val HF_URL = "https://huggingface.co/AbrahamPJ/nightmare-dit-engine/resolve/main/$TAG_DIR.zip"
+    private const val ZIP_BYTES = 23_562_248L
+    private const val SO_BYTES = 56_710_264L
+    private const val SHA = "ec3b837ea8231586b2a79af246c1ce71fe84006836daf414f13fc01ad681e9a6"
     private const val FILE = "libdit_engine.so"
 
     suspend fun prepare(context: Context, dir: File, onStatus: (String) -> Unit) {
@@ -28,7 +32,15 @@ object DitEngine {
         // 长度对得上还不够：老版本中断后续传会留下一个全零的完整文件
         if (engine.length() == SO_BYTES && !Downloader.looksBlank(engine)) return
         val zip = File(dir, "$TAG_DIR.zip")
-        Downloader.fetch(URL, zip, ZIP_BYTES, SHA) { onStatus(tr("下载 DiT 引擎 {0}%", it * 100 / ZIP_BYTES)) }
+        // 清掉旧版本引擎留下的压缩包和半成品
+        dir.listFiles { f -> f.name.startsWith("dit-engine-") && !f.name.startsWith(TAG_DIR) }?.forEach { it.delete() }
+        val report: (Long) -> Unit = { onStatus(tr("下载 DiT 引擎 {0}%", it * 100 / ZIP_BYTES)) }
+        try {
+            Downloader.fetch(URL, zip, ZIP_BYTES, SHA, report)
+        } catch (e: IOException) {
+            coroutineContext.ensureActive()
+            Downloader.fetch(HF_URL, zip, ZIP_BYTES, SHA, report)
+        }
         ZipInputStream(zip.inputStream().buffered()).use { input ->
             while (true) {
                 val entry = input.nextEntry ?: break

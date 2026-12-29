@@ -10,11 +10,14 @@ import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -52,23 +55,50 @@ object Downloader {
         sha256: String? = null,
         onProgress: (Long) -> Unit,
     ) = withContext(Dispatchers.IO) {
+        // 暂停时立刻掐断连接：阻塞中的读取不会响应协程取消
+        val conns: MutableSet<HttpURLConnection> = ConcurrentHashMap.newKeySet()
+        val watcher = launch {
+            try { awaitCancellation() } finally { conns.forEach { runCatching { it.disconnect() } } }
+        }
+        try {
+            fetchFile(url, dest, bytes, sha256, onProgress, conns)
+        } catch (e: IOException) {
+            coroutineContext.ensureActive()   // 掐线引发的异常按取消处理，不算下载失败
+            throw e
+        } finally {
+            watcher.cancel()
+        }
+    }
+
+    private suspend fun fetchFile(
+        url: String,
+        dest: File,
+        bytes: Long,
+        sha256: String?,
+        onProgress: (Long) -> Unit,
+        conns: MutableSet<HttpURLConnection>,
+    ) {
         // 长度对得上的成品直接用；但全零的壳（老版本留下的坏档）必须重下
-        if (dest.isFile && dest.length() == bytes && !looksBlank(dest)) return@withContext
+        if (dest.isFile && dest.length() == bytes && !looksBlank(dest)) return
         dest.parentFile?.mkdirs()
         val part = File(dest.path + ".part")
         val real = if (mirror) url.replace("https://huggingface.co/", "https://hf-mirror.com/") else url
         if (part.isFile && part.length() > bytes) reset(part)
 
-        val chunks = chunkCount(bytes)
+        // 续传沿用上次的分段数（中途改了线程数也能接上）；已有分段进度时不再探测，探测失败不能清掉进度
+        val saved = markerValue(layoutMarker(part)).toInt()
+        val resuming = part.isFile && saved > 1
+        val chunks = if (resuming) saved else chunkCount(bytes)
         var bySegments = false
-        if (chunks > 1 && supportsRange(real)) {
+        if (chunks > 1 && (resuming || segmentMarkers(part).isNotEmpty() || supportsRange(real))) {
             try {
-                parallel(real, part, bytes, chunks, onProgress)
+                parallel(real, part, bytes, chunks, onProgress, conns)
                 bySegments = true
             } catch (e: RangeIgnored) {
                 reset(part)   // 服务端这次不认 Range：丢掉分段进度，整文件单线程重来
             }
         }
+        coroutineContext.ensureActive()   // 掐线后读取可能正常返回 -1：这是暂停，不是文件不完整
         if (bySegments) {
             // 大小和每段的进度都要对上：截断的下载绝不能当成品
             if (!segmentsDone(part, bytes, chunks)) {
@@ -76,7 +106,8 @@ object Downloader {
             }
         } else {
             if (segmentMarkers(part).isNotEmpty()) reset(part)   // 分段进度和单线程进度不能混用
-            singleStream(real, part, bytes, onProgress)
+            singleStream(real, part, bytes, onProgress, conns)
+            coroutineContext.ensureActive()
             if (part.length() != bytes || markerValue(singleMarker(part)) != bytes) {
                 throw IOException(tr("文件不完整（{0}/{1}），请重试继续下载", part.length(), bytes))
             }
@@ -104,10 +135,14 @@ object Downloader {
         bytes: Long,
         chunks: Int,
         onProgress: (Long) -> Unit,
+        conns: MutableSet<HttpURLConnection>,
     ) = coroutineScope {
         // 先把文件撑到目标大小，各段按偏移直接写入（从此文件长度不代表进度）
         RandomAccessFile(part, "rw").use { if (it.length() < bytes) it.setLength(bytes) }
-        val done = AtomicLong(0L)
+        layoutMarker(part).writeText(chunks.toString())
+        // 续传时进度条直接从上次的位置开始
+        val done = AtomicLong(segmentBytes(part, bytes, chunks))
+        onProgress(done.get())
 
         val jobs = (0 until chunks).mapNotNull { i ->
             val range = segment(bytes, chunks, i) ?: return@mapNotNull null
@@ -116,11 +151,12 @@ object Downloader {
                 var attempt = 0
                 while (true) {
                     try {
-                        downloadSegment(url, part, range.first, range.last, done, onProgress)
+                        downloadSegment(url, part, range.first, range.last, done, onProgress, conns)
                         break
                     } catch (e: RangeIgnored) {
                         throw e
                     } catch (e: IOException) {
+                        coroutineContext.ensureActive()
                         if (++attempt > 5) throw e
                         delay(1000L * attempt)
                     }
@@ -139,6 +175,7 @@ object Downloader {
         end: Long,
         done: AtomicLong,
         onProgress: (Long) -> Unit,
+        conns: MutableSet<HttpURLConnection>,
     ) {
         val need = end - start + 1
         // 每段一个进度标记文件，记录这一段已下多少字节
@@ -148,22 +185,21 @@ object Downloader {
             marker.delete()
             have = 0L
         }
-        if (have == need) {
-            done.addAndGet(need)
-            return
-        }
+        if (have == need) return
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 20_000
             readTimeout = 60_000
             setRequestProperty("Range", "bytes=${start + have}-$end")
         }
         var written = 0L
+        var saved = 0L
+        conns.add(conn)
         try {
+            coroutineContext.ensureActive()
             val code = conn.responseCode
             // 206 才是分段响应；200 说明服务端忽略了 Range，整段从头写会盖掉别人的数据
             if (code == 200) throw RangeIgnored()
             if (code != 206) throw IOException(tr("下载失败：HTTP {0}", code))
-            done.addAndGet(have)   // 连上了才计入，重试不会重复算
             conn.inputStream.use { input ->
                 RandomAccessFile(part, "rw").use { raf ->
                     raf.seek(start + have)
@@ -177,6 +213,11 @@ object Downloader {
                             raf.write(buf, 0, n)
                             written += n
                             done.addAndGet(n.toLong())
+                            // 边下边记：App 被系统杀掉也只丢最后 1MB
+                            if (written - saved >= 1L shl 20) {
+                                saved = written
+                                marker.writeText((have + written).toString())
+                            }
                             // 几百个线程一起回调会卡界面：100ms 报一次
                             val now = System.currentTimeMillis()
                             val last = lastReport.get()
@@ -188,6 +229,7 @@ object Downloader {
                 }
             }
         } finally {
+            conns.remove(conn)
             conn.disconnect()
             // 落盘这一段已完成长度，下次从这里续；流提前结束也记下来，不丢已下的部分
             if (have + written > 0) runCatching { marker.writeText((have + written).toString()) }
@@ -195,7 +237,13 @@ object Downloader {
     }
 
     /** 单线程兜底：小文件，或服务端不支持 Range。 */
-    private suspend fun singleStream(url: String, part: File, bytes: Long, onProgress: (Long) -> Unit) {
+    private suspend fun singleStream(
+        url: String,
+        part: File,
+        bytes: Long,
+        onProgress: (Long) -> Unit,
+        conns: MutableSet<HttpURLConnection>,
+    ) {
         val marker = singleMarker(part)
         var have = markerValue(marker)
         // 标记和文件必须一致，否则宁可从头来
@@ -210,7 +258,10 @@ object Downloader {
             if (have > 0) setRequestProperty("Range", "bytes=$have-")
         }
         var written = 0L
+        var saved = 0L
+        conns.add(conn)
         try {
+            coroutineContext.ensureActive()
             val code = conn.responseCode
             if (code != 200 && code != 206) throw IOException(tr("下载失败：HTTP {0}", code))
             if (code == 200 && have > 0) {   // 服务端忽略了 Range：整文件重下
@@ -228,6 +279,10 @@ object Downloader {
                             if (n < 0) break
                             raf.write(buf, 0, n)
                             written += n
+                            if (written - saved >= 1L shl 20) {
+                                saved = written
+                                marker.writeText((have + written).toString())
+                            }
                             onProgress(have + written)
                         }
                     } finally {
@@ -236,6 +291,7 @@ object Downloader {
                 }
             }
         } finally {
+            conns.remove(conn)
             conn.disconnect()
             if (have + written > 0) runCatching { marker.writeText((have + written).toString()) }
         }
@@ -292,6 +348,8 @@ object Downloader {
                 minOf(markerValue(File(part.path + ".${r.first}")), r.last - r.first + 1)
             } ?: 0L
         }
+
+    private fun layoutMarker(part: File): File = File(part.path + ".layout")
 
     private fun singleMarker(part: File): File = File(part.path + SINGLE)
 
