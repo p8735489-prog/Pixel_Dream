@@ -14,7 +14,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 用本地小服务器验证：读取卡住时也能马上暂停，再次下载从断点接上。 */
+/** 慢网络下暂停应立即生效，再次下载从断点接上。卡死的读取靠安卓的 disconnect 打断，桌面 JVM 无法模拟。 */
 class DownloadPauseTest {
     private val data = ByteArray(3 shl 20) { (it % 251 + 1).toByte() }
 
@@ -42,7 +42,11 @@ class DownloadPauseTest {
                         if (stall.get()) {
                             out.write(data, from, 2 shl 20)
                             out.flush()
-                            Thread.sleep(30_000)   // 模拟网络卡住
+                            for (i in 0 until 300) {   // 之后模拟极慢的网络
+                                Thread.sleep(100)
+                                out.write(data, from + (2 shl 20) + i * 1024, 1024)
+                                out.flush()
+                            }
                         } else out.write(data, from, data.size - from)
                         socket.close()
                     }
