@@ -65,8 +65,8 @@ internal val LocalBarPadding = compositionLocalOf { PaddingValues(0.dp) }
 fun PanelContent(panel: Panel, vm: MainViewModel) {
     when (panel) {
         Panel.PROJECTS -> HistoryPanel(vm)
-        Panel.SETTINGS -> SettingsPanel(vm)
-        Panel.TOOLS -> ToolsPanel(vm)
+        Panel.SETTINGS -> CreatePanel(vm)
+        Panel.TOOLS -> CreatePanel(vm)
         Panel.STORE -> StorePanel(vm)
         Panel.ADVANCED -> AdvancedPanel(vm)
     }
@@ -120,12 +120,21 @@ private fun Picker(current: String, options: List<Pair<String, () -> Unit>>) {
 @Composable
 private fun Label(text: String) = Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
 
+/** “出图”页：生成参数在上，重绘、扩图、超分等工具在下，一个列表滚到底。 */
 @Composable
-private fun SettingsPanel(vm: MainViewModel) {
+private fun CreatePanel(vm: MainViewModel) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LocalBarPadding.current).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        SettingsPanel(vm)
+        ToolsPanel(vm)
+    }
+}
+
+@Composable
+private fun SettingsPanel(vm: MainViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Section(tr("模型")) {
             Picker(vm.model?.label ?: tr("还没有模型"), vm.models.map { m -> m.label to { vm.select(m) } })
             vm.model?.let { m ->

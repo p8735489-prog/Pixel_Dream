@@ -26,10 +26,7 @@ import kotlin.math.roundToInt
 /** 工具页：局部重绘、扩图、超分、高清修复、变体种子、宽高比。 */
 @Composable
 fun ToolsPanel(vm: MainViewModel) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LocalBarPadding.current).padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         InpaintCard(vm)
         OutpaintCard(vm)
         UpscaleCard(vm)

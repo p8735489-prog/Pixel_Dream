@@ -97,6 +97,18 @@ fun AppAlertDialog(
             }
         }
     }
+    val host = LocalGlassDialogHost.current
+    if (host != null) {
+        // 挂到主界面最上层，玻璃才能折射背后的画面
+        val dismiss = rememberUpdatedState(onDismissRequest)
+        val content = rememberUpdatedState(body)
+        DisposableEffect(host) {
+            val entry = GlassDialogHost.Entry(dismiss, content)
+            host.entries.add(entry)
+            onDispose { host.entries.remove(entry) }
+        }
+        return
+    }
     // 系统弹窗是独立窗口，玻璃取不到背后的画面，这里用半透明玻璃色
     Dialog(onDismissRequest) {
         Surface(shape = RoundedCornerShape(32.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)) {

@@ -1,5 +1,7 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.material.icons.outlined.Brush
+import androidx.compose.material.icons.filled.Brush
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
@@ -81,22 +83,30 @@ enum class Panel(val label: String, val icon: ImageVector) {
 }
 
 /** 半展开面板。整个应用只有一个工作台界面，其它功能都从底部升起。 */
-private enum class Sheet(val title: String) { MODEL("模型"), STORE("商店"), SETTINGS("设置"), GALLERY("图库"), TOOLS("工具") }
+private enum class Sheet(val title: String) { CREATE("出图"), MODEL("模型"), STORE("商店"), SETTINGS("设置"), GALLERY("图库") }
 
 private enum class TopMenu { NONE, MODEL, MORE }
 
-private enum class SettingsTab(val label: String) { OUTPUT("出图"), LOOK("外观"), ADVANCED("高级") }
+private enum class SettingsTab(val label: String) { LOOK("外观"), ADVANCED("高级") }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MainScreen(vm: MainViewModel) {
+    val dialogs = remember { GlassDialogHost() }
+    val glass = LocalThemeController.current?.state?.ui == UiStyle.GLASS
+    CompositionLocalProvider(LocalGlassDialogHost provides dialogs.takeIf { glass }) { Workbench(vm, dialogs) }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         uri?.let(vm::openImage)
     }
     val openPicker = { pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
     var sheetName by rememberSaveable { mutableStateOf<String?>(null) }
-    var tab by rememberSaveable { mutableStateOf(SettingsTab.OUTPUT) }
+    var tab by rememberSaveable { mutableStateOf(SettingsTab.LOOK) }
     val sheet = sheetName?.let(Sheet::valueOf)
     val open = { s: Sheet -> sheetName = if (sheetName == s.name) null else s.name }
     val close = { sheetName = null }
@@ -255,7 +265,7 @@ fun MainScreen(vm: MainViewModel) {
                             Sheet.MODEL -> ModelList(vm, onPicked = close) { sheetName = Sheet.STORE.name }
                             Sheet.STORE -> PanelContent(Panel.STORE, vm)
                             Sheet.GALLERY -> PanelContent(Panel.PROJECTS, vm)
-                            Sheet.TOOLS -> PanelContent(Panel.TOOLS, vm)
+                            Sheet.CREATE -> PanelContent(Panel.SETTINGS, vm)
                             Sheet.SETTINGS -> SettingsSheet(vm, openPicker, tab) { tab = it }
                         }
                     }
@@ -325,6 +335,10 @@ fun MainScreen(vm: MainViewModel) {
                                     runCatching { uriHandler.openUri("https://ifdian.net/a/cubaicuan") }
                                 }
                                 MenuRow(tr("交流群")) { menu = TopMenu.NONE; showGroup = true }
+                                MenuRow(tr("项目代码")) {
+                                    menu = TopMenu.NONE
+                                    runCatching { uriHandler.openUri("https://github.com/p8735489-prog/Pixel_Dream") }
+                                }
                             }
                     }
                 }
@@ -332,6 +346,7 @@ fun MainScreen(vm: MainViewModel) {
         }
 
         if (vm.editingMask) MaskEditor(vm)
+        if (isGlass) GlassDialogLayer(dialogs, floatingSource)
         if (showGroup) GroupDialog { showGroup = false }
 
         vm.error?.let { message -> AppNotice(message, workbench.takeIf { isGlass }, onShareLog = vm::shareLog) { vm.error = null } }
@@ -365,7 +380,6 @@ private fun TopRow(vm: MainViewModel, open: (Sheet) -> Unit, backdrop: Backdrop?
             GlassCard(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(50), floating = true) {
                 Row(Modifier.height(48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { open(Sheet.GALLERY) }) { AppIcon(IconKey.GALLERY, tr("图库")) }
-                    IconButton(onClick = { open(Sheet.TOOLS) }) { AppIcon(IconKey.TOOLS, tr("工具")) }
                     if (!ios) IconButton(onClick = onMenu) { AppIcon(IconKey.MORE, tr("更多")) }
                 }
             }
@@ -418,7 +432,7 @@ private fun FloatingTabs(selected: Sheet?, modifier: Modifier, open: (Sheet) -> 
                     contentColor = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                 ) {
                     Row(
-                        Modifier.height(48.dp).animateContentSize(motion.defaultSpatialSpec()).padding(horizontal = 20.dp),
+                        Modifier.height(48.dp).animateContentSize(motion.defaultSpatialSpec()).padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Crossfade(on, label = "tabIcon") { filled -> Icon(if (filled) filledTab(s) else icon, tr(s.title)) }
@@ -434,13 +448,14 @@ private fun FloatingTabs(selected: Sheet?, modifier: Modifier, open: (Sheet) -> 
 }
 
 private fun filledTab(s: Sheet) = when (s) {
+    Sheet.CREATE -> Icons.Filled.Brush
     Sheet.MODEL -> Icons.Filled.Memory
     Sheet.STORE -> Icons.Filled.Storefront
     else -> Icons.Filled.Tune
 }
 
 private val tabs = listOf(
-    Sheet.MODEL to Icons.Outlined.Memory, Sheet.STORE to Icons.Outlined.Storefront, Sheet.SETTINGS to Icons.Outlined.Tune,
+    Sheet.CREATE to Icons.Outlined.Brush, Sheet.MODEL to Icons.Outlined.Memory, Sheet.STORE to Icons.Outlined.Storefront, Sheet.SETTINGS to Icons.Outlined.Tune,
 )
 
 /** 液态玻璃标签栏：按住放大、可左右拖动、指示器带形变。 */
@@ -457,7 +472,7 @@ private fun GlassTabs(selected: Sheet?, modifier: Modifier, backdrop: Backdrop, 
         onTabSelected = remember { { i -> if (tabs[i].first != current) openTab(tabs[i].first) } },
         backdrop = backdrop,
         tabsCount = tabs.size,
-        modifier = modifier.navigationBarsPadding().padding(horizontal = 32.dp, vertical = 8.dp).widthIn(max = 420.dp),
+        modifier = modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp).widthIn(max = 460.dp),
         glass = params,
     ) {
         tabs.forEach { (s, icon) ->
@@ -538,7 +553,6 @@ private fun SettingsSheet(vm: MainViewModel, openPicker: () -> Unit, tab: Settin
             (fadeIn() + expandVertically()) togetherWith fadeOut()
         }) { t ->
             when (t) {
-                SettingsTab.OUTPUT -> PanelContent(Panel.SETTINGS, vm)
                 SettingsTab.LOOK -> AppearancePanel()
                 SettingsTab.ADVANCED -> PanelContent(Panel.ADVANCED, vm)
             }
