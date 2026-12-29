@@ -190,7 +190,7 @@ private fun StoreRow(vm: MainViewModel, e: StoreEntry) {
                             else Catalog.byId(e.id)?.let(vm::download)
                         },
                         enabled = e.runnable && vm.downloadingId == null,
-                    ) { Text(tr("下载")) }
+                    ) { Text(if (vm.downloadingId == null && vm.hasPartial(e.id)) tr("继续下载") else tr("下载")) }
                 }
             }
             if (active) DownloadProgress(vm)
