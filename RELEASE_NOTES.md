@@ -1,4 +1,3 @@
-## Pixel Dream 0.35.0
+## Pixel Dream 0.36.0
 
-- 启动时在后台检查 GitHub 是否有新版本，有则弹窗显示更新内容并可跳转下载。
-- 图库双击放大、还原增加过渡动画，并以点击位置为中心。
+- 移除普通版 MiniMax H3 Image，仅保留 MiniMax H3 Image Fast（限 v73、v75）。
