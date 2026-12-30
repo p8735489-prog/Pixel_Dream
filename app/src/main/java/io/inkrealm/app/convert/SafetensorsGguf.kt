@@ -287,8 +287,18 @@ object SafetensorsGguf {
     /** ggml's block_q8_0: an fp16 scale, then 32 int8s — `d = max|x| / 127`, round half to even. */
     internal fun q8_0(x: FloatArray): ByteArray {
         val blocks = x.size / 32
-        val out = ByteBuffer.allocate(blocks * 34).order(ByteOrder.LITTLE_ENDIAN)
-        for (b in 0 until blocks) {
+        val bytes = ByteArray(blocks * 34)
+        // 每个块互不相关：按 2048 块一组分给多个核心
+        val group = 2048
+        java.util.stream.IntStream.range(0, (blocks + group - 1) / group).parallel().forEach { g ->
+            quantize(x, bytes, g * group, minOf(blocks, (g + 1) * group))
+        }
+        return bytes
+    }
+
+    private fun quantize(x: FloatArray, bytes: ByteArray, from: Int, to: Int) {
+        val out = ByteBuffer.wrap(bytes, from * 34, (to - from) * 34).order(ByteOrder.LITTLE_ENDIAN)
+        for (b in from until to) {
             val o = b * 32
             var amax = 0f
             for (i in 0 until 32) amax = maxOf(amax, kotlin.math.abs(x[o + i]))
@@ -299,7 +309,6 @@ object SafetensorsGguf {
                 out.put(Math.rint((x[o + i] * inv).toDouble()).coerceIn(-127.0, 127.0).toInt().toByte())
             }
         }
-        return out.array()
     }
 
     /** A little-endian writer for the GGUF header. */
