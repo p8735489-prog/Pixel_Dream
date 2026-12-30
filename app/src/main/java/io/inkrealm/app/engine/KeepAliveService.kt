@@ -25,8 +25,8 @@ class KeepAliveService : Service() {
         val manager = getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("后台任务"), NotificationManager.IMPORTANCE_LOW))
             val notification = Notification.Builder(this, CHANNEL)
-                .setContentTitle(if (listening != null) tr("局域网接口监听中") else tr("Pixel Dream 正在工作"))
-                .setContentText(listening ?: tr("下载或生成进行中"))
+                .setContentTitle(task ?: tr("局域网接口监听中"))
+                .setContentText(listening)
                 .setSmallIcon(android.R.drawable.stat_sys_download)
                 .build()
             if (Build.VERSION.SDK_INT >= 34) {
@@ -41,12 +41,13 @@ class KeepAliveService : Service() {
 
     companion object {
         private const val CHANNEL = "work"
-        private var busy = false
+        /** 正在做的事（通知标题）；null 表示空闲。 */
+        private var task: String? = null
         /** 非空表示局域网接口正在监听。 */
         var listening: String? = null
 
-        fun set(context: Context, busy: Boolean) {
-            this.busy = busy
+        fun set(context: Context, task: String?) {
+            this.task = task
             refresh(context)
         }
 
@@ -54,7 +55,7 @@ class KeepAliveService : Service() {
             val intent = Intent(context, KeepAliveService::class.java)
             // 后台启动前台服务会被系统拒绝（Android 12+），这里只能吞掉：
             // 下载/生成照常进行，只是不再受保护，不能因此崩掉。
-            runCatching { if (busy || listening != null) context.startForegroundService(intent) else context.stopService(intent) }
+            runCatching { if (task != null || listening != null) context.startForegroundService(intent) else context.stopService(intent) }
         }
     }
 }

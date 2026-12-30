@@ -228,7 +228,7 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
             Box(if (isGlass) Modifier.layerBackdrop(sheetLayer) else Modifier) {
             Surface(
                 // 面板上文字多，玻璃底色至少 75%，保证看得清
-                Modifier.fillMaxWidth().height(sheetHeight).then(if (isGlass) Modifier.glass(workbench, theme.glass, shape, 0.85f, edge = false) else Modifier),
+                Modifier.fillMaxWidth().height(sheetHeight).then(if (isGlass) Modifier.glass(workbench, theme.glass, shape, 0.85f, edge = false, refract = false) else Modifier),
                 shape = shape,
                 color = if (isGlass) Color.Transparent else MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface,

@@ -230,11 +230,17 @@ private fun ZoomImage(file: File, current: Boolean, onZoom: (Boolean) -> Unit, o
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
+                    var moved = 0f
+                    var dragging = false
                     do {
                         val event = awaitPointerEvent()
                         // 只有双指或已放大时接管手势，否则留给左右翻页
                         if (event.changes.size > 1 || scale > 1.01f) {
                             val pan = event.calculatePan()
+                            // 手指没挪动时不能吃掉事件，否则放大后的双击缩小、单击都失效
+                            moved += pan.getDistance()
+                            if (event.changes.size > 1 || moved > viewConfiguration.touchSlop) dragging = true
+                            if (!dragging) continue
                             anim?.cancel()
                             apply(scale * event.calculateZoom(), pan.x, pan.y, size.width, size.height)
                             event.changes.forEach { it.consume() }

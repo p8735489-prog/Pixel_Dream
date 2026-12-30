@@ -496,5 +496,11 @@
  "发现新版本 {0}":["發現新版本 {0}","New version {0}","新しいバージョン {0}","새 버전 {0}","Новая версия {0}"],
  "前往 GitHub 更新":["前往 GitHub 更新","Update on GitHub","GitHub で更新","GitHub에서 업데이트","Обновить на GitHub"],
  "项目代码":["專案原始碼","Source code","ソースコード","소스 코드","Исходный код"],
-"继续下载":["繼續下載","Resume","再開","이어받기","Продолжить"]
+"继续下载":["繼續下載","Resume","再開","이어받기","Продолжить"],
+"Pixel Dream 正在超分":["Pixel Dream 正在超分","Pixel Dream is upscaling","Pixel Dream はアップスケール中","Pixel Dream 업스케일 중","Pixel Dream увеличивает изображение"],
+"Pixel Dream 正在绘画":["Pixel Dream 正在繪畫","Pixel Dream is painting","Pixel Dream は描画中","Pixel Dream 그리는 중","Pixel Dream рисует"],
+"Pixel Dream 正在导入模型":["Pixel Dream 正在匯入模型","Pixel Dream is importing a model","Pixel Dream はモデルを読み込み中","Pixel Dream 모델 가져오는 중","Pixel Dream импортирует модель"],
+"Pixel Dream 正在下载 {0} 中":["Pixel Dream 正在下載 {0} 中","Pixel Dream is downloading {0}","Pixel Dream は {0} をダウンロード中","Pixel Dream {0} 다운로드 중","Pixel Dream загружает {0}"],
+"高通运行库":["高通執行庫","Qualcomm runtime","Qualcomm ランタイム","퀄컴 런타임","среду Qualcomm"],
+"推荐模型":["推薦模型","Recommended","おすすめモデル","추천 모델","Рекомендуемые"]
 }

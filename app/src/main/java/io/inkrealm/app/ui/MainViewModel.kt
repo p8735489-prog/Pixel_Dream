@@ -10,6 +10,7 @@ import io.inkrealm.app.core.joinPrompt
 import io.inkrealm.app.core.LoraPreset
 import io.inkrealm.app.core.buildFor
 import io.inkrealm.app.engine.HubApi
+import io.inkrealm.app.core.Catalog
 import io.inkrealm.app.core.DitCatalog
 import io.inkrealm.app.core.DitImport
 import io.inkrealm.app.core.DitBuild
@@ -61,6 +62,7 @@ import io.inkrealm.app.engine.EngineClient
 import io.inkrealm.app.engine.GenRequest
 import io.inkrealm.app.engine.InstalledModel
 import io.inkrealm.app.engine.KeepAliveService
+import io.inkrealm.app.engine.DiagLog
 import io.inkrealm.app.engine.ModelStore
 import java.io.File
 import kotlin.random.Random
@@ -92,6 +94,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var downloadFileIndex by mutableStateOf(0); private set
     var downloadFileCount by mutableStateOf(1); private set
     private var downloadJob: Job? = null
+    init { DiagLog.attach(java.io.File(getApplication<Application>().filesDir, "diag.log")) }
     private var speedStamp = 0L
     private var speedBytes = 0L
     var mirror by mutableStateOf(prefs.getBoolean("mirror", false)); private set
@@ -534,7 +537,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun keepAlive() = KeepAliveService.set(getApplication(), busy || downloadingId != null || runtimeBusy)
+    private fun keepAlive() = KeepAliveService.set(getApplication(), taskText())
+
+    /** 后台通知里写清楚正在做什么。 */
+    private fun taskText(): String? {
+        val id = downloadingId
+        return when {
+            upscaling -> tr("Pixel Dream 正在超分")
+            busy -> tr("Pixel Dream 正在绘画")
+            id == "import" -> tr("Pixel Dream 正在导入模型")
+            id != null -> tr("Pixel Dream 正在下载 {0} 中", DitCatalog.byId(id)?.label ?: Catalog.byId(id)?.label ?: id.substringBeforeLast("_hf"))
+            runtimeBusy -> tr("Pixel Dream 正在下载 {0} 中", tr("高通运行库"))
+            else -> null
+        }
+    }
 
     /** 所有模型下载共用：暂停后界面立即可再点，新任务会等上一个收尾后再写文件。 */
     private fun startDownload(id: String, block: suspend () -> Unit) {
@@ -552,6 +568,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (e: Exception) {
                 ensureActive()
+                DiagLog.add("任务失败 $id ${DiagLog.describe(e)}")
                 error = e.message ?: tr("下载失败")
             } finally {
                 if (downloadJob === coroutineContext[Job]) {
@@ -673,6 +690,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                DiagLog.add("运行库下载失败 ${DiagLog.describe(e)}")
                 error = e.message ?: tr("运行库下载失败")
             } finally {
                 runtimeBusy = false
@@ -740,6 +758,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         appendLine("SoC ${chip.soc} v${chip.arch} / RAM ${ramBytes / 1_000_000_000L} GB")
         appendLine("model ${model?.id} (${model?.type?.flag}) ${size.first}x${size.second} steps=$steps cfg=$cfg sampler=$sampler")
         appendLine("error: ${error ?: "-"}")
+        appendLine("network mirror=$mirror threads=$downloadThreads")
+        appendLine("---- download log ----")
+        appendLine(DiagLog.text())
         appendLine("---- engine log ----")
         appendLine(engineLog())
     }
@@ -1476,7 +1497,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         KeepAliveService.listening = null
         backend.stop()
         backend.stopUpscaler()
-        KeepAliveService.set(getApplication(), false)
+        KeepAliveService.set(getApplication(), null)
     }
 }
 
