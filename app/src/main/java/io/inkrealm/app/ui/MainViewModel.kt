@@ -534,7 +534,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun keepAlive() = KeepAliveService.set(getApplication(), busy || downloadingId != null || runtimeBusy)
+    private fun keepAlive() = KeepAliveService.set(getApplication(), taskText())
+
+    /** 后台通知里写清楚正在做什么。 */
+    private fun taskText(): String? {
+        val id = downloadingId
+        return when {
+            upscaling -> tr("Pixel Dream 正在超分")
+            busy -> tr("Pixel Dream 正在绘画")
+            id == "import" -> tr("Pixel Dream 正在导入模型")
+            id != null -> tr("Pixel Dream 正在下载 {0} 中", DitCatalog.byId(id)?.label ?: Catalog.byId(id)?.label ?: id.substringBeforeLast("_hf"))
+            runtimeBusy -> tr("Pixel Dream 正在下载 {0} 中", tr("高通运行库"))
+            else -> null
+        }
+    }
 
     /** 所有模型下载共用：暂停后界面立即可再点，新任务会等上一个收尾后再写文件。 */
     private fun startDownload(id: String, block: suspend () -> Unit) {
@@ -1476,7 +1489,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         KeepAliveService.listening = null
         backend.stop()
         backend.stopUpscaler()
-        KeepAliveService.set(getApplication(), false)
+        KeepAliveService.set(getApplication(), null)
     }
 }
 

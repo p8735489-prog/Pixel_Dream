@@ -11,6 +11,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.Dispatchers
@@ -144,21 +145,27 @@ object Downloader {
         val done = AtomicLong(segmentBytes(part, bytes, chunks))
         onProgress(done.get())
 
-        val jobs = (0 until chunks).mapNotNull { i ->
-            val range = segment(bytes, chunks, i) ?: return@mapNotNull null
+        // 分段数多于线程数：线程下完一段就领下一段，后期不会只剩几条慢连接在拖
+        val next = AtomicInteger(0)
+        val jobs = List(minOf(threads.coerceIn(1, 512), chunks)) {
             async(pool) {
-                // 连接太多时服务器可能回 429/503 或掐线：等一会儿从断点重试
-                var attempt = 0
                 while (true) {
-                    try {
-                        downloadSegment(url, part, range.first, range.last, done, onProgress, conns)
-                        break
-                    } catch (e: RangeIgnored) {
-                        throw e
-                    } catch (e: IOException) {
-                        coroutineContext.ensureActive()
-                        if (++attempt > 5) throw e
-                        delay(1000L * attempt)
+                    val i = next.getAndIncrement()
+                    if (i >= chunks) break
+                    val range = segment(bytes, chunks, i) ?: continue
+                    // 连接太多时服务器可能回 429/503 或掐线：等一会儿从断点重试
+                    var attempt = 0
+                    while (true) {
+                        try {
+                            downloadSegment(url, part, range.first, range.last, done, onProgress, conns)
+                            break
+                        } catch (e: RangeIgnored) {
+                            throw e
+                        } catch (e: IOException) {
+                            coroutineContext.ensureActive()
+                            if (++attempt > 5) throw e
+                            delay(1000L * attempt)
+                        }
                     }
                 }
             }
@@ -188,7 +195,7 @@ object Downloader {
         if (have == need) return
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 20_000
-            readTimeout = 60_000
+            readTimeout = 20_000   // 卡死的连接尽快换掉，重试从断点接上
             setRequestProperty("Range", "bytes=${start + have}-$end")
         }
         var written = 0L
@@ -230,7 +237,8 @@ object Downloader {
             }
         } finally {
             conns.remove(conn)
-            conn.disconnect()
+            // 正常下完的连接留给下一段复用，只有中途退出才断开
+            if (have + written < need) conn.disconnect()
             // 落盘这一段已完成长度，下次从这里续；流提前结束也记下来，不丢已下的部分
             if (have + written > 0) runCatching { marker.writeText((have + written).toString()) }
         }
@@ -320,7 +328,10 @@ object Downloader {
     /** 小于 4MB 的文件没必要分块。 */
     private fun chunkCount(bytes: Long): Int {
         if (bytes < 4L shl 20) return 1
-        return minOf(threads.coerceIn(1, 512).toLong(), bytes shr 20).toInt()   // 每段至少 1MB
+        val workers = threads.coerceIn(1, 512).toLong()
+        if (workers == 1L) return 1
+        // 大文件约 4MB 一段（最多 4096 段），且每段至少 1MB
+        return minOf(maxOf(workers, bytes shr 22), bytes shr 20, 4096L).toInt()
     }
 
     /** 第 i 段的 [起始, 结束] 闭区间；越界返回 null。 */

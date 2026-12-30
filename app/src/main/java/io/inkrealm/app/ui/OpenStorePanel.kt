@@ -261,6 +261,19 @@ fun OpenStorePanel(vm: MainViewModel) {
                 }
             }
             val repos = state.repos
+            if (repos == null && !state.loading) {
+                item { Text(tr("推荐模型"), style = MaterialTheme.typography.titleMedium) }
+                items(OpenStore.RECOMMENDED.filter { it.first == state.lora }, key = { "rec-" + it.second }) { (_, id) ->
+                    GlassCard(Modifier.fillMaxWidth()) {
+                        ListItem(
+                            modifier = Modifier.clickable { state.open(vm.scope, HubApi.Repo(id, 0, 0)) },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            headlineContent = { Text(id.substringAfter('/')) },
+                            supportingContent = { Text(id) },
+                        )
+                    }
+                }
+            }
             if (repos != null) {
                 if (repos.isEmpty()) item { Text(tr("没有搜索到仓库")) }
                 items(repos, key = { it.id }) { r ->

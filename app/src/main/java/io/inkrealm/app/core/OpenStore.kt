@@ -83,6 +83,16 @@ object OpenStore {
         "MiniMax H3" to """minimax[-_. ]?h3""",
     )
 
+    /** 推荐仓库（官方模型的来源仓库）：是否 LoRA、仓库名。下载前仍走同样的审核。 */
+    val RECOMMENDED: List<Pair<Boolean, String>> = listOf(
+        false to "circlestone-labs/Anima",
+        false to "Gazingstars123/Anima-2.9B",
+        false to "speridlabs/iris-3b",
+        false to "Kijai/Z-Image_comfy_fp8_scaled",
+        true to "lodestones/MOSS-Image-Base-8-steps-dmd",
+        true to "AbrahamPJ/nightmare-anima-turbo-lora",
+    )
+
     fun searchTerms(): List<String> = FAMILIES.map { it.first }
 
     /** 强制锁定：仓库名或标签必须属于支持的家族，且不是 GGUF 仓库。 */

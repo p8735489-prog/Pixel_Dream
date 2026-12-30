@@ -1,5 +1,6 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
 
 import androidx.compose.ui.graphics.Shape
@@ -114,7 +115,17 @@ fun GlassCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val backdrop = LocalGlassBackdrop.current
-    if (uiStyle() == UiStyle.GLASS && backdrop != null) {
+    if (uiStyle() == UiStyle.GLASS && backdrop != null && !floating) {
+        // 列表卡片不做实时模糊和折射：每张卡每帧取样太耗性能，半透明底加细描边即可
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
+            Column(
+                modifier.background(color.copy(alpha = 0.55f), shape)
+                    .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), shape)
+                    .clip(shape),
+                content = content,
+            )
+        }
+    } else if (uiStyle() == UiStyle.GLASS && backdrop != null) {
         val params = LocalThemeController.current?.state?.glass ?: GlassParams()
         // 只有悬浮按键投影、带 Q 弹；列表里的卡片用细描边
         val jelly = if (floating) io.inkrealm.app.ui.liquid.rememberJelly() else null
