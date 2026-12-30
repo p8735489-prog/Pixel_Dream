@@ -19,6 +19,9 @@ class OpenStoreTest {
         val klein = mapOf("double_stream_modulation_img.lin.weight" to t(64, 64, dtype = "F8_E4M3"), "img_in.weight" to t(3072, 128))
         assertEquals("flux2_klein_4b", OpenStore.review(klein).companion)
         check(rejected(mapOf("lora_unet_x.lora_down.weight" to t(8, 8))))
+        val moss = mapOf("shared_block_modulation.1.weight" to t(64, 64), "video_embedder.proj.weight" to t(64, 64),
+            "layers.0.attn.comfy_attention.config" to t(20, dtype = "U8"))
+        assertEquals("moss", OpenStore.review(moss).convert)
         check(rejected(mapOf("unet.conv_in.weight" to t(320, 4))))
         // bf16 的 Klein 没有本机转换器
         check(rejected(klein.mapValues { it.value.copy(dtype = "BF16") }))

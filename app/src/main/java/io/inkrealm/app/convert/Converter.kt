@@ -10,5 +10,6 @@ fun interface Converter {
 fun converterFor(name: String?): Converter? = when (name) {
     "anima" -> AnimaGguf.converter
     "iris" -> IrisGguf.converter
+    "moss" -> MossGguf.converter
     else -> null
 }

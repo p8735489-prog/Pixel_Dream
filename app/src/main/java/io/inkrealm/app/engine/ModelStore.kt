@@ -5,6 +5,7 @@ import kotlinx.coroutines.ensureActive
 import io.inkrealm.app.i18n.tr
 import android.content.Context
 import android.net.Uri
+import io.inkrealm.app.convert.MossGguf
 import io.inkrealm.app.convert.converterFor
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.isActive
@@ -206,6 +207,16 @@ class ModelStore(private val context: Context) {
             // Chroma 长得像 FLUX.2，不拦的话会拷完才在启动时崩
             File(tmp, "dit.safetensors").takeIf { it.isFile }?.let { f ->
                 DitImport.safetensorsHeader(f)?.let { h -> DitImport.chromaProblem(h)?.let { throw IOException(it) } }
+            }
+            // 16/32 位 MOSS 在导入时转成 Q8_0：体积约减半，12 GB 机型也放得下
+            val weights = File(tmp, "dit.safetensors")
+            if (family == DitFamily.MOSS && weights.isFile && !File(tmp, "dit.gguf").isFile &&
+                DitImport.safetensorsHeader(weights)?.let(MossGguf::converts) == true
+            ) {
+                if (tmp.usableSpace < weights.length() * 3 / 4) throw IOException(tr("存储空间不足"))
+                val ctx = coroutineContext
+                MossGguf.converter.run(weights, File(tmp, "dit.gguf"), { _, _ -> }, { !ctx.isActive })
+                weights.delete()
             }
             File(tmp, MARKER).writeText(family.type.flag)
             DitImport.writeMarker(tmp, family)

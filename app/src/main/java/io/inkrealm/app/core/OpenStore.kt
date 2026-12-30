@@ -30,11 +30,14 @@ object OpenStore {
         if (names.any { "lora_" in it }) throw Rejected("这是 LoRA，不是 DiT 主模型")
         if (names.any { "distilled_guidance_layer." in it }) throw Rejected("这看起来是 Chroma 检查点，目前引擎跑不了，无法导入")
         if (int8 || names.any { "comfy_quant" in it }) throw Rejected("int8 权重，引擎不支持")
-        val dtypes = t.values.map { it.dtype }.toSet()
+        // ComfyUI 的逐层设置是 U8 的 JSON，不是权重
+        val dtypes = t.filterNot { (n, v) -> v.dtype == "U8" && "comfy_" in n }.values.map { it.dtype }.toSet()
         fun has(prefix: String) = names.any { it.startsWith(prefix) }
         fun width(name: String) = t[name]?.shape?.firstOrNull()
 
         val verdict = when {
+            has("shared_block_modulation.") && has("video_embedder.") ->
+                Verdict(DitFamily.MOSS, "moss_image_turbo", if (dtypes.any { it.startsWith("F8") }) null else "moss")
             has("llm_adapter.") -> Verdict(DitFamily.ANIMA_DIT, "anima_turbo_1_1", "anima")
             "y_embedder.layer_pool.weight" in names && has("pixel_blocks.") ->
                 Verdict(DitFamily.IRIS, "iris_3b_turbo", "iris")
