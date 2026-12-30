@@ -46,6 +46,8 @@ object Downloader {
     /** 服务端忽略了 Range（返回 200）：这一段不能按偏移写，只能整文件单线程重来。 */
     private val lastReport = AtomicLong(0L)
 
+    private class HttpError(val code: Int) : IOException(tr("下载失败：HTTP {0}", code))
+
     /** 服务端忽略了 Range。 */
     private class RangeIgnored : IOException(tr("服务端不支持分段下载"))
 
@@ -62,7 +64,18 @@ object Downloader {
             try { awaitCancellation() } finally { conns.forEach { runCatching { it.disconnect() } } }
         }
         try {
-            fetchFile(url, dest, bytes, sha256, onProgress, conns)
+            // 服务器临时出错（429/5xx）时等一会儿重试；最后一次换到另一个抱抱脸源
+            var attempt = 0
+            while (true) {
+                try {
+                    fetchFile(url, dest, bytes, sha256, onProgress, conns, mirror != (attempt >= 3))
+                    break
+                } catch (e: HttpError) {
+                    coroutineContext.ensureActive()
+                    if (!(e.code == 429 || e.code in 500..599) || ++attempt > 3) throw e
+                    delay(2000L * attempt)
+                }
+            }
         } catch (e: IOException) {
             coroutineContext.ensureActive()   // 掐线引发的异常按取消处理，不算下载失败
             throw e
@@ -78,12 +91,13 @@ object Downloader {
         sha256: String?,
         onProgress: (Long) -> Unit,
         conns: MutableSet<HttpURLConnection>,
+        useMirror: Boolean,
     ) {
         // 长度对得上的成品直接用；但全零的壳（老版本留下的坏档）必须重下
         if (dest.isFile && dest.length() == bytes && !looksBlank(dest)) return
         dest.parentFile?.mkdirs()
         val part = File(dest.path + ".part")
-        val real = if (mirror) url.replace("https://huggingface.co/", "https://hf-mirror.com/") else url
+        val real = if (useMirror) url.replace("https://huggingface.co/", "https://hf-mirror.com/") else url
         if (part.isFile && part.length() > bytes) reset(part)
 
         // 续传沿用上次的分段数（中途改了线程数也能接上）；已有分段进度时不再探测，探测失败不能清掉进度
@@ -206,7 +220,7 @@ object Downloader {
             val code = conn.responseCode
             // 206 才是分段响应；200 说明服务端忽略了 Range，整段从头写会盖掉别人的数据
             if (code == 200) throw RangeIgnored()
-            if (code != 206) throw IOException(tr("下载失败：HTTP {0}", code))
+            if (code != 206) throw HttpError(code)
             conn.inputStream.use { input ->
                 RandomAccessFile(part, "rw").use { raf ->
                     raf.seek(start + have)
@@ -271,7 +285,7 @@ object Downloader {
         try {
             coroutineContext.ensureActive()
             val code = conn.responseCode
-            if (code != 200 && code != 206) throw IOException(tr("下载失败：HTTP {0}", code))
+            if (code != 200 && code != 206) throw HttpError(code)
             if (code == 200 && have > 0) {   // 服务端忽略了 Range：整文件重下
                 RandomAccessFile(part, "rw").use { it.setLength(0) }
                 have = 0L
