@@ -61,6 +61,7 @@ import io.inkrealm.app.engine.EngineClient
 import io.inkrealm.app.engine.GenRequest
 import io.inkrealm.app.engine.InstalledModel
 import io.inkrealm.app.engine.KeepAliveService
+import io.inkrealm.app.engine.DiagLog
 import io.inkrealm.app.engine.ModelStore
 import java.io.File
 import kotlin.random.Random
@@ -92,6 +93,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var downloadFileIndex by mutableStateOf(0); private set
     var downloadFileCount by mutableStateOf(1); private set
     private var downloadJob: Job? = null
+    init { DiagLog.attach(java.io.File(getApplication<Application>().filesDir, "diag.log")) }
     private var speedStamp = 0L
     private var speedBytes = 0L
     var mirror by mutableStateOf(prefs.getBoolean("mirror", false)); private set
@@ -565,6 +567,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (e: Exception) {
                 ensureActive()
+                DiagLog.add("任务失败 $id ${DiagLog.describe(e)}")
                 error = e.message ?: tr("下载失败")
             } finally {
                 if (downloadJob === coroutineContext[Job]) {
@@ -686,6 +689,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                DiagLog.add("运行库下载失败 ${DiagLog.describe(e)}")
                 error = e.message ?: tr("运行库下载失败")
             } finally {
                 runtimeBusy = false
@@ -753,6 +757,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         appendLine("SoC ${chip.soc} v${chip.arch} / RAM ${ramBytes / 1_000_000_000L} GB")
         appendLine("model ${model?.id} (${model?.type?.flag}) ${size.first}x${size.second} steps=$steps cfg=$cfg sampler=$sampler")
         appendLine("error: ${error ?: "-"}")
+        appendLine("network mirror=$mirror threads=$downloadThreads")
+        appendLine("---- download log ----")
+        appendLine(DiagLog.text())
         appendLine("---- engine log ----")
         appendLine(engineLog())
     }

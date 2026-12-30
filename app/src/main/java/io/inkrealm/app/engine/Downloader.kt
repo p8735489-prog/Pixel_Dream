@@ -67,17 +67,23 @@ object Downloader {
             // 服务器临时出错（429/5xx）时等一会儿重试；最后一次换到另一个抱抱脸源
             var attempt = 0
             while (true) {
+                val useMirror = mirror != (attempt >= 3)
+                DiagLog.add("下载开始 ${dest.name} 大小=$bytes 线程=$threads 镜像=$useMirror ${DiagLog.url(url)}")
                 try {
-                    fetchFile(url, dest, bytes, sha256, onProgress, conns, mirror != (attempt >= 3))
+                    fetchFile(url, dest, bytes, sha256, onProgress, conns, useMirror)
+                    DiagLog.add("下载完成 ${dest.name}")
                     break
                 } catch (e: HttpError) {
                     coroutineContext.ensureActive()
+                    DiagLog.add("服务器返回 HTTP ${e.code} ${dest.name} 第${attempt + 1}次")
                     if (!(e.code == 429 || e.code in 500..599) || ++attempt > 3) throw e
                     delay(2000L * attempt)
                 }
             }
         } catch (e: IOException) {
             coroutineContext.ensureActive()   // 掐线引发的异常按取消处理，不算下载失败
+            val part = File(dest.path + ".part")
+            DiagLog.add("下载失败 ${dest.name} 已有=${if (part.isFile) segmentBytesOnDisk(part, bytes) else 0}/$bytes ${DiagLog.url(url)} ${DiagLog.describe(e)}")
             throw e
         } finally {
             watcher.cancel()
@@ -177,6 +183,7 @@ object Downloader {
                             throw e
                         } catch (e: IOException) {
                             coroutineContext.ensureActive()
+                            DiagLog.add("分段 $i/$chunks 出错 第${attempt + 1}次 ${DiagLog.describe(e)}")
                             if (++attempt > 5) throw e
                             delay(1000L * attempt)
                         }
@@ -373,6 +380,12 @@ object Downloader {
                 minOf(markerValue(File(part.path + ".${r.first}")), r.last - r.first + 1)
             } ?: 0L
         }
+
+    /** 日志用：按进度标记算出已下字节数。 */
+    private fun segmentBytesOnDisk(part: File, bytes: Long): Long {
+        val chunks = markerValue(layoutMarker(part)).toInt()
+        return if (chunks > 1) segmentBytes(part, bytes, chunks) else markerValue(singleMarker(part))
+    }
 
     private fun layoutMarker(part: File): File = File(part.path + ".layout")
 
