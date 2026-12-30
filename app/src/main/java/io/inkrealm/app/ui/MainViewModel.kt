@@ -10,6 +10,7 @@ import io.inkrealm.app.core.joinPrompt
 import io.inkrealm.app.core.LoraPreset
 import io.inkrealm.app.core.buildFor
 import io.inkrealm.app.engine.HubApi
+import io.inkrealm.app.core.Catalog
 import io.inkrealm.app.core.DitCatalog
 import io.inkrealm.app.core.DitImport
 import io.inkrealm.app.core.DitBuild
