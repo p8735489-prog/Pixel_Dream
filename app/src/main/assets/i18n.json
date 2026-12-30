@@ -502,5 +502,9 @@
 "Pixel Dream 正在导入模型":["Pixel Dream 正在匯入模型","Pixel Dream is importing a model","Pixel Dream はモデルを読み込み中","Pixel Dream 모델 가져오는 중","Pixel Dream импортирует модель"],
 "Pixel Dream 正在下载 {0} 中":["Pixel Dream 正在下載 {0} 中","Pixel Dream is downloading {0}","Pixel Dream は {0} をダウンロード中","Pixel Dream {0} 다운로드 중","Pixel Dream загружает {0}"],
 "高通运行库":["高通執行庫","Qualcomm runtime","Qualcomm ランタイム","퀄컴 런타임","среду Qualcomm"],
-"推荐模型":["推薦模型","Recommended","おすすめモデル","추천 모델","Рекомендуемые"]
+"推荐模型":["推薦模型","Recommended","おすすめモデル","추천 모델","Рекомендуемые"],
+"跳步加速":["跳步加速","Step skipping","ステップ省略","스텝 건너뛰기","Пропуск шагов"],
+"仅 Anima 与 MOSS，8 步以上生效；出图约快两成，画面略软":["僅 Anima 與 MOSS，8 步以上生效；出圖約快兩成，畫面略軟","Anima and MOSS only, 8 steps or more; about 20% faster, slightly softer","Anima と MOSS のみ、8 ステップ以上。約 2 割高速、やや柔らかい画質","Anima와 MOSS만, 8스텝 이상. 약 20% 빠르고 화질은 약간 부드러움","Только Anima и MOSS, от 8 шагов; примерно на 20% быстрее, картинка чуть мягче"],
+"模型常驻内存":["模型常駐記憶體","Keep model in memory","モデルをメモリに保持","모델 메모리에 유지","Держать модель в памяти"],
+"仅 Anima：第二张起省去重新加载，多占约 3 GB；出现闪退请关闭":["僅 Anima：第二張起省去重新載入，多占約 3 GB；出現閃退請關閉","Anima only: no reload from the second image, uses about 3 GB more; turn off if the app crashes","Anima のみ：2 枚目から再読み込みなし、約 3 GB 多く使用。クラッシュする場合はオフに","Anima만: 두 번째 이미지부터 다시 로드하지 않음, 약 3 GB 추가 사용. 앱이 종료되면 끄세요","Только Anima: со второй картинки без повторной загрузки, ещё около 3 ГБ; при вылетах отключите"]
 }

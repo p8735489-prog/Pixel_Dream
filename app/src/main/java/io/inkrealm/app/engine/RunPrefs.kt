@@ -13,12 +13,29 @@ object RunPrefs {
     private const val KEY_RUN_ON = "run_on"
     private const val KEY_INT8_HMX = "dit_int8_hmx"
 
+    private const val KEY_SPECTRUM = "dit_spectrum"
+    private const val KEY_KEEP = "dit_keep_runners"
+
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     fun runOn(context: Context): RunOn = RunOn.fromName(prefs(context).getString(KEY_RUN_ON, null))
 
     fun setRunOn(context: Context, on: RunOn) {
         prefs(context).edit().putString(KEY_RUN_ON, on.name).apply()
+    }
+
+    /** 跳步预测（Spectrum）：更快但画面略软，默认关。 */
+    fun spectrum(context: Context): Boolean = prefs(context).getBoolean(KEY_SPECTRUM, false)
+
+    fun setSpectrum(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean(KEY_SPECTRUM, on).apply()
+    }
+
+    /** 出图后权重常驻内存。上游只在 v79 上测过，所以更老的架构默认关。 */
+    fun keepRunners(context: Context, arch: Int): Boolean = prefs(context).getBoolean(KEY_KEEP, arch >= 79)
+
+    fun setKeepRunners(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean(KEY_KEEP, on).apply()
     }
 
     /** 8s Gen 3 / 4 的 INT8 矩阵单元，默认开。 */
