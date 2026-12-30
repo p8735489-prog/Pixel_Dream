@@ -32,12 +32,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import io.inkrealm.app.core.Chips
+import io.inkrealm.app.core.KEEP_RUNNERS_RAM
 import io.inkrealm.app.core.RunOn
 import io.inkrealm.app.core.formatBytes
 import io.inkrealm.app.engine.RunPrefs
 import kotlin.math.roundToInt
 
-const val APP_VERSION = "0.39.0"
+const val APP_VERSION = "0.40.0"
 
 /** 高级设置：内存、预览、保存、运行库、存储、日志。 */
 @Composable
@@ -246,6 +247,18 @@ private fun RunOnSection(vm: MainViewModel) {
             SwitchRow(tr("INT8 矩阵单元"), tr("8s Gen 3 / 8s Gen 4 的 NPU 没有 fp16；关掉会退回更慢的关闭矩阵单元路线"), int8Hmx) {
                 int8Hmx = it
                 RunPrefs.setInt8Hmx(context, it)
+            }
+        }
+        var spectrum by remember { mutableStateOf(RunPrefs.spectrum(context)) }
+        var keep by remember { mutableStateOf(RunPrefs.keepRunners(context, vm.chip.arch)) }
+        SwitchRow(tr("跳步加速"), tr("仅 Anima 与 MOSS，8 步以上生效；出图约快两成，画面略软"), spectrum) {
+            spectrum = it
+            RunPrefs.setSpectrum(context, it)
+        }
+        if (vm.ramBytes >= KEEP_RUNNERS_RAM) {
+            SwitchRow(tr("模型常驻内存"), tr("仅 Anima：第二张起省去重新加载，多占约 3 GB；出现闪退请关闭"), keep) {
+                keep = it
+                RunPrefs.setKeepRunners(context, it)
             }
         }
     }

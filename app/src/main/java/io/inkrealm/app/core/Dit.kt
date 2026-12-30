@@ -89,6 +89,10 @@ fun hmxEnv(spec: DitSpec, chip: Chip, runOn: RunOn, int8Hmx: Boolean = true, int
 fun kleinWholeBytes(width: Int, height: Int): Long =
     (5_130_000_000.0 + 660_000_000.0 * width.toLong() * height / 1_000_000.0).toLong()
 
+/** 12GB 机型实际上报约 11 GiB。 */
+const val KEEP_RUNNERS_RAM = 10_500_000_000L
+private val SPECTRUM_FAMILIES = setOf("anima_dit", "moss")
+
 /** 启动后至少要留出的空闲内存（上游 DitMemoryPlan.FLOOR）。 */
 const val DIT_FLOOR_BYTES = 2_000_000_000L
 
@@ -103,6 +107,8 @@ fun ditLaunch(
     width: Int = 1024,
     height: Int = 1024,
     budgetCap: Double? = null,
+    spectrum: Boolean = false,
+    keepRunners: Boolean = false,
 ): DitLaunch {
     val old = chip.arch < 79
     val big = ramBytes >= 13 * GIB
@@ -169,6 +175,11 @@ fun ditLaunch(
         if (spec.family == "moss" && budget == null && !old && runOn != RunOn.CPU) {
             val dit = spec.builds.firstOrNull()?.files?.firstOrNull { it.name.startsWith("dit.") }?.bytes ?: 0L
             if (dit > 0 && availBytes >= dit + 2_500_000_000L) put("NM_KEEP_DIT", "1")
+        }
+        // 上游的两个提速开关。常驻权重只给 Anima（MOSS 开了会卡死），且要 12GB 级内存
+        if (runOn != RunOn.CPU) {
+            if (keepRunners && spec.family == "anima_dit" && ramBytes >= KEEP_RUNNERS_RAM) put("NM_KEEP_RUNNERS", "1")
+            if (spectrum && spec.family in SPECTRUM_FAMILIES) put("NM_SPECTRUM", "4")
         }
         if (old) lowArch()   // v79 以下一律不融合
         // 用户选了 CPU：整个 DiT 在 CPU，放在 FLUX.1 的后端设置之后，所以覆盖它
