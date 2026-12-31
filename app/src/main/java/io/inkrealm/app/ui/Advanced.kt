@@ -38,7 +38,7 @@ import io.inkrealm.app.core.formatBytes
 import io.inkrealm.app.engine.RunPrefs
 import kotlin.math.roundToInt
 
-const val APP_VERSION = "0.41.0"
+const val APP_VERSION = "0.42.0"
 
 /** 高级设置：内存、预览、保存、运行库、存储、日志。 */
 @Composable
@@ -114,6 +114,7 @@ fun AdvancedPanel(vm: MainViewModel) {
         }
         AdvSection(tr("关于")) {
             AboutRow(Icons.Outlined.Info, "Pixel Dream $APP_VERSION")
+            vm.update?.let { u -> AppTonalButton(onClick = vm::showUpdate) { Text(tr("待更新 {0}", u.version)) } }
             AboutRow(Icons.Outlined.Person, tr("作者 Shirakawa · 个人开发者"))
             AboutRow(Icons.Outlined.Memory, tr("芯片 {0} · Hexagon v{1} · 内存 {2}", vm.chip.soc.ifEmpty { tr("未知") }, vm.chip.arch, formatBytes(vm.ramBytes)))
             AboutRow(Icons.Outlined.Bolt, tr("引擎基于 Local Dream 推理引擎"))

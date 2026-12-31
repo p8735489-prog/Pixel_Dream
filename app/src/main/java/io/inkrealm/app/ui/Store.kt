@@ -113,7 +113,9 @@ fun StorePanel(vm: MainViewModel) {
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                            AppTextButton(onClick = { vm.delete(m) }, enabled = !vm.busy) { Text(tr("删除"), color = MaterialTheme.colorScheme.error) }
+                            var asking by remember { mutableStateOf(false) }
+                            ConfirmDelete(m.label.takeIf { asking }, { asking = false }) { vm.delete(m) }
+                            AppTextButton(onClick = { asking = true }, enabled = !vm.busy) { Text(tr("删除"), color = MaterialTheme.colorScheme.error) }
                             if (!current) AppTonalButton(onClick = { vm.select(m) }, enabled = !vm.busy) { Text(tr("使用")) }
                         }
                     }

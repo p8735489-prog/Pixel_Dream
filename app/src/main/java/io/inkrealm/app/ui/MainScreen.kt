@@ -1,5 +1,6 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.outlined.Brush
 import androidx.compose.material.icons.filled.Brush
 import androidx.compose.animation.core.tween
@@ -135,8 +136,8 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
     var showGroup by rememberSaveable { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     val update = vm.update
-    if (update != null) AppAlertDialog(
-        onDismissRequest = vm::dismissUpdate,
+    if (update != null && vm.updatePrompt) AppAlertDialog(
+        onDismissRequest = {},   // 点空白处不关闭
         title = { Text(tr("发现新版本 {0}", update.version)) },
         text = {
             Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
@@ -152,7 +153,7 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
         dismissButton = { AppTextButton(onClick = vm::dismissUpdate) { Text(tr("以后再说")) } },
     )
     // 有更新弹窗时先不弹点星提示
-    if (vm.askStar && update == null) AppAlertDialog(
+    if (vm.askStar && !vm.updatePrompt) AppAlertDialog(
         onDismissRequest = vm::postponeStar,
         title = { Text(tr("喜欢 Pixel Dream 吗？")) },
         text = { Text(tr("你已经打开应用很多次了。愿意在 GitHub 上为项目点亮一颗星吗？")) },
@@ -193,6 +194,7 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (vm.updateBanner) UpdateBanner(vm)
             Box(Modifier.padding(horizontal = 12.dp)) { TopRow(vm, open, paper.takeIf { isGlass }, { menu = TopMenu.MODEL }) { menu = TopMenu.MORE } }
             CompositionLocalProvider(LocalGlassBackdrop provides paper.takeIf { isGlass }) {
                 CanvasArea(vm, Modifier.weight(1f).fillMaxWidth())
@@ -556,6 +558,28 @@ private fun SettingsSheet(vm: MainViewModel, openPicker: () -> Unit, tab: Settin
                 SettingsTab.LOOK -> AppearancePanel()
                 SettingsTab.ADVANCED -> PanelContent(Panel.ADVANCED, vm)
             }
+        }
+    }
+}
+
+/** 顶部窄红条：点击去更新页，右侧叉号静默 24 小时。 */
+@Composable
+private fun UpdateBanner(vm: MainViewModel) {
+    val update = vm.update ?: return
+    val uri = LocalUriHandler.current
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(CircleShape)
+            .background(MaterialTheme.colorScheme.error)
+            .clickable { runCatching { uri.openUri(update.url) } }
+            .padding(start = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            tr("发现新版本 {0}", update.version), Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.onError, style = MaterialTheme.typography.labelLarge,
+        )
+        Box(Modifier.size(32.dp).clip(CircleShape).clickable(onClick = vm::hideUpdate), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Close, tr("关闭"), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onError)
         }
     }
 }

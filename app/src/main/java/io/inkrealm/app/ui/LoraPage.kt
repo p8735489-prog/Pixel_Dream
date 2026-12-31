@@ -103,7 +103,9 @@ fun LoraPage(vm: MainViewModel) {
                                     )
                                 }
                                 IconButton(onClick = { noting = f }) { Icon(Icons.Outlined.Edit, tr("备注")) }
-                                if (expanded) IconButton(onClick = { vm.deleteLora(f) }) { Icon(Icons.Outlined.Delete, tr("删除")) }
+                                var asking by remember { mutableStateOf(false) }
+                                ConfirmDelete(f.name.takeIf { asking }, { asking = false }) { vm.deleteLora(f) }
+                                if (expanded) IconButton(onClick = { asking = true }) { Icon(Icons.Outlined.Delete, tr("删除")) }
                             }
                             if (strength != null) Row(verticalAlignment = Alignment.CenterVertically) {
                                 ThemedSlider(strength, { vm.setLora(f.name, step(it)) }, 0f..2f, Modifier.weight(1f))

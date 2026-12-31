@@ -1,5 +1,9 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -63,13 +67,24 @@ fun AppTextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: B
 
 @Composable
 fun AppFilterChip(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    if (uiStyle() == UiStyle.M3E || !enabled) FilterChip(selected, onClick, label, modifier, enabled = enabled)
+    // M3E：不要描边小框，用填充胶囊，选中项用主色
+    if (uiStyle() == UiStyle.M3E || !enabled) FilterChip(
+        selected, onClick, label, modifier, enabled = enabled, shape = CircleShape, border = null,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            selectedContainerColor = MaterialTheme.colorScheme.primary,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+        ),
+    )
     else StyledButton(if (selected) Kind.FILLED else Kind.TONAL, onClick, modifier, true) { label() }
 }
 
 @Composable
 fun AppAssistChip(onClick: () -> Unit, label: @Composable () -> Unit, modifier: Modifier = Modifier) {
-    if (uiStyle() == UiStyle.M3E) AssistChip(onClick, label, modifier)
+    if (uiStyle() == UiStyle.M3E) AssistChip(
+        onClick, label, modifier, shape = CircleShape, border = null,
+        colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+    )
     else StyledButton(Kind.TONAL, onClick, modifier, true) { label() }
 }
 
@@ -126,5 +141,18 @@ fun AppDropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, content: @C
         shape = RoundedCornerShape(if (style == UiStyle.M3E) 12.dp else 24.dp),
         containerColor = c.surfaceContainer,
         content = content,
+    )
+}
+
+/** 删除文件前的二次确认。name 为 null 时不显示。 */
+@Composable
+fun ConfirmDelete(name: String?, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    if (name == null) return
+    AppAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr("删除“{0}”？", name)) },
+        text = { Text(tr("删除后需要重新下载或导入。")) },
+        confirmButton = { AppTextButton(onClick = { onConfirm(); onDismiss() }) { Text(tr("删除"), color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { AppTextButton(onClick = onDismiss) { Text(tr("取消")) } },
     )
 }
