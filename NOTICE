@@ -20,3 +20,7 @@
   - 高通 QAIRT 运行库：huggingface.co/AbrahamPJ/nightmare-qnn-251（高通许可，不随本仓库分发）
 
 界面布局受 Draw Things 启发；界面代码为独立编写，与 Draw Things 无关联。
+
+Content filter
+  OpenNSFW2 by bhky (MIT), based on Yahoo open_nsfw (BSD-2-Clause).
+  ONNX export: AbrahamPJ/nightmare-nsfw-filter. Runtime: ONNX Runtime (MIT).

@@ -38,7 +38,7 @@ import io.inkrealm.app.core.formatBytes
 import io.inkrealm.app.engine.RunPrefs
 import kotlin.math.roundToInt
 
-const val APP_VERSION = "0.45.0"
+const val APP_VERSION = "0.46.0"
 
 /** 高级设置：内存、预览、保存、运行库、存储、日志。 */
 @Composable
@@ -70,6 +70,9 @@ fun AdvancedPanel(vm: MainViewModel) {
             }
             SwitchRow(tr("自动保存到相册"), tr("每张生成完立即存入 Pictures/Pixel Dream"), vm.autoSave, vm::updateAutoSave)
             SwitchRow(tr("生成后释放引擎内存"), tr("节省内存，下次生成时需重新加载模型"), vm.unloadAfter, vm::updateUnload)
+        }
+        AdvSection(tr("内容过滤")) {
+            SwitchRow(tr("过滤成人内容"), tr("在本机检测生成结果，命中时不显示、不保存。开启时不显示实时预览。"), vm.contentFilter, vm::updateContentFilter)
         }
         AdvSection(tr("列表")) {
             SwitchRow(tr("显示模型与 LoRA 图片"), tr("关闭后列表恢复为纯文字样式"), vm.showCovers, vm::updateCovers)

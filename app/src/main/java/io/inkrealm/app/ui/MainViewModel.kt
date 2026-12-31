@@ -111,6 +111,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var useGpu by mutableStateOf(false)
     var livePreview by mutableStateOf(prefs.getBoolean("preview", true))
     var lastSeed by mutableStateOf<Long?>(null); private set
+    var contentFilter by mutableStateOf(prefs.getBoolean("content_filter", true)); private set
+
+    fun updateContentFilter(on: Boolean) {
+        contentFilter = on
+        prefs.edit().putBoolean("content_filter", on).apply()
+    }
+
+    /** 过滤开启时确保检测模型已下载；下载失败就不出图。 */
+    private suspend fun prepareFilter() {
+        if (!contentFilter) return
+        val context = getApplication<Application>()
+        if (io.inkrealm.app.engine.ContentFilter.installed(context)) return
+        status = tr("正在下载内容过滤模型（约 12 MB）")
+        try {
+            withContext(Dispatchers.IO) { io.inkrealm.app.engine.ContentFilter.install(context, mirror) }
+        } catch (e: java.io.IOException) {
+            throw IllegalStateException(tr("内容过滤模型下载失败，请检查网络，或在设置中关闭内容过滤"), e)
+        }
+    }
 
     // ---- 高级设置 ----
     var lowRamMode by mutableStateOf(prefs.getString("lowram", "auto") ?: "auto"); private set
@@ -213,6 +232,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // 14B 文生视频版不接收首帧图；图生视频版必须有
         val start = image?.takeIf { useAsReference && m.id != "wan22_t2v_a14b" }?.let { centerCrop(it, w, h) }
         if (m.id == "wan22_i2v_a14b" && start == null) { error = tr("该模型需要先添加参考图并开启“图生图”"); return }
+        if (io.inkrealm.app.core.MinorSafety.refuses(joinPrompt(fixedPrompt(m), prompt))) {
+            error = tr("已拒绝：不允许生成涉及未成年人的性内容")
+            return
+        }
         saveParams(m)
         lastSeed = firstSeed
         busy = true; error = null; videoPaused = false
@@ -220,6 +243,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         job = viewModelScope.launch {
             val raw = File(videoDir, "frames.nmv1")
             try {
+                prepareFilter()
                 val session = backend.ensure(m) { text -> status = text }
                 lastSession = session
                 status = tr("生成视频中"); progress = 0f
@@ -242,7 +266,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     )
                     raw.delete()   // 原始帧动辄几百 MB，编完就删
                 }
-                videoFile = mp4
+                val hidden = contentFilter && withContext(Dispatchers.Default) {
+                    // 检测出错同样不保留
+                    var block = true
+                    try { block = io.inkrealm.app.engine.ContentFilter.blocksVideo(getApplication(), mp4) }
+                    finally { if (block) { mp4.delete(); File(videoDir, mp4.nameWithoutExtension + ".json").delete() } }
+                    block
+                }
+                if (hidden) error = tr("内容过滤已隐藏这张结果") else videoFile = mp4
                 refreshVideos()
             } catch (e: CancellationException) {
                 throw e
@@ -1369,6 +1400,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             error = tr("该模型缺少 VAE 编码器，仅支持文生图，请关闭“图生图”")
             return
         }
+        if (io.inkrealm.app.core.MinorSafety.refuses(joinPrompt(fixedPrompt(m), prompt))) {
+            error = tr("已拒绝：不允许生成涉及未成年人的性内容")
+            return
+        }
         prefs.edit().putString("prompt", prompt).putString("negative", negative).apply()
         val (w, h) = size
         // 开始前把参考图和遮罩固定下来，批量生成时每张都基于同一张原图
@@ -1384,6 +1419,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         keepAlive()
         job = viewModelScope.launch {
             try {
+                prepareFilter()
                 // 加速版 H3 走单独的引擎进程，先停掉常规引擎让出 NPU
                 if (fastH3) withContext(Dispatchers.IO) { backend.stopUpscaler(); if (lastFastModel != m.id) backend.stop() }
                 lastFastModel = if (fastH3) m.id else null
@@ -1412,7 +1448,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         try {
                             result = EngineClient.generate(session!!, request) { s, t, preview ->
                                 progress = s.toFloat() / t
-                                if (preview != null) previewImage = preview
+                                if (preview != null && !contentFilter) previewImage = preview   // 过滤开启时不显示未检测的预览
                             }
                         } catch (e: CancellationException) {
                             throw e
@@ -1426,6 +1462,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     val elapsed = SystemClock.elapsedRealtime() - started
                     previewImage = null
+                    val picture = result
+                    if (contentFilter && withContext(Dispatchers.Default) { io.inkrealm.app.engine.ContentFilter.blocks(getApplication(), picture) }) {
+                        clearMask()
+                        error = tr("内容过滤已隐藏这张结果")
+                        return@repeat
+                    }
                     show(result)
                     val loras = org.json.JSONArray()
                     request.loras.forEach { (path, weight) ->
