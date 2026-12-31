@@ -1,5 +1,6 @@
 package io.inkrealm.app.ui
 
+import io.inkrealm.app.i18n.tr
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.FilterChipDefaults
