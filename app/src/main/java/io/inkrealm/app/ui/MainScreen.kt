@@ -21,7 +21,6 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarItem
 
@@ -189,7 +188,7 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
         val sheetHeight = maxHeight * 0.86f
         val screenHeight = maxHeight
         Box(Modifier.fillMaxSize().then(if (isGlass) Modifier.layerBackdrop(workbench) else Modifier)) {
-        Box(Modifier.fillMaxSize().then(if (isGlass) Modifier.layerBackdrop(paper) else Modifier).background(paperColor)) { HomeShapes() }
+        Box(Modifier.fillMaxSize().then(if (isGlass) Modifier.layerBackdrop(paper) else Modifier).background(paperColor).background(homeGlow()))
         Column(
             Modifier.fillMaxSize().safeDrawingPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -585,21 +584,13 @@ private fun UpdateBanner(vm: MainViewModel) {
     }
 }
 
-/** 主页背景：四角的 M3E 花形色块。画在玻璃采样层里，液态玻璃会折射它们。 */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** 主页背景：整屏一层很淡的主色渐变，上浓下淡。 */
 @Composable
-private fun BoxScope.HomeShapes() {
+private fun homeGlow(): Brush {
     val c = MaterialTheme.colorScheme
-    Box(
-        Modifier.align(Alignment.TopEnd).offset(x = 80.dp, y = 70.dp).size(230.dp)
-            .background(c.primaryContainer.copy(alpha = 0.55f), MaterialShapes.Cookie9Sided.toShape()),
-    )
-    Box(
-        Modifier.align(Alignment.CenterStart).offset(x = (-90).dp, y = 30.dp).size(200.dp).rotate(24f)
-            .background(c.tertiaryContainer.copy(alpha = 0.5f), RoundedCornerShape(56.dp)),
-    )
-    Box(
-        Modifier.align(Alignment.BottomEnd).offset(x = 30.dp, y = (-130).dp).size(170.dp)
-            .background(c.secondaryContainer.copy(alpha = 0.55f), MaterialShapes.Cookie4Sided.toShape()),
+    return Brush.verticalGradient(
+        0f to c.primaryContainer.copy(alpha = 0.45f),
+        0.6f to c.primaryContainer.copy(alpha = 0.08f),
+        1f to c.tertiaryContainer.copy(alpha = 0.18f),
     )
 }
