@@ -99,6 +99,17 @@ fun AppearancePanel() {
             Text(tr("激进程度"))
             Chips(Intensity.entries, state.intensity, { tr(it.label) }) { v -> controller.update { it.copy(intensity = v) } }
         }
+        var icon by remember { mutableStateOf(LauncherIcon.current(context0)) }
+        Group(tr("应用图标"), tr(icon.label)) {
+            Chips(LauncherIcon.entries, icon, { tr(it.label) }) { v -> v.apply(context0); icon = v }
+            var failed by remember { mutableStateOf(false) }
+            val photo = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+                if (uri != null) failed = !pinPhotoIcon(context0, uri)
+            }
+            AppTonalButton(onClick = { photo.launch("image/*") }) { Text(tr("从相册选图，添加到桌面")) }
+            Text(tr("相册图片只能生成桌面快捷方式。切换后桌面可能需要几秒刷新。"), style = MaterialTheme.typography.bodySmall)
+            if (failed) Text(tr("添加失败，请检查桌面是否允许创建快捷方式"), color = MaterialTheme.colorScheme.error)
+        }
         Group(tr("深色模式"), tr(state.darkMode.label)) {
             Chips(DarkMode.entries, state.darkMode, { tr(it.label) }) { v -> controller.update { it.copy(darkMode = v) } }
         }
