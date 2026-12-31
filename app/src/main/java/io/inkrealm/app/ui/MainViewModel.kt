@@ -303,6 +303,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     data class Update(val version: String, val notes: String, val url: String)
     var update by mutableStateOf<Update?>(null); private set
 
+    /** 进入应用时的更新弹窗；只能点按钮关闭。 */
+    var updatePrompt by mutableStateOf(false); private set
+    private var hideUpdateUntil by mutableStateOf(prefs.getLong("update_hide_until", 0L))
+    /** 顶部红色横条：有新版本且没在 24 小时静默期内。 */
+    val updateBanner: Boolean get() = update != null && System.currentTimeMillis() >= hideUpdateUntil
+
     init { checkUpdate() }
 
     private fun checkUpdate() {
@@ -323,11 +329,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }.getOrNull()
             }
+            updatePrompt = updateBanner
         }
     }
 
+    fun showUpdate() {
+        updatePrompt = update != null
+    }
+
     fun dismissUpdate() {
-        update = null
+        updatePrompt = false
+    }
+
+    /** 横条上的叉号：24 小时内不再提示。 */
+    fun hideUpdate() {
+        hideUpdateUntil = System.currentTimeMillis() + 24 * 60 * 60 * 1000L
+        prefs.edit().putLong("update_hide_until", hideUpdateUntil).apply()
+        updatePrompt = false
     }
 
     fun dismissStar() {

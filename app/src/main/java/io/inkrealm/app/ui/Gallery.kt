@@ -1,5 +1,12 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.ui.platform.LocalContext
+import java.util.Locale
+import android.widget.Toast
+import android.content.Context
+import android.content.ClipboardManager
+import android.content.ClipData
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import androidx.compose.animation.core.animate
@@ -131,6 +138,7 @@ private fun Viewer(vm: MainViewModel, start: Int, onClose: () -> Unit) {
     var zoomed by remember { mutableStateOf(false) }
     var chrome by remember { mutableStateOf(true) }
     var details by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     val file = vm.history.getOrNull(pager.currentPage) ?: return
     Dialog(onDismissRequest = { if (details) details = false else onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -159,6 +167,7 @@ private fun Viewer(vm: MainViewModel, start: Int, onClose: () -> Unit) {
                         Action(Icons.Outlined.Brush, tr("继续创作")) { vm.openHistory(file); onClose() }
                         Action(Icons.Outlined.SaveAlt, tr("保存")) { vm.saveHistoryToAlbum(file) }
                         Action(Icons.Outlined.Share, tr("分享")) { vm.shareHistory(file) }
+                        Action(Icons.Outlined.ContentCopy, tr("复制参数")) { copyParams(context, file) }
                     }
                 }
             }
@@ -176,7 +185,7 @@ private fun Viewer(vm: MainViewModel, start: Int, onClose: () -> Unit) {
 @Composable
 private fun Action(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
     Column(
-        Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 6.dp),
+        Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onClick).padding(horizontal = 9.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(icon, null)
@@ -337,4 +346,29 @@ private fun Pair2(first: String, a: String, second: String, b: String) {
         Info(first, a, Modifier.weight(1f).fillMaxHeight())
         Info(second, b, Modifier.weight(1f).fillMaxHeight())
     }
+}
+
+/** 把这张图的生成参数复制成文本。 */
+private fun copyParams(context: Context, image: File) {
+    val o = runCatching { JSONObject(File(image.path.removeSuffix(".png") + ".json").readText()) }.getOrNull()
+    if (o == null) {
+        Toast.makeText(context, tr("这张图没有记录参数"), Toast.LENGTH_SHORT).show()
+        return
+    }
+    fun line(label: String, key: String) = o.optString(key).takeIf { it.isNotEmpty() }?.let { "$label: $it" }
+    val loras = o.optJSONArray("loras")?.let { list ->
+        (0 until list.length()).joinToString(", ") { i ->
+            val l = list.getJSONObject(i)
+            "${l.optString("name")} (${"%.2f".format(Locale.US, l.optDouble("weight"))})"
+        }
+    }.orEmpty()
+    val text = listOfNotNull(
+        line(tr("正面提示词"), "prompt"), line(tr("固定提示词"), "fixedPrompt"), line(tr("反面提示词"), "negative"),
+        line(tr("模型"), "modelName"), line(tr("种子"), "seed"), line(tr("步数"), "steps"), line("CFG", "cfg"),
+        line(tr("采样器"), "sampler"),
+        if (o.has("width")) "${tr("图片尺寸")}: ${o.optInt("width")}x${o.optInt("height")}" else null,
+        loras.takeIf { it.isNotEmpty() }?.let { "LoRA: $it" },
+    ).joinToString("\n")
+    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("params", text))
+    Toast.makeText(context, tr("参数已复制"), Toast.LENGTH_SHORT).show()
 }

@@ -1,5 +1,9 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import io.inkrealm.app.i18n.tr
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -123,7 +127,9 @@ private fun UpscaleCard(vm: MainViewModel) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(spec?.label ?: id, Modifier.weight(1f))
                     RadioButton(vm.upscalerId == id, { vm.upscalerId = id })
-                    AppTextButton(onClick = { vm.deleteUpscaler(id) }, enabled = !vm.busy) { Text(tr("删除")) }
+                    var asking by remember { mutableStateOf(false) }
+                    ConfirmDelete((spec?.label ?: id).takeIf { asking }, { asking = false }) { vm.deleteUpscaler(id) }
+                    AppTextButton(onClick = { asking = true }, enabled = !vm.busy) { Text(tr("删除")) }
                 }
                 spec?.about?.let { Text(tr(it), style = MaterialTheme.typography.bodySmall) }
             }

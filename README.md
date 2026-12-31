@@ -4,111 +4,124 @@
 
 # Pixel Dream
 
-**Android 端侧 AI 绘画，支持高通骁龙 NPU 加速**
+**On-device AI image generation for Android with Snapdragon NPU acceleration**
 
-*也支持 CPU / GPU 推理。提示词与作品不离开设备。*
+*CPU / GPU inference is also supported. Prompts and images stay on your device.*
 
-<a href="README.md"><img src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-4b5aa0?style=for-the-badge" alt="简体中文"></a> <a href="README.en.md"><img src="https://img.shields.io/badge/English-9aa3c7?style=for-the-badge" alt="English"></a> <a href="README.ja.md"><img src="https://img.shields.io/badge/%E6%97%A5%E6%9C%AC%E8%AA%9E-9aa3c7?style=for-the-badge" alt="日本語"></a> <a href="README.ru.md"><img src="https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-9aa3c7?style=for-the-badge" alt="Русский"></a> <a href="README.ko.md"><img src="https://img.shields.io/badge/%ED%95%9C%EA%B5%AD%EC%96%B4-9aa3c7?style=for-the-badge" alt="한국어"></a>
+<a href="README.zh-CN.md"><img src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-9aa3c7?style=for-the-badge" alt="简体中文"></a> <a href="README.md"><img src="https://img.shields.io/badge/English-4b5aa0?style=for-the-badge" alt="English"></a> <a href="README.ja.md"><img src="https://img.shields.io/badge/%E6%97%A5%E6%9C%AC%E8%AA%9E-9aa3c7?style=for-the-badge" alt="日本語"></a> <a href="README.ru.md"><img src="https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-9aa3c7?style=for-the-badge" alt="Русский"></a> <a href="README.ko.md"><img src="https://img.shields.io/badge/%ED%95%9C%EA%B5%AD%EC%96%B4-9aa3c7?style=for-the-badge" alt="한국어"></a>
 
-[下载最新 APK](https://github.com/p8735489-prog/Pixel_Dream/releases/latest) · [更新记录](CHANGELOG.md)
+[Download latest APK](https://github.com/p8735489-prog/Pixel_Dream/releases/latest) · [Changelog](CHANGELOG.md)
 
 <img src="docs/screenshots/models.png" width="260" alt=""> <img src="docs/screenshots/appearance.png" width="260" alt="">
 
 </div>
 
-## 关于本项目
+## About
 
-开源、免费、非商用。模型在手机上运行，联网仅用于下载模型与运行库。
+Open source, free and non-commercial. Models run on the phone; the network is only used to download models and runtimes.
 
-## 功能
+Pixel Dream is an Android app for generating images and video with diffusion models directly on your phone. There is no account, no queue and no server: after a model is downloaded it works offline, and your prompts and pictures stay on the device.
 
-- 文生图、图生图、局部重绘、扩图、超分、视频生成
-- SD 1.5、SDXL、Anima 与多种 DiT 模型，支持 DiT LoRA
-- 官方模型商店与抱抱脸开源商店（仅列出本机支持的模型）
-- 模型与 LoRA 封面、置顶、备注、预设、固定提示词
-- Material 3 Expressive 与 liquid glass 两套界面
-- 简体中文、繁體中文、English、日本語、한국어、Русский
+It builds on the Local Dream engine for NPU inference and on Nightmare for DiT models, and adds its own interface, model store, on-device conversion and LoRA tooling.
 
-## 特色详解
+## Features
 
-### 出图与编辑
+- Text to image, image to image, inpainting, outpainting, upscaling, video
+- SD 1.5, SDXL, Anima and several DiT models, with DiT LoRA
+- Built-in model store and a Hugging Face open store limited to supported models
+- Covers, pinning, notes, presets and fixed prompts for models and LoRAs
+- Material 3 Expressive and liquid glass themes
+- 简体中文, 繁體中文, English, 日本語, 한국어, Русский
 
-支持局部重绘涂抹、向四周扩图、图生图强度调节、Hi-res 修复与 4 倍超分。步数、CFG、尺寸、采样器、调度器、种子与变化种子均可调整，并可批量生成。
+## Highlights
 
-### 开源商店
+### Creating and editing
 
-直接搜索抱抱脸仓库，可在镜像与源站之间切换。结果锁定为本机支持的 safetensors 模型，下载前读取文件头审核；仓库有图片时显示模型页图片。同时支持搜索与下载 DiT LoRA。
+Inpainting, outpainting, image-to-image strength, hi-res fix and 4x upscaling. Steps, CFG, size, sampler, scheduler, seed and variation seed are adjustable, with batch generation.
 
-### LoRA 预设
+### Open store
 
-像手机文件夹一样把多个 LoRA 打包：固定各自权重、设定名称与封面、附加固定提示词，点一下即可启用。常用 LoRA 可置顶并写备注。
+Search Hugging Face directly, via the mirror or the origin. Results are locked to safetensors models this device supports, headers are checked before download, and model page images are shown when present. DiT LoRAs can be searched too.
 
-### 图库
+### LoRA presets
 
-按日期浏览作品，查看完整生成参数，一键继续创作、保存到相册或分享。
+Group LoRAs like a phone folder: fixed weights, a name, a cover and a fixed prompt, applied with one tap. Pin favourites and add notes.
 
-## 模型支持
+### Gallery
 
-| 类型 | 运行方式 | 说明 |
+Browse by date, inspect every parameter, copy the parameters as text, continue from a result, save it or share it.
+
+## Models
+
+| Type | Runs on | Notes |
 |---|---|---|
-| SD 1.5 | NPU / CPU | 支持图生图与局部重绘 |
-| SDXL | NPU / MNN | 1024 画布 |
-| Anima、Iris | DiT 引擎 | 开源商店下载后在本机转换 |
-| FLUX、Z-Image、Krea 2、Qwen Image、MOSS 等 | DiT 引擎 | 官方商店下载，可用项随芯片与内存而定 |
+| SD 1.5 | NPU / CPU | Image-to-image and inpainting |
+| SDXL | NPU / MNN | 1024 canvas |
+| Anima, Iris | DiT engine | Converted on device from the open store |
+| FLUX, Z-Image, Krea 2, Qwen Image, MOSS and more | DiT engine | From the built-in store; availability depends on chip and RAM |
 
-## 界面
+## Why Material 3 Expressive
 
-| 区域 | 内容 |
-|---|---|
-| 顶部 | 模型切换、图库、工具、更多 |
-| 画布 | 生成结果与重绘涂抹 |
-| 参数面板 | 提示词、固定提示词、步数、CFG、尺寸、采样器、LoRA |
-| 底栏 | 模型、商店、设置 |
+The app has many controls that matter (model, prompt, steps, CFG, sampler, LoRA) on a small screen. We chose Material 3 Expressive (M3E) for these reasons:
 
-## 设备要求
+- **Hierarchy through shape and colour, not lines.** Filled tonal surfaces and pill shapes separate controls without boxes and borders, so the artwork stays the focus.
+- **Touch first.** Large targets and clear selected states make dense settings usable with one thumb.
+- **Motion that explains.** Spring animations show where a panel, sheet or image came from.
+- **Follows your device.** Dynamic colour adapts the whole app to the wallpaper, in light and dark.
+- **Native and maintainable.** It is the current design language of Android and ships with Jetpack Compose, which keeps accessibility behaviour intact.
 
-- Android 12 及以上，arm64
-- NPU：SD 1.5 需骁龙 888 及以上，SDXL 需 8 Gen 3 及以上
-- 其他芯片可导入 CPU / GPU（MNN）格式模型
+If you prefer translucency, switch to the liquid glass theme in Appearance.
 
-## 上手
+## How it works
 
-1. 在 Releases 下载 APK 并安装
-2. 按引导选择语言与下载源
-3. 在「商店」下载模型，返回首页输入提示词并生成
+1. **Get a model** from the built-in store, the open store, a zip file or another app. DiT models from the open store are converted on the device.
+2. **The engine runs it** on the Qualcomm NPU where supported, otherwise on CPU / GPU through MNN for imported models. DiT models use a separate engine package that is downloaded once.
+3. **Every result is recorded** with its prompt, seed, sampler, size and LoRA weights. Copy them from the image viewer or continue creating from that picture.
 
-## 常见问题
+## Requirements
 
-### 生成失败怎么办
+- Android 12+, arm64
+- NPU: Snapdragon 888+ for SD 1.5, 8 Gen 3+ for SDXL
+- Other chips can import CPU / GPU (MNN) models
 
-在弹窗中分享日志，或到 设置 → 高级 导出。分享前请自行检查内容。
+## Getting started
 
-### 下载很慢
+1. Download the APK from Releases and install it
+2. Choose a language and download source
+3. Get a model from the store, type a prompt and generate
 
-中国大陆用户请使用 hf-mirror.com 镜像，并适当调整下载线程数。
+## FAQ
 
-### 能否导入已有模型
+### Generation failed
 
-支持 Local Dream / Nightmare 格式的 zip，也可扫描其他应用的模型目录。读取私有目录需要 Shizuku。
+Share the log from the dialog, or export it in Settings → Advanced. Check it before sharing.
 
-## 隐私
+### Downloads are slow
 
-推理全部在本机完成，不上传提示词与图片。联网用于下载模型、运行库以及浏览开源商店。「所有文件访问」权限仅在从其他应用导入模型时申请。
+In mainland China use the hf-mirror.com mirror and adjust the thread count.
 
-## 局域网接口
+### Can I import models
 
-在 设置 → 高级 中开启，端口 3737，默认关闭。请求须携带 `Authorization: Bearer <令牌>`，接口为明文 HTTP，仅限可信网络。
+Local Dream / Nightmare zips are supported, as is scanning other apps. Private folders need Shizuku.
 
-## 构建
+## Privacy
 
-推送到 `main` 后由 GitHub Actions 编译、测试并发布签名 APK。签名密钥保存在仓库 Secrets 中。
+All inference is local; prompts and images are never uploaded. The network is used to download models and runtimes and to browse the open store. All-files access is only requested when importing from another app.
 
-## 致谢
+## LAN API
 
-- 项目引擎来自 [Local Dream](https://github.com/xororz/local-dream)
-- DiT 模型支持来自 [Nightmare](https://github.com/AbrahamPaulJ/nightmare-mobile)
-- 界面组件与资源: [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass), [Google Sans Flex](https://github.com/googlefonts/googlesans-flex), [Material Symbols](https://github.com/google/material-design-icons), [Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font), [Source Han Serif](https://github.com/adobe-fonts/source-han-serif)
+Enable it in Settings → Advanced. Port 3737, off by default. Requests need `Authorization: Bearer <token>`. Plain HTTP: trusted networks only.
 
-## 许可证
+## Building
 
-[CC BY-NC 4.0，禁止商用。完整声明见 NOTICE。](LICENSE)
+Pushing to `main` makes GitHub Actions build, test and publish a signed APK. Signing keys live in repository Secrets.
+
+## Credits
+
+- Project engine from [Local Dream](https://github.com/xororz/local-dream)
+- DiT model support from [Nightmare](https://github.com/AbrahamPaulJ/nightmare-mobile)
+- UI components and assets: [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass), [Google Sans Flex](https://github.com/googlefonts/googlesans-flex), [Material Symbols](https://github.com/google/material-design-icons), [Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font), [Source Han Serif](https://github.com/adobe-fonts/source-han-serif)
+
+## License
+
+[CC BY-NC 4.0, no commercial use. See NOTICE.](LICENSE)
