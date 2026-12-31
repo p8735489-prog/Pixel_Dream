@@ -1,5 +1,6 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.TextRange
 import io.inkrealm.app.ui.liquid.glass
@@ -54,7 +55,17 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Field(vm.negative, { vm.negative = it }, tr("反向提示词"), 1, true)
             }
-            QuickParams(vm)
+            if (backdrop == null) QuickParams(vm) else {
+                // 液态玻璃：参数收成一行摘要，点开再调
+                var open by rememberSaveable { mutableStateOf(false) }
+                if (vm.model != null) Text(
+                    "${tr("步数 {0}", vm.steps)} · CFG ${"%.1f".format(vm.cfg)} · ${vm.size.first}×${vm.size.second}",
+                    Modifier.fillMaxWidth().clip(CircleShape).clickable { open = !open }.padding(vertical = 6.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (open) QuickParams(vm)
+            }
             if (vm.image != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = vm::undo, enabled = vm.canUndo && !vm.busy) { Icon(Icons.AutoMirrored.Outlined.Undo, tr("撤销")) }
@@ -90,11 +101,19 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier) {
 @Composable
 internal fun GenerateButton(vm: MainViewModel) {
     if (uiStyle() != UiStyle.M3E) {
-        // liquid glass 用自己的按钮；批量张数在面板里设
-        ThemedButton(
-            if (vm.busy) tr("停止") else tr("生成"),
-            { if (vm.busy) vm.stopGenerating() else vm.generate() },
-        )
+        // 液态玻璃：圆形发送按钮
+        Box(
+            Modifier.size(48.dp).clip(CircleShape)
+                .background(if (vm.busy) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                .clickable { if (vm.busy) vm.stopGenerating() else vm.generate() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                if (vm.busy) Icons.Outlined.Stop else Icons.Outlined.ArrowUpward,
+                if (vm.busy) tr("停止") else tr("生成"),
+                tint = if (vm.busy) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary,
+            )
+        }
         return
     }
     val source = remember { MutableInteractionSource() }

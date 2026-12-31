@@ -188,7 +188,7 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
         val sheetHeight = maxHeight * 0.86f
         val screenHeight = maxHeight
         Box(Modifier.fillMaxSize().then(if (isGlass) Modifier.layerBackdrop(workbench) else Modifier)) {
-        Box(Modifier.fillMaxSize().then(if (isGlass) Modifier.layerBackdrop(paper) else Modifier).background(paperColor).background(homeGlow()))
+        Box(Modifier.fillMaxSize().then(if (isGlass) Modifier.layerBackdrop(paper) else Modifier).background(paperColor).then(if (isGlass) Modifier.glassSpots() else Modifier.background(homeGlow())))
         Column(
             Modifier.fillMaxSize().safeDrawingPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -306,7 +306,7 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
         // 收起动画期间保留原来的菜单内容
         var shownMenu by remember { mutableStateOf(TopMenu.MORE) }
         if (menu != TopMenu.NONE) shownMenu = menu
-        val start = isGlass || shownMenu == TopMenu.MODEL
+        val start = shownMenu == TopMenu.MODEL
         val origin = TransformOrigin(if (start) 0.15f else 0.85f, 0f)
         AnimatedVisibility(
             menu != TopMenu.NONE,
@@ -327,6 +327,7 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
                                 }
                                 MenuRow(tr("前往商店")) { menu = TopMenu.NONE; open(Sheet.STORE) }
                             } else {
+                                if (isGlass) MenuRow(tr("图库")) { menu = TopMenu.NONE; open(Sheet.GALLERY) }
                                 MenuRow(tr("新画布")) { menu = TopMenu.NONE; vm.newCanvas() }
                                 MenuRow(tr("导入图片")) { menu = TopMenu.NONE; openPicker() }
                                 MenuRow(tr("保存"), vm.image != null) { menu = TopMenu.NONE; vm.save() }
@@ -361,12 +362,7 @@ private fun TopRow(vm: MainViewModel, open: (Sheet) -> Unit, backdrop: Backdrop?
     CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
         val ios = uiStyle() == UiStyle.GLASS
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (ios) {
-                GlassCard(color = MaterialTheme.colorScheme.surface, shape = CircleShape, floating = true) {
-                    IconButton(onClick = onMenu, modifier = Modifier.size(48.dp)) { AppIcon(IconKey.MORE, tr("更多")) }
-                }
-                Spacer(Modifier.width(8.dp))
-            }
+            if (ios) Spacer(Modifier.width(56.dp))   // 和右侧按钮对称，让模型名居中
             Box(Modifier.weight(1f), contentAlignment = if (ios) Alignment.Center else Alignment.CenterStart) {
                 GlassCard(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(50), floating = true) {
                     Row(
@@ -381,8 +377,8 @@ private fun TopRow(vm: MainViewModel, open: (Sheet) -> Unit, backdrop: Backdrop?
             Spacer(Modifier.width(8.dp))
             GlassCard(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(50), floating = true) {
                 Row(Modifier.height(48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { open(Sheet.GALLERY) }) { AppIcon(IconKey.GALLERY, tr("图库")) }
-                    if (!ios) IconButton(onClick = onMenu) { AppIcon(IconKey.MORE, tr("更多")) }
+                    if (!ios) IconButton(onClick = { open(Sheet.GALLERY) }) { AppIcon(IconKey.GALLERY, tr("图库")) }
+                    IconButton(onClick = onMenu) { AppIcon(IconKey.MORE, tr("更多")) }
                 }
             }
         }
@@ -593,4 +589,20 @@ private fun homeGlow(): Brush {
         0.6f to c.primaryContainer.copy(alpha = 0.08f),
         1f to c.tertiaryContainer.copy(alpha = 0.18f),
     )
+}
+
+/** 液态玻璃背景：左右下方两团很淡的光斑，让玻璃的折射看得出来。 */
+@Composable
+private fun Modifier.glassSpots(): Modifier {
+    val c = MaterialTheme.colorScheme
+    val a = c.primary.copy(alpha = 0.28f)
+    val b = c.tertiary.copy(alpha = 0.24f)
+    return drawBehind {
+        fun spot(color: Color, x: Float, y: Float, r: Float) {
+            val center = Offset(size.width * x, size.height * y)
+            drawCircle(Brush.radialGradient(listOf(color, color.copy(alpha = 0f)), center, r), r, center)
+        }
+        spot(a, 0.2f, 0.72f, size.width * 0.75f)
+        spot(b, 0.9f, 0.88f, size.width * 0.65f)
+    }
 }
