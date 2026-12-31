@@ -1,5 +1,6 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.outlined.Brush
 import androidx.compose.material.icons.filled.Brush
@@ -188,7 +189,7 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
         val sheetHeight = maxHeight * 0.86f
         val screenHeight = maxHeight
         Box(Modifier.fillMaxSize().then(if (isGlass) Modifier.layerBackdrop(workbench) else Modifier)) {
-        Box(Modifier.fillMaxSize().then(if (isGlass) Modifier.layerBackdrop(paper) else Modifier).background(paperColor))
+        Box(Modifier.fillMaxSize().then(if (isGlass) Modifier.layerBackdrop(paper) else Modifier).background(paperColor)) { HomeShapes() }
         Column(
             Modifier.fillMaxSize().safeDrawingPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -582,4 +583,23 @@ private fun UpdateBanner(vm: MainViewModel) {
             Icon(Icons.Outlined.Close, tr("关闭"), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onError)
         }
     }
+}
+
+/** 主页背景：四角的 M3E 花形色块。画在玻璃采样层里，液态玻璃会折射它们。 */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun BoxScope.HomeShapes() {
+    val c = MaterialTheme.colorScheme
+    Box(
+        Modifier.align(Alignment.TopEnd).offset(x = 80.dp, y = 70.dp).size(230.dp)
+            .background(c.primaryContainer.copy(alpha = 0.55f), MaterialShapes.Cookie9Sided.toShape()),
+    )
+    Box(
+        Modifier.align(Alignment.CenterStart).offset(x = (-90).dp, y = 30.dp).size(200.dp).rotate(24f)
+            .background(c.tertiaryContainer.copy(alpha = 0.5f), RoundedCornerShape(56.dp)),
+    )
+    Box(
+        Modifier.align(Alignment.BottomEnd).offset(x = 30.dp, y = (-130).dp).size(170.dp)
+            .background(c.secondaryContainer.copy(alpha = 0.55f), MaterialShapes.Cookie4Sided.toShape()),
+    )
 }
