@@ -185,7 +185,7 @@ private fun EmptyCanvas(art: androidx.compose.ui.unit.Dp) {
     val glass = LocalGlassBackdrop.current
     val caption = c.primary.copy(alpha = 0.8f)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        if (glass != null) GlassAlbum(art, glass)
+        if (glass != null) GlassAlbum(art.coerceAtMost(112.dp), glass)
         else androidx.compose.foundation.Canvas(Modifier.size(art)) {
             pixels(FRAME, c.primaryContainer)
             pixels(SUN, c.tertiary)
