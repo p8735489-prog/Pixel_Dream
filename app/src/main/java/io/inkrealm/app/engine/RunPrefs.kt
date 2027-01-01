@@ -49,8 +49,20 @@ object RunPrefs {
 
     fun setMmap(context: Context, on: Boolean) = prefs(context).edit().putBoolean("dit_mmap", on).apply()
 
-    /** 画质优先：不用 INT8 运算、不跳步。不改变模型文件本身的量化精度。 */
-    fun quality(context: Context): Boolean = prefs(context).getBoolean("dit_quality", false)
+    /** 均衡：按各项设置；极速：INT8 + 跳步 + 8 线程；画质：16 位、不跳步。 */
+    fun mode(context: Context): SpeedMode {
+        val saved = prefs(context).getString("dit_mode", null)
+        // 兼容旧版本的“画质优先”开关
+        if (saved == null && prefs(context).getBoolean("dit_quality", false)) return SpeedMode.QUALITY
+        return SpeedMode.entries.firstOrNull { it.name == saved } ?: SpeedMode.BALANCED
+    }
 
-    fun setQuality(context: Context, on: Boolean) = prefs(context).edit().putBoolean("dit_quality", on).apply()
+    fun setMode(context: Context, mode: SpeedMode) = prefs(context).edit().putString("dit_mode", mode.name).apply()
+
+    /** 文本编码和解码用的 CPU 线程数，0 为自动。 */
+    fun threads(context: Context): Int = prefs(context).getInt("dit_threads", 0)
+
+    fun setThreads(context: Context, n: Int) = prefs(context).edit().putInt("dit_threads", n).apply()
 }
+
+enum class SpeedMode(val label: String) { BALANCED("均衡"), FAST("极速"), QUALITY("画质优先") }

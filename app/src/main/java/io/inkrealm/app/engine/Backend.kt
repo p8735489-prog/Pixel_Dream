@@ -44,13 +44,25 @@ class Backend(private val context: Context) {
     @Volatile var lowRamMode = "auto"
 
     /** DiT 的运行方式和 8s 系 INT8 开关：高级页写在 [RunPrefs]，这里每次启动时读。 */
-    private val runOn: RunOn get() = RunPrefs.runOn(context).let {
-        // 画质优先时改用 16 位；用户指定的 CPU 不动
-        if (RunPrefs.quality(context) && it != RunOn.CPU) RunOn.NPU else it
+    private val mode get() = RunPrefs.mode(context)
+
+    private val runOn: RunOn get() {
+        val chosen = RunPrefs.runOn(context)
+        return when {
+            chosen == RunOn.CPU -> chosen          // 用户指定的 CPU 不动
+            mode == SpeedMode.QUALITY -> RunOn.NPU // 16 位
+            mode == SpeedMode.FAST -> RunOn.AUTO   // 能用 INT8 的模型都用
+            else -> chosen
+        }
     }
+    private val threads: Int get() = RunPrefs.threads(context).takeIf { it > 0 } ?: if (mode == SpeedMode.FAST) 8 else 0
     private val int8Hmx: Boolean get() = RunPrefs.int8Hmx(context)
 
-    private val spectrum: Boolean get() = RunPrefs.spectrum(context) && !RunPrefs.quality(context)
+    private val spectrum: Boolean get() = when (mode) {
+        SpeedMode.FAST -> true
+        SpeedMode.QUALITY -> false
+        SpeedMode.BALANCED -> RunPrefs.spectrum(context)
+    }
     private val keepRunners: Boolean get() = RunPrefs.keepRunners(context, chip.arch)
 
     val ramBytes: Long get() = memory().totalMem
@@ -107,7 +119,7 @@ class Backend(private val context: Context) {
 
     // Klein 的显存预算随出图尺寸变化，换尺寸要重启引擎
     private fun launchKey(model: InstalledModel, width: Int, height: Int) =
-        "${model.id}|${runOn.name}|$int8Hmx|$spectrum|$keepRunners|${RunPrefs.mmap(context)}|${isHugeSize(width, height)}" + if (model.type == EngineType.KLEIN) "|${width}x$height" else ""
+        "${model.id}|${runOn.name}|$int8Hmx|$spectrum|$keepRunners|${RunPrefs.mmap(context)}|${isHugeSize(width, height)}|$threads" + if (model.type == EngineType.KLEIN) "|${width}x$height" else ""
 
     /** 确保引擎正以指定模型运行；模型没变就直接复用。 */
     suspend fun ensure(model: InstalledModel, width: Int = 1024, height: Int = 1024, onStatus: (String) -> Unit): Session = withContext(Dispatchers.IO) {
@@ -141,7 +153,7 @@ class Backend(private val context: Context) {
             }
             DitEngine.prepare(context, libDir!!, onStatus)
             onStatus(tr("正在加载 {0}…", model.label))
-            ditLaunch(spec, chip, mem.totalMem, mem.availMem, runOn, int8Hmx, width = width, height = height, budgetCap = budgetCap(model.id), spectrum = spectrum, keepRunners = keepRunners, mmap = RunPrefs.mmap(context))
+            ditLaunch(spec, chip, mem.totalMem, mem.availMem, runOn, int8Hmx, width = width, height = height, budgetCap = budgetCap(model.id), spectrum = spectrum, keepRunners = keepRunners, mmap = RunPrefs.mmap(context), threads = threads)
                 .also { launch -> DiagLog.add("DiT 启动 ${spec.family} " + launch.env.entries.joinToString(" ") { "${it.key}=${it.value}" } + " " + launch.args.joinToString(" ")) }
                 .also { launch -> launchedBudget = launch.env["DIT_MAX_VRAM"]?.toDoubleOrNull() }
         } else {

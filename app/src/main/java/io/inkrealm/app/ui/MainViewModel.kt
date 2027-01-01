@@ -131,6 +131,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // 开了“生成后卸载”就不预热；运行库缺失时也不预热，避免后台悄悄下载
         if (!warmStart || busy || unloadAfter || m.type == EngineType.WAN || m.id == H3Engine.MODEL_ID) return
         if (backend.runtimeMissingBytes() > 0L && m.type.needsNpu) return
+        if (m.type.isDit && !io.inkrealm.app.engine.DitEngine.ready(backend.runtimeDir())) return   // 引擎升级后等用户出图时再下载
         if (backend.ramBytes < 11_000_000_000L || !prefs.getBoolean("warm_ok_${m.id}", false)) return
         val previous = warmJob
         val (w, h) = size

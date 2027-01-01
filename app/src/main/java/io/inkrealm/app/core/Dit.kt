@@ -79,6 +79,7 @@ fun hmxEnv(spec: DitSpec, chip: Chip, runOn: RunOn, int8Hmx: Boolean = true, int
     chip.i8Hmx(int8Hmx) -> buildMap {
         put("GGML_HEXAGON_W8A8", "1")
         put("GGML_HEXAGON_HMX_I8ONLY", "1")
+        put("NM_CONV3D_I8", "0")   // 上游 1.6.500 引擎要求和 I8ONLY 一起设置
         // 没有 fp16 矩阵单元时 VAE 的卷积在 NPU 上会崩，解码默认放 CPU；FLUX.2 / MOSS 的解码器有 INT8 卷积可以留在 NPU
         if (spec.family !in INT8_DECODE_FAMILIES) put("NM_DIT_BACKEND", BACKEND_CPU_VAE)
     }
@@ -110,6 +111,7 @@ fun ditLaunch(
     spectrum: Boolean = false,
     keepRunners: Boolean = false,
     mmap: Boolean = false,
+    threads: Int = 0,
 ): DitLaunch {
     val old = chip.arch < 79
     val big = ramBytes >= 13 * GIB
@@ -183,6 +185,7 @@ fun ditLaunch(
             if (spectrum && spec.family in SPECTRUM_FAMILIES) put("NM_SPECTRUM", "4")
         }
         if (mmap) put("NM_DIT_MMAP", "1")
+        if (threads > 0) put("NM_DIT_THREADS", threads.toString())
         // 超大尺寸：VAE 分小块解码，压低解码时的内存峰值
         if (isHugeSize(width, height)) put("NM_VAE_TILE_LATENT", "16")
         if (old) lowArch()   // v79 以下一律不融合
