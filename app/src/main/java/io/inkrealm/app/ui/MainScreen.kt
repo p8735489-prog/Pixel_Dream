@@ -221,9 +221,14 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
         val sheetHeight = maxHeight * 0.86f
         val screenHeight = maxHeight
         // 有背景图时上下的雾淡一些，不然图片被盖住
-        val fog = if (theme.background != 0L) 0.35f else 0.85f
+        val fog = if (theme.background != 0L || !isGlass) 0.35f else 0.85f
+        val tint = MaterialTheme.colorScheme
         Box(Modifier.fillMaxSize().then(if (isGlass) Modifier.layerBackdrop(workbench) else Modifier)) {
         Box(Modifier.fillMaxSize().then(if (isGlass) Modifier.layerBackdrop(paper) else Modifier).background(paperColor)) {
+            // M3E 背景带一层淡淡的主题色渐变
+            if (theme.background == 0L && !isGlass) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                listOf(tint.primaryContainer.copy(alpha = 0.55f), tint.primaryContainer.copy(alpha = 0.08f), tint.tertiaryContainer.copy(alpha = 0.45f)),
+            )))
             if (theme.background != 0L) Wallpaper(theme.background) else if (!isGlass) HomeBackground(vm.busy)
         }
         Column(
@@ -238,7 +243,7 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
                 transitionSpec = { (fadeIn(tween(320)) + scaleIn(tween(320), initialScale = 0.92f)) togetherWith fadeOut(tween(160)) },
                 label = "agent",
             ) { chatting ->
-                if (chatting) CompositionLocalProvider(LocalGlassBackdrop provides paper.takeIf { isGlass }) { AgentScreen(agent, vm, Modifier.fillMaxSize()) }
+                if (chatting) CompositionLocalProvider(LocalGlassBackdrop provides paper.takeIf { isGlass }) { AgentScreen(agent, vm, { sheetName = Sheet.MODEL.name }, Modifier.fillMaxSize()) }
                 else Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.padding(horizontal = 12.dp)) { TopRow(vm, open, paper.takeIf { isGlass }, { menu = TopMenu.MODEL }) { menu = TopMenu.MORE } }
                 CompositionLocalProvider(LocalGlassBackdrop provides paper.takeIf { isGlass }) {
@@ -284,7 +289,7 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
             Box(Modifier.offset { IntOffset(0, drag.value.roundToInt()) }.then(if (isGlass) Modifier.layerBackdrop(sheetLayer) else Modifier)) {
             Surface(
                 // 面板上文字多：底色比普通玻璃浓一些，并加大模糊，保证看得清
-                Modifier.fillMaxWidth().height(sheetHeight).then(if (isGlass) Modifier.glass(workbench, theme.glass.copy(blur = maxOf(theme.glass.blur, 20f)), shape, (theme.glass.opacity + 0.3f).coerceAtMost(1f), edge = false, refract = false) else Modifier),
+                Modifier.fillMaxWidth().height(sheetHeight).then(if (isGlass) Modifier.glass(workbench, theme.glass.copy(blur = maxOf(theme.glass.blur, 20f)), shape, (theme.glass.opacity + if (last == Sheet.GALLERY) 0.05f else 0.3f).coerceAtMost(1f), edge = false, refract = false) else Modifier),
                 shape = shape,
                 color = if (isGlass) Color.Transparent else MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface,
@@ -392,6 +397,13 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
                             if (shownMenu == TopMenu.MODEL) {
                                 vm.models.forEach { item ->
                                     MenuRow(item.label, !vm.busy, selected = item.id == vm.model?.id) { menu = TopMenu.NONE; vm.select(item) }
+                                }
+                                val chats = agent.models.map { Triple(it.name, !agent.useApi && agent.local?.name == it.name) { agent.choose(it.name) } } +
+                                    agent.apis.map { Triple(it.model, agent.useApi && agent.api?.id == it.id) { agent.chooseApi(it.id) } }
+                                if (chats.isNotEmpty()) {
+                                    HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                                    Text(tr("对话模型"), Modifier.padding(horizontal = 20.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                    chats.forEach { (name, current, pick) -> MenuRow(name, selected = current) { menu = TopMenu.NONE; pick(); agent.show(true) } }
                                 }
                                 MenuRow(tr("前往商店")) { menu = TopMenu.NONE; open(Sheet.STORE) }
                             } else {

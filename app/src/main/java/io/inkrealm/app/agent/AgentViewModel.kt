@@ -21,7 +21,10 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-data class ChatLine(val user: Boolean, val text: String, val image: Bitmap? = null, val key: String = java.util.UUID.randomUUID().toString())
+data class ChatLine(val user: Boolean, val text: String, val image: Bitmap? = null, val key: String = java.util.UUID.randomUUID().toString(), val steps: List<Step> = emptyList())
+
+/** 对话时间线里的一步：思考或工具调用。output 为空表示还在执行。 */
+data class Step(val thought: Boolean, val name: String, val input: String, val output: String?, val millis: Long)
 
 data class ApiProfile(val id: String, val base: String, val key: String, val model: String, val vision: Boolean)
 
@@ -37,6 +40,8 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
     val api get() = apis.firstOrNull { it.id == apiId } ?: apis.firstOrNull()
     var source by mutableStateOf(SearchSource.entries.firstOrNull { it.name == prefs.getString("source", null) } ?: SearchSource.BING)
     var searchKey by mutableStateOf(prefs.getString("searchKey", "").orEmpty())
+    var think by mutableStateOf(prefs.getBoolean("think", true))
+    private var trace: String? = null
     var npu by mutableStateOf(prefs.getBoolean("npu", true))
     var webSearch by mutableStateOf(prefs.getBoolean("web", false))
     var models by mutableStateOf(LlmModels.installed(app.filesDir)); private set
@@ -93,7 +98,7 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
 
     fun save() {
         prefs.edit().putBoolean("active", active).putBoolean("useApi", useApi).putString("apiId", apiId)
-            .putString("source", source.name).putString("searchKey", searchKey.trim()).putBoolean("npu", npu).putBoolean("web", webSearch).putString("model", selected).apply()
+            .putString("source", source.name).putString("searchKey", searchKey.trim()).putBoolean("npu", npu).putBoolean("think", think).putBoolean("web", webSearch).putString("model", selected).apply()
     }
 
     private fun refresh() { models = LlmModels.installed(getApplication<Application>().filesDir) }
@@ -215,6 +220,7 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
             .put(JSONObject().put("type", "text").put("text", text.ifBlank { "请根据这张图片反推绘画提示词，用英文逗号分隔的标签。" }))
             .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", dataUrl(image))))
         val mark = history.size
+        trace = null
         history += JSONObject().put("role", "user").put("content", content)
         working = tr("思考中")
         job = viewModelScope.launch {
@@ -247,10 +253,15 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.IO) { vm.releaseEngine(); server.ensure(local!!, npu && !vm.busy) }
             }
             working = tr("思考中")
+            val started = System.currentTimeMillis()
             val message = request(endpoint)
             history += message
-            val reply = message.optString("content").takeIf { it != "null" }.orEmpty()
-                .replace(Regex("(?s)<think>.*?</think>"), "").trim()
+            val content = message.optString("content").takeIf { it != "null" }.orEmpty()
+            val tags = Regex("(?s)<think>(.*?)</think>")
+            val reasoning = listOf("reasoning_content", "reasoning").map { message.optString(it) }.firstOrNull { it.isNotBlank() && it != "null" }
+                ?: tags.findAll(content).joinToString("\n") { it.groupValues[1] }
+            if (reasoning.isNotBlank()) step(Step(true, "", "", reasoning.trim(), System.currentTimeMillis() - started))
+            val reply = content.replace(tags, "").trim()
             if (reply.isNotEmpty()) lines += ChatLine(false, reply)
             val calls = message.optJSONArray("tool_calls")
             if (calls == null || calls.length() == 0) return
@@ -259,9 +270,13 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
             for (i in 0 until calls.length()) {
                 val call = calls.getJSONObject(i)
                 val function = call.getJSONObject("function")
-                val result = runCatching {
-                    run(function.getString("name"), JSONObject(function.optString("arguments").ifBlank { "{}" }), vm)
-                }.getOrElse { if (it is CancellationException) throw it else "调用失败：${it.message}" }
+                val name = function.getString("name")
+                val input = function.optString("arguments")
+                val index = step(Step(false, name, input, null, 0))
+                val begin = System.currentTimeMillis()
+                val result = runCatching { run(name, JSONObject(input.ifBlank { "{}" }), vm) }
+                    .getOrElse { if (it is CancellationException) throw it else "调用失败：${it.message}" }
+                finish(index, result, System.currentTimeMillis() - begin)
                 history += JSONObject().put("role", "tool").put("tool_call_id", call.optString("id")).put("content", result)
                 if (function.getString("name") == "generate_image" && vm.busy) drawing = true
             }
@@ -273,6 +288,25 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
                 return
             }
         }
+    }
+
+    /** 在本轮的时间线卡片里追加一步，返回序号。 */
+    private fun step(step: Step): Int {
+        val at = lines.indexOfFirst { it.key == trace }
+        if (at < 0) {
+            val line = ChatLine(false, "", steps = listOf(step))
+            trace = line.key
+            lines += line
+            return 0
+        }
+        lines[at] = lines[at].copy(steps = lines[at].steps + step)
+        return lines[at].steps.lastIndex
+    }
+
+    private fun finish(index: Int, output: String, millis: Long) {
+        val at = lines.indexOfFirst { it.key == trace }
+        if (at < 0) return
+        lines[at] = lines[at].copy(steps = lines[at].steps.mapIndexed { i, s -> if (i == index) s.copy(output = output, millis = millis) else s })
     }
 
     private suspend fun request(endpoint: LlmServer.Endpoint): JSONObject = withContext(Dispatchers.IO) {
@@ -291,6 +325,16 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
         }
         val body = JSONObject().put("messages", messages).put("tools", tools()).put("stream", false)
         if (useApi) body.put("model", api!!.model)
+        if (!useApi) body.put("chat_template_kwargs", JSONObject().put("enable_thinking", think))
+        else if (!think) body.put("thinking", JSONObject().put("type", "disabled"))
+        var (code, text) = post(endpoint, body)
+        // 有的接口不认识思考开关，去掉后重试
+        if (code == 400 && body.has("thinking")) post(endpoint, body.apply { remove("thinking") }).let { code = it.first; text = it.second }
+        if (code !in 200..299) throw IOException(tr("服务器返回错误 {0}", code) + " " + text.take(300))
+        JSONObject(text).getJSONArray("choices").getJSONObject(0).getJSONObject("message")
+    }
+
+    private suspend fun post(endpoint: LlmServer.Endpoint, body: JSONObject): Pair<Int, String> = withContext(Dispatchers.IO) {
         val c = URL(endpoint.base + "/chat/completions").openConnection() as HttpURLConnection
         val watcher = launch { try { awaitCancellation() } finally { c.disconnect() } }
         try {
@@ -301,10 +345,8 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
             c.setRequestProperty("Content-Type", "application/json")
             if (endpoint.key.isNotEmpty()) c.setRequestProperty("Authorization", "Bearer ${endpoint.key}")
             c.outputStream.use { it.write(body.toString().toByteArray()) }
-            if (c.responseCode !in 200..299) {
-                throw IOException(tr("服务器返回错误 {0}", c.responseCode) + " " + c.errorStream?.bufferedReader()?.readText().orEmpty().take(300))
-            }
-            JSONObject(c.inputStream.bufferedReader().use { it.readText() }).getJSONArray("choices").getJSONObject(0).getJSONObject("message")
+            val code = c.responseCode
+            code to (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
         } finally {
             watcher.cancel()
         }

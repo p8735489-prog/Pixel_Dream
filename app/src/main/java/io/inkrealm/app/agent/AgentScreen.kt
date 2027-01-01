@@ -31,6 +31,19 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
 import io.inkrealm.app.i18n.tr
 import io.inkrealm.app.ui.*
 import io.inkrealm.app.ui.liquid.GlassParams
@@ -48,36 +61,47 @@ private fun Pane(modifier: Modifier, shape: Shape, color: Color, content: @Compo
     } else Surface(modifier, shape = shape, color = color, content = content)
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun AgentScreen(agent: AgentViewModel, vm: MainViewModel, modifier: Modifier = Modifier) {
+fun AgentScreen(agent: AgentViewModel, vm: MainViewModel, onModels: () -> Unit, modifier: Modifier = Modifier) {
     var settings by remember { mutableStateOf(false) }
     var records by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
     val list = rememberLazyListState()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let(agent::attach) }
     val c = MaterialTheme.colorScheme
-    LaunchedEffect(agent.lines.size) { if (agent.lines.isNotEmpty()) list.animateScrollToItem(agent.lines.lastIndex) }
+    val glassy = uiStyle() == UiStyle.GLASS
+    LaunchedEffect(agent.lines.size, agent.lines.lastOrNull()?.steps?.size) { if (agent.lines.isNotEmpty()) list.animateScrollToItem(agent.lines.lastIndex) }
 
     Column(modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Pane(Modifier.fillMaxWidth(), CircleShape, c.surfaceContainerHigh) {
-            Row(Modifier.padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalIconButton(onClick = { agent.show(false) }) { Icon(Icons.Outlined.Brush, tr("返回绘画")) }
-                Text(agent.title, Modifier.weight(1f).padding(horizontal = 8.dp), maxLines = 1, style = MaterialTheme.typography.titleMedium)
-                IconButton(onClick = { records = true }) { Icon(Icons.Outlined.History, tr("对话记录")) }
-                IconButton(onClick = agent::newChat) { Icon(Icons.Outlined.Add, tr("新对话")) }
-                IconButton(onClick = { settings = true }) { Icon(Icons.Outlined.Tune, tr("设置")) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Pane(Modifier.weight(1f, fill = false), CircleShape, c.surfaceContainerHigh) {
+                Row(Modifier.clickable(onClick = onModels).padding(start = 6.dp, end = 16.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Avatar(agent.title, 36.dp)
+                    Text(agent.title, Modifier.padding(start = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Pane(Modifier, CircleShape, c.surfaceContainerHigh) {
+                Row {
+                    IconButton(onClick = { agent.show(false) }) { Icon(Icons.Outlined.Brush, tr("返回绘画")) }
+                    IconButton(onClick = { records = true }) { Icon(Icons.Outlined.History, tr("对话记录")) }
+                    IconButton(onClick = agent::newChat) { Icon(Icons.Outlined.Add, tr("新对话")) }
+                    IconButton(onClick = { settings = true }) { Icon(Icons.Outlined.Tune, tr("设置")) }
+                }
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(
-                Modifier.fillMaxSize(), state = list, verticalArrangement = Arrangement.spacedBy(10.dp),
+                Modifier.fillMaxSize().fadeEdges(), state = list, verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(vertical = 20.dp),
             ) {
-                items(agent.lines, key = { it.key }) { line -> Bubble(line, agent) }
+                items(agent.lines, key = { it.key }) { line -> Box(Modifier.animateItem()) { Bubble(line, agent) } }
             }
-            // 顶部和底部的渐变，深色模式下自动是深色
-            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(24.dp).background(Brush.verticalGradient(listOf(c.surface.copy(alpha = 0.9f), c.surface.copy(alpha = 0f)))))
-            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp).background(Brush.verticalGradient(listOf(c.surface.copy(alpha = 0f), c.surface.copy(alpha = 0.9f)))))
+            if (agent.lines.isEmpty()) Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Avatar(agent.title, 72.dp)
+                Text(tr("想画点什么？"), style = MaterialTheme.typography.headlineSmall)
+            }
         }
         AnimatedVisibility(vm.busy) {
             Pane(Modifier.fillMaxWidth(), MaterialTheme.shapes.large, c.tertiaryContainer) {
@@ -90,29 +114,36 @@ fun AgentScreen(agent: AgentViewModel, vm: MainViewModel, modifier: Modifier = M
                 }
             }
         }
-        agent.working?.let {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                Text(it, Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.labelMedium)
-                AppTextButton(onClick = agent::stop) { Text(tr("停止对话")) }
-            }
-        }
         agent.error?.let { Text(it, color = c.error, style = MaterialTheme.typography.bodySmall, maxLines = 5) }
-        agent.attachment?.let {
-            Image(it.asImageBitmap(), tr("当前图片"), Modifier.size(72.dp).clip(RoundedCornerShape(16.dp)).clickable { agent.attachment = null }, contentScale = ContentScale.Crop)
-        }
-        Pane(Modifier.fillMaxWidth(), RoundedCornerShape(32.dp), c.surfaceContainerHigh) {
-            Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (agent.vision) IconButton(onClick = { pick.launch("image/*") }) { Icon(Icons.Outlined.Image, tr("添加图片")) }
+        Pane(Modifier.fillMaxWidth().animateContentSize(), RoundedCornerShape(28.dp), c.surfaceContainerHigh) {
+            Column(Modifier.padding(8.dp)) {
+                AnimatedVisibility(agent.working != null) {
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (glassy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else LoadingIndicator(Modifier.size(28.dp))
+                        Text(agent.working.orEmpty(), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                agent.attachment?.let {
+                    Image(it.asImageBitmap(), tr("当前图片"), Modifier.padding(8.dp).size(72.dp).clip(RoundedCornerShape(16.dp)).clickable { agent.attachment = null }, contentScale = ContentScale.Crop)
+                }
                 TextField(
-                    input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("描述画面")) }, maxLines = 4,
+                    input, { input = it }, Modifier.fillMaxWidth(), placeholder = { Text(tr("输入消息与 AI 聊天")) }, maxLines = 5,
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
                         focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
                     ),
                 )
-                FilledIconButton(onClick = { agent.send(input, vm); input = "" }, enabled = agent.working == null) {
-                    Icon(Icons.AutoMirrored.Outlined.Send, tr("发送"))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onModels) { Avatar(agent.title, 30.dp) }
+                    Toggle(agent.think, Icons.Outlined.Lightbulb, tr("深度思考")) { agent.think = !agent.think; agent.save() }
+                    Toggle(agent.webSearch, Icons.Outlined.Language, tr("联网搜索")) { agent.webSearch = !agent.webSearch; agent.save() }
+                    Spacer(Modifier.weight(1f))
+                    if (agent.vision) IconButton(onClick = { pick.launch("image/*") }) { Icon(Icons.Outlined.Add, tr("添加图片")) }
+                    FilledIconButton(onClick = { if (agent.working != null) agent.stop() else { agent.send(input, vm); input = "" } }) {
+                        AnimatedContent(agent.working != null, label = "send") { busy ->
+                            Icon(if (busy) Icons.Outlined.Stop else Icons.Outlined.ArrowUpward, if (busy) tr("停止对话") else tr("发送"))
+                        }
+                    }
                 }
             }
         }
@@ -121,13 +152,38 @@ fun AgentScreen(agent: AgentViewModel, vm: MainViewModel, modifier: Modifier = M
     if (records) Records(agent) { records = false }
 }
 
+/** 内容滚到上下边缘时渐隐，和任何背景都能接上。 */
+private fun Modifier.fadeEdges(): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent()
+    val edge = (24.dp.toPx() / size.height).coerceIn(0f, 0.4f)
+    drawRect(Brush.verticalGradient(0f to Color.Transparent, edge to Color.Black, 1f - edge to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+}
+
+/** 模型头像：M3E 用表现力形状，液态玻璃用圆形。 */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Avatar(name: String, size: Dp) {
+    val shape = if (uiStyle() == UiStyle.GLASS) CircleShape else MaterialShapes.Cookie9Sided.toShape()
+    Box(Modifier.size(size).clip(shape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
+        Text(name.firstOrNull()?.uppercase() ?: "P", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.45f).sp)
+    }
+}
+
+@Composable
+private fun Toggle(on: Boolean, icon: ImageVector, label: String, click: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    IconButton(onClick = click, colors = IconButtonDefaults.iconButtonColors(containerColor = if (on) c.secondaryContainer else Color.Transparent, contentColor = if (on) c.primary else c.onSurfaceVariant)) {
+        Icon(icon, label)
+    }
+}
+
 @Composable
 private fun Bubble(line: ChatLine, agent: AgentViewModel) {
     val c = MaterialTheme.colorScheme
+    if (line.steps.isNotEmpty()) { Timeline(line.steps); return }
     Box(Modifier.fillMaxWidth(), contentAlignment = if (line.user) Alignment.CenterEnd else Alignment.CenterStart) {
-        val shape = RoundedCornerShape(24.dp, 24.dp, if (line.user) 6.dp else 24.dp, if (line.user) 24.dp else 6.dp)
-        Pane(Modifier.widthIn(max = 300.dp).animateContentSize(), shape, if (line.user) c.primaryContainer else c.surfaceContainerHigh) {
-            Column(Modifier.padding(if (line.image != null) 8.dp else 14.dp)) {
+        val content: @Composable () -> Unit = {
+            Column(Modifier.padding(if (line.image != null) 0.dp else if (line.user) 14.dp else 4.dp)) {
                 line.image?.let { image ->
                     // 按图片比例排版，圆角才能落在图片本身上；点按可交给对话模型反推
                     Image(
@@ -137,7 +193,77 @@ private fun Bubble(line: ChatLine, agent: AgentViewModel) {
                         contentScale = ContentScale.Crop,
                     )
                 }
-                if (line.text.isNotEmpty()) SelectionContainer { Text(line.text, Modifier.padding(if (line.image != null) 6.dp else 0.dp)) }
+                if (line.text.isNotEmpty()) SelectionContainer {
+                    if (line.user) Text(line.text, Modifier.padding(if (line.image != null) 8.dp else 0.dp))
+                    else Markdown(line.text, Modifier.padding(if (line.image != null) 6.dp else 0.dp))
+                }
+            }
+        }
+        if (line.user) Pane(Modifier.widthIn(max = 300.dp), RoundedCornerShape(24.dp, 24.dp, 6.dp, 24.dp), c.primaryContainer, content)
+        else Box(if (line.image != null) Modifier.widthIn(max = 300.dp) else Modifier.fillMaxWidth()) { content() }
+    }
+}
+
+/** 思考与工具调用的时间线卡片。步骤多时只露出最后两步。 */
+@Composable
+private fun Timeline(steps: List<Step>) {
+    var all by remember { mutableStateOf(false) }
+    val c = MaterialTheme.colorScheme
+    Pane(Modifier.fillMaxWidth().animateContentSize(), RoundedCornerShape(24.dp), c.surfaceContainer) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+            if (steps.size > 2) Row(Modifier.fillMaxWidth().clickable { all = !all }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (all) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, null, Modifier.size(20.dp), tint = c.primary)
+                Text(if (all) tr("收起") else tr("再显示 {0} 步", steps.size - 2), Modifier.padding(start = 12.dp), color = c.primary, style = MaterialTheme.typography.labelLarge)
+            }
+            val from = if (all) 0 else (steps.size - 2).coerceAtLeast(0)
+            for (i in from until steps.size) key(i) { StepRow(steps[i], last = i == steps.lastIndex) }
+        }
+    }
+}
+
+@Composable
+private fun StepRow(step: Step, last: Boolean) {
+    // 最后一个工具步骤默认展开，思考默认收起
+    var chosen by remember { mutableStateOf<Boolean?>(null) }
+    val open = chosen ?: (last && !step.thought)
+    val c = MaterialTheme.colorScheme
+    val turn by animateFloatAsState(if (open) 90f else 0f, label = "chevron")
+    val icon = when {
+        step.thought -> Icons.Outlined.Lightbulb
+        step.name == "generate_image" -> Icons.Outlined.Brush
+        step.name == "web_search" -> Icons.Outlined.Language
+        step.name == "search_images" || step.name == "view_image" -> Icons.Outlined.Image
+        else -> Icons.Outlined.Terminal
+    }
+    val title = if (step.thought) tr("思考了 {0} 秒", "%.1f".format(step.millis / 1000f)) else when (step.name) {
+        "list_models" -> tr("查看绘画模型")
+        "select_model" -> tr("切换绘画模型")
+        "list_loras" -> tr("查看 LoRA")
+        "set_lora" -> tr("设置 LoRA")
+        "generate_image" -> tr("开始绘画")
+        "web_search" -> tr("联网搜索")
+        "search_images" -> tr("搜索图片")
+        "view_image" -> tr("查看图片")
+        else -> step.name
+    }
+    Column {
+        Row(Modifier.fillMaxWidth().clickable { chosen = !open }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(20.dp), tint = c.onSurfaceVariant)
+            Text(title, Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            if (step.output == null) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+            else if (!step.thought) Text("%.1fs".format(step.millis / 1000f), style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+            Icon(Icons.Outlined.ChevronRight, null, Modifier.padding(start = 6.dp).size(18.dp).rotate(turn), tint = c.onSurfaceVariant)
+        }
+        AnimatedVisibility(open) {
+            SelectionContainer {
+                Column(Modifier.padding(start = 32.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (step.input.isNotBlank() && step.input != "{}") Text(step.input, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    step.output?.let {
+                        Surface(color = c.surfaceContainerLowest.copy(alpha = 0.6f), shape = RoundedCornerShape(12.dp)) {
+                            Text(it.take(1500), Modifier.fillMaxWidth().padding(10.dp), style = MaterialTheme.typography.bodySmall, maxLines = 12, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
             }
         }
     }

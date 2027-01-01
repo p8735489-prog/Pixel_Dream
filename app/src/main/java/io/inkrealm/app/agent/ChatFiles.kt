@@ -29,6 +29,9 @@ class ChatFiles(private val root: File) {
                 if (!file.isFile) file.outputStream().use { image.compress(Bitmap.CompressFormat.JPEG, 92, it) }
                 o.put("image", file.name)
             }
+            if (line.steps.isNotEmpty()) o.put("steps", JSONArray(line.steps.map {
+                JSONObject().put("thought", it.thought).put("name", it.name).put("input", it.input).put("output", it.output ?: "已取消").put("millis", it.millis)
+            }))
             saved.put(o)
         }
         val json = JSONObject().put("title", lines.firstOrNull { it.user && it.text.isNotBlank() }?.text?.take(30).orEmpty())
@@ -46,7 +49,10 @@ class ChatFiles(private val root: File) {
         return (0 until lines.length()).map { i ->
             val o = lines.getJSONObject(i)
             val image = o.optString("image").takeIf { it.isNotEmpty() }?.let { BitmapFactory.decodeFile(File(dir, it).path) }
-            ChatLine(o.getBoolean("user"), o.getString("text"), image, o.optString("key").ifEmpty { UUID.randomUUID().toString() })
+            val steps = o.optJSONArray("steps")?.let { a ->
+                (0 until a.length()).map { a.getJSONObject(it) }.map { Step(it.getBoolean("thought"), it.getString("name"), it.getString("input"), it.getString("output"), it.getLong("millis")) }
+            }.orEmpty()
+            ChatLine(o.getBoolean("user"), o.getString("text"), image, o.optString("key").ifEmpty { UUID.randomUUID().toString() }, steps)
         } to (0 until history.length()).map { history.getJSONObject(it) }
     }
 
