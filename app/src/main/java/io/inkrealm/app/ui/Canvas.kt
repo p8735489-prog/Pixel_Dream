@@ -133,12 +133,13 @@ fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
 private val greetings = listOf("早上好", "中午好", "下午好", "晚上好")
 private val prompts = listOf("今天画点什么", "今天要怎么做", "想看见什么画面", "描述你心中的画面", "从一个词开始", "让灵感落下第一个像素")
 
-/** 和应用图标一致的像素相册，坐标是 16×16 的格子。每行：起点 x、y、宽、高。 */
-private val FRAME = listOf(intArrayOf(2, 2, 12, 1), intArrayOf(1, 3, 14, 10), intArrayOf(2, 13, 12, 1))
+/** 和应用图标一致的像素相册，坐标是 16×16 的格子。每行：起点 x、y、宽、高。山和太阳都画在边框里面。 */
+private val FRAME = listOf(intArrayOf(2, 2, 12, 1), intArrayOf(1, 3, 1, 10), intArrayOf(14, 3, 1, 10), intArrayOf(2, 13, 12, 1))
+private val PAPER = listOf(intArrayOf(2, 3, 12, 10))
 private val SUN = listOf(intArrayOf(4, 4, 2, 1), intArrayOf(3, 5, 4, 2), intArrayOf(4, 7, 2, 1))
 private val HILL = listOf(
-    intArrayOf(12, 7, 1, 1), intArrayOf(11, 8, 3, 1), intArrayOf(5, 9, 1, 1), intArrayOf(10, 9, 5, 1),
-    intArrayOf(4, 10, 3, 1), intArrayOf(9, 10, 6, 1), intArrayOf(2, 11, 13, 2),
+    intArrayOf(11, 7, 1, 1), intArrayOf(10, 8, 3, 1), intArrayOf(5, 9, 1, 1), intArrayOf(9, 9, 5, 1),
+    intArrayOf(4, 10, 3, 1), intArrayOf(8, 10, 6, 1), intArrayOf(2, 11, 12, 2),
 )
 
 private fun DrawScope.pixels(rects: List<IntArray>, color: Color) {
@@ -179,9 +180,10 @@ private fun EmptyCanvas(art: androidx.compose.ui.unit.Dp) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         androidx.compose.foundation.Canvas(Modifier.size(art)) {
             if (!glass) {
-                pixels(FRAME, c.primaryContainer)
+                pixels(PAPER, c.primaryContainer)
                 pixels(SUN, c.tertiary)
-                pixels(HILL, c.primary)
+                pixels(HILL, c.primary.copy(alpha = 0.65f))
+                pixels(FRAME, c.primary)
             } else {
                 val cell = size.width / SCENE
                 for (y in 0 until SCENE) for (x in 0 until SCENE) {
