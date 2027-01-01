@@ -339,6 +339,7 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
                             }
                         }
                     }
+                    }
                 }
             }
             }
