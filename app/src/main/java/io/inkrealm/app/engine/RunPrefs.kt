@@ -44,4 +44,8 @@ object RunPrefs {
     fun setInt8Hmx(context: Context, on: Boolean) {
         prefs(context).edit().putBoolean(KEY_INT8_HMX, on).apply()
     }
+
+    fun mmap(context: Context): Boolean = prefs(context).getBoolean("dit_mmap", false)
+
+    fun setMmap(context: Context, on: Boolean) = prefs(context).edit().putBoolean("dit_mmap", on).apply()
 }

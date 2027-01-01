@@ -11,6 +11,7 @@ import io.inkrealm.app.core.DitCatalog
 import io.inkrealm.app.core.DitImport
 import io.inkrealm.app.core.DitSpec
 import io.inkrealm.app.core.ditLaunch
+import io.inkrealm.app.core.isHugeSize
 import io.inkrealm.app.core.QnnFiles
 import io.inkrealm.app.core.RunOn
 import io.inkrealm.app.core.launchCommand
@@ -103,7 +104,7 @@ class Backend(private val context: Context) {
 
     // Klein 的显存预算随出图尺寸变化，换尺寸要重启引擎
     private fun launchKey(model: InstalledModel, width: Int, height: Int) =
-        "${model.id}|${runOn.name}|$int8Hmx|$spectrum|$keepRunners" + if (model.type == EngineType.KLEIN) "|${width}x$height" else ""
+        "${model.id}|${runOn.name}|$int8Hmx|$spectrum|$keepRunners|${RunPrefs.mmap(context)}|${isHugeSize(width, height)}" + if (model.type == EngineType.KLEIN) "|${width}x$height" else ""
 
     /** 确保引擎正以指定模型运行；模型没变就直接复用。 */
     suspend fun ensure(model: InstalledModel, width: Int = 1024, height: Int = 1024, onStatus: (String) -> Unit): Session = withContext(Dispatchers.IO) {
@@ -137,7 +138,7 @@ class Backend(private val context: Context) {
             }
             DitEngine.prepare(context, libDir!!, onStatus)
             onStatus(tr("正在加载 {0}…", model.label))
-            ditLaunch(spec, chip, mem.totalMem, mem.availMem, runOn, int8Hmx, width = width, height = height, budgetCap = budgetCap(model.id), spectrum = spectrum, keepRunners = keepRunners)
+            ditLaunch(spec, chip, mem.totalMem, mem.availMem, runOn, int8Hmx, width = width, height = height, budgetCap = budgetCap(model.id), spectrum = spectrum, keepRunners = keepRunners, mmap = RunPrefs.mmap(context))
                 .also { launch -> DiagLog.add("DiT 启动 ${spec.family} " + launch.env.entries.joinToString(" ") { "${it.key}=${it.value}" } + " " + launch.args.joinToString(" ")) }
                 .also { launch -> launchedBudget = launch.env["DIT_MAX_VRAM"]?.toDoubleOrNull() }
         } else {

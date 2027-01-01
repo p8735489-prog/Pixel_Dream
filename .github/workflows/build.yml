@@ -104,7 +104,7 @@ jobs:
           path: |
             app/src/main/jniLibs
             app/src/main/assets/ditlibs
-          key: engine-v3-${{ env.NIGHTMARE_COMMIT }}
+          key: engine-v3-${{ env.NIGHTMARE_COMMIT }}-${{ hashFiles('patches/**') }}
 
       - name: 编译引擎
         if: steps.engine.outputs.cache-hit != 'true'
@@ -117,6 +117,7 @@ jobs:
           git init -q upstream
           git -C upstream fetch -q --depth 1 https://github.com/AbrahamPaulJ/nightmare-mobile.git "$NIGHTMARE_COMMIT"
           git -C upstream checkout -q FETCH_HEAD
+          python3 patches/mmap.py upstream
           bash upstream/backend/build.sh --no-stage
           mkdir -p app/src/main/jniLibs/arm64-v8a
           cp upstream/backend/build/android/bin/arm64-v8a/libstable_diffusion_core.so app/src/main/jniLibs/arm64-v8a/

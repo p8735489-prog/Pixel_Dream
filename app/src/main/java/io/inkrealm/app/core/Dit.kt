@@ -109,6 +109,7 @@ fun ditLaunch(
     budgetCap: Double? = null,
     spectrum: Boolean = false,
     keepRunners: Boolean = false,
+    mmap: Boolean = false,
 ): DitLaunch {
     val old = chip.arch < 79
     val big = ramBytes >= 13 * GIB
@@ -181,9 +182,15 @@ fun ditLaunch(
             if (keepRunners && spec.family == "anima_dit" && ramBytes >= KEEP_RUNNERS_RAM) put("NM_KEEP_RUNNERS", "1")
             if (spectrum && spec.family in SPECTRUM_FAMILIES) put("NM_SPECTRUM", "4")
         }
+        if (mmap) put("NM_DIT_MMAP", "1")
+        // 超大尺寸：VAE 分小块解码，压低解码时的内存峰值
+        if (isHugeSize(width, height)) put("NM_VAE_TILE_LATENT", "16")
         if (old) lowArch()   // v79 以下一律不融合
         // 用户选了 CPU：整个 DiT 在 CPU，放在 FLUX.1 的后端设置之后，所以覆盖它
         if (runOn == RunOn.CPU) put("NM_DIT_BACKEND", BACKEND_CPU_ALL)
     }
     return DitLaunch(args, env)
 }
+
+/** 2048×1536 及以上。 */
+fun isHugeSize(width: Int, height: Int): Boolean = width.toLong() * height >= 2048L * 1536
