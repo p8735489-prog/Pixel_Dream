@@ -94,7 +94,7 @@ fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
             Surface(
                 Modifier.align(Alignment.BottomCenter).padding(12.dp).enterRise()
                     .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())
-                    .then(if (backdrop != null) Modifier.glass(backdrop, params, shape, 0.5f) else Modifier),
+                    .then(if (backdrop != null) Modifier.glass(backdrop, params, shape, 0.3f) else Modifier),
                 shape = shape,
                 color = if (backdrop != null) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
                 contentColor = MaterialTheme.colorScheme.onSurface,

@@ -127,6 +127,7 @@ private fun CreatePanel(vm: MainViewModel) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LocalBarPadding.current).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        RunOnSection(vm)
         SettingsPanel(vm)
         ToolsPanel(vm)
     }

@@ -39,7 +39,7 @@ import io.inkrealm.app.engine.RunPrefs
 import io.inkrealm.app.engine.SpeedMode
 import kotlin.math.roundToInt
 
-const val APP_VERSION = "0.52.0"
+const val APP_VERSION = "0.53.0"
 
 /** 高级设置：内存、预览、保存、运行库、存储、日志。 */
 @Composable
@@ -62,7 +62,6 @@ fun AdvancedPanel(vm: MainViewModel) {
                 }
             }
         }
-        RunOnSection(vm)
         AdvSection(tr("生成")) {
             SwitchRow(tr("实时预览"), tr("生成过程中显示中间结果，速度略有下降"), vm.livePreview) { vm.livePreview = it }
             if (vm.livePreview) {
@@ -234,7 +233,7 @@ private fun SwitchRow(title: String, hint: String, value: Boolean, onChange: (Bo
 
 /** DiT 模型的运行方式：自动 / NPU 16 位 / NPU INT8 / CPU；8s Gen 3 / 4 另有 INT8 矩阵单元开关。改动在下次生成时重启引擎生效。 */
 @Composable
-private fun RunOnSection(vm: MainViewModel) {
+internal fun RunOnSection(vm: MainViewModel) {
     val context = LocalContext.current
     var runOn by remember { mutableStateOf(RunPrefs.runOn(context)) }
     var int8Hmx by remember { mutableStateOf(RunPrefs.int8Hmx(context)) }

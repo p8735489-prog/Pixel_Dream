@@ -90,6 +90,21 @@ fun AppearancePanel() {
             }
         }
         val context0 = LocalContext.current
+        Group(tr("自定义背景图"), if (state.background != 0L) tr("已启用") else tr("无")) {
+            var failed by remember { mutableStateOf(false) }
+            val scope0 = rememberCoroutineScope()
+            val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+                if (uri != null) scope0.launch {
+                    failed = !withContext(Dispatchers.IO) { importBackground(context0, uri) }
+                    if (!failed) controller.update { it.copy(background = System.currentTimeMillis()) }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppTonalButton(onClick = { pick.launch("image/*") }) { Text(tr("从相册选择")) }
+                if (state.background != 0L) AppTextButton(onClick = { controller.update { it.copy(background = 0L) } }) { Text(tr("移除背景")) }
+            }
+            if (failed) Text(tr("图片读取失败"), color = MaterialTheme.colorScheme.error)
+        }
         Group(tr("语言"), languageName(I18n.lang)) {
             Chips(Lang.entries, I18n.lang, { languageName(it) }) { I18n.choose(context0, it) }
         }
