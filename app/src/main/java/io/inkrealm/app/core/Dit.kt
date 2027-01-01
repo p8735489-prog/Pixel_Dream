@@ -53,6 +53,24 @@ fun DitSpec.buildFor(chip: Chip, ramBytes: Long): DitBuild? =
         arch && ramOk
     }
 
+/** 本机跑不了时的原因（中文原文和参数，界面再翻译）；null 表示能跑。判断顺序与 [buildFor] 一致。 */
+fun DitSpec.unusableReason(chip: Chip, ramBytes: Long): Pair<String, String>? {
+    if (buildFor(chip, ramBytes) != null) return null
+    val minArch = builds.minOf { it.minArch }
+    val minRam = builds.minOf { it.minRamBytes }
+    return when {
+        !chip.qualcomm -> "需要高通骁龙芯片" to ""
+        !Chips.isKnown(chip) || chip.soc in DIT_UNSUPPORTED_SOCS || chipBlocked(chip) -> "该芯片不支持此模型：{0}" to chip.soc
+        chip.arch < minArch -> "需要 Hexagon v{0} 或更新" to minArch.toString()
+        ramBytes < minRam -> "运行内存不足，需要约 {0} GB" to ((minRam shr 30) + 2).toString()
+        else -> "该芯片不支持此模型：{0}" to chip.soc
+    }
+}
+
+/** MiniMax H3 有两个版本，列表里只显示适合本机架构的那个。 */
+fun hiddenForArch(id: String, arch: Int): Boolean =
+    if (arch >= 79) id == "minimax_h3_fast" else id == "minimax_h3_image"
+
 data class DitLaunch(val args: List<String>, val env: Map<String, String>)
 
 /** 这次启动是否用 INT8 乘法（GGML_HEXAGON_W8A8）：用户选了 INT8，或「自动」且这个家族验收过。 */

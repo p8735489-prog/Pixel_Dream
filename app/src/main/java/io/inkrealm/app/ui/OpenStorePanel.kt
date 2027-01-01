@@ -1,6 +1,8 @@
 package io.inkrealm.app.ui
 
 import io.inkrealm.app.core.buildFor
+import io.inkrealm.app.core.hiddenForArch
+import io.inkrealm.app.core.unusableReason
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
@@ -248,6 +250,7 @@ fun OpenStorePanel(vm: MainViewModel) {
         state.message?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
         if (repo == null) {
             val official = if (state.lora) emptyList() else OpenStore.officialMatches(state.query).mapNotNull(DitCatalog::byId)
+                .filterNot { hiddenForArch(it.id, vm.chip.arch) }
             items(official, key = { "official-" + it.id }) { spec ->
                 GlassCard(Modifier.fillMaxWidth()) {
                     ListItem(
@@ -337,14 +340,17 @@ fun OpenStorePanel(vm: MainViewModel) {
     if (approved != null && repo != null) {
         val (file, verdict) = approved
         val companion = DitCatalog.byId(verdict.companion)
-        val usable = companion?.buildFor(vm.chip, vm.ramBytes) != null &&
-            (verdict.convert != null || vm.chip.arch >= 79)
+        // 不经转换的 fp8 权重只有 v79 及以上能直接跑
+        val problem = companion?.unusableReason(vm.chip, vm.ramBytes)
+            ?: if (verdict.convert == null && vm.chip.arch < 79) "需要 Hexagon v{0} 或更新" to "79" else null
+        val usable = companion != null && problem == null
         AppAlertDialog(
             onDismissRequest = { state.approved = null },
             title = { Text(if (usable) tr("审核通过") else tr("本机不支持")) },
             text = {
                 Text(
                     tr("家族：{0}", verdict.family.label) + "\n" +
+                        (problem?.let { tr(it.first, it.second) + "\n" } ?: "") +
                         tr("主模型 {0}，另需下载配套文件 {1}。", formatBytes(file.bytes), formatBytes(vm.companionBytes(verdict))) + "\n" +
                         (if (verdict.convert != null) tr("下载后将在本机转换为 GGUF。") else tr("无需转换，下载后直接安装。")),
                 )

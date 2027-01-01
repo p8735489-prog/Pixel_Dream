@@ -35,7 +35,17 @@ object OpenStore {
         fun has(prefix: String) = names.any { it.startsWith(prefix) }
         fun width(name: String) = t[name]?.shape?.firstOrNull()
 
+        // 特征名照 Nightmare 的家族识别：任一前缀里命中两个才算
+        fun marks(vararg keys: String) = keys.count { k -> names.any { k in it } } >= 2
         val verdict = when {
+            marks("video_patch_proj.", "token_refiner.", "condition_proj.", "final_layer.video_out") ->
+                if (names.any { "audio_patch_proj." in it }) throw Rejected("这是 MiniMax H3 视频模型，不是出图模型")
+                else Verdict(DitFamily.H3IMAGE, "minimax_h3_image", null)
+            marks("txtfusion.", "tproj.", "tmlp.", "qknorm.") -> Verdict(DitFamily.KREA2, "krea2_turbo", null)
+            marks("transformer_blocks.", "img_mlp.gate_up", "txt_in.text_norm", "attn.norm_q") &&
+                marks("img_mlp.gate_up", "txt_in.text_norm") -> Verdict(DitFamily.QWEN21, "qwen_image_2_1_turbo", null)
+            marks("perceiver.", "latent_queries", "cross_attention.", "cross_attn_gate") ->
+                Verdict(DitFamily.FIBO2, "fibo2_edit_turbo", null)
             has("shared_block_modulation.") && has("video_embedder.") ->
                 Verdict(DitFamily.MOSS, "moss_image_turbo", if (dtypes.any { it.startsWith("F8") }) null else "moss")
             has("llm_adapter.") -> Verdict(DitFamily.ANIMA_DIT, "anima_turbo_1_1", "anima")
