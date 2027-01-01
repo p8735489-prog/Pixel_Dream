@@ -12,8 +12,8 @@ android {
         applicationId = "io.inkrealm.app"
         minSdk = 31          // Build.SOC_MODEL 从 Android 12 开始提供
         targetSdk = 35
-        versionCode = 68
-        versionName = "0.51.0"
+        versionCode = 69
+        versionName = "0.52.0"
         ndk { abiFilters += "arm64-v8a" }
     }
     // 签名：密钥库绝不进仓库，只从环境变量（CI 里来自 GitHub Secrets）读取。
@@ -60,6 +60,7 @@ dependencies {
     // 不能用 alpha20，它要求 compileSdk 37 + AGP 9.1
     implementation("androidx.compose.material3:material3:1.5.0-alpha10")
     implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.graphics:graphics-shapes:1.0.1")   // 主页背景的变形齿轮
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.0")

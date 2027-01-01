@@ -1,5 +1,10 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.asComposePath
+import androidx.graphics.shapes.toPath
+import androidx.graphics.shapes.Morph
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.animateFloat
@@ -591,42 +596,37 @@ private fun UpdateBanner(vm: MainViewModel) {
     }
 }
 
-/** M3E 主页背景：0.43 的花形色块，加一层缓慢向上滚动的像素点。 */
+/** M3E 主页背景：两个花形齿轮，一边反向慢转一边在两种形状间变形。 */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun BoxScope.HomeBackground() {
     val c = MaterialTheme.colorScheme
-    // 40 秒滚过一格图案；只在绘制阶段读取，不触发重组
-    val scroll = rememberInfiniteTransition(label = "pixels").animateFloat(
-        0f, 1f, infiniteRepeatable(tween(40_000, easing = LinearEasing), RepeatMode.Restart), label = "scroll",
+    val transition = rememberInfiniteTransition(label = "gears")
+    // 动画值只在绘制阶段读取，不触发重组
+    val turn = transition.animateFloat(
+        0f, 360f, infiniteRepeatable(tween(30_000, easing = LinearEasing), RepeatMode.Restart), label = "turn",
     )
-    val dot = c.primary.copy(alpha = 0.16f)
-    Box(
-        Modifier.align(Alignment.TopEnd).offset(x = 80.dp, y = 70.dp).size(230.dp)
-            .background(c.primaryContainer.copy(alpha = 0.55f), MaterialShapes.Cookie9Sided.toShape()),
+    val morph = transition.animateFloat(
+        0f, 1f, infiniteRepeatable(tween(6_000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "morph",
     )
-    Box(
-        Modifier.align(Alignment.CenterStart).offset(x = (-90).dp, y = 30.dp).size(200.dp).rotate(24f)
-            .background(c.tertiaryContainer.copy(alpha = 0.5f), RoundedCornerShape(56.dp)),
-    )
-    Box(
-        Modifier.align(Alignment.BottomEnd).offset(x = 30.dp, y = (-130).dp).size(170.dp)
-            .background(c.secondaryContainer.copy(alpha = 0.55f), MaterialShapes.Cookie4Sided.toShape()),
-    )
+    val big = remember { Morph(MaterialShapes.Cookie9Sided, MaterialShapes.Sunny) }
+    val small = remember { Morph(MaterialShapes.Cookie12Sided, MaterialShapes.Cookie6Sided) }
+    val bigColor = c.primaryContainer.copy(alpha = 0.6f)
+    val smallColor = c.tertiaryContainer.copy(alpha = 0.55f)
+    val path = remember { android.graphics.Path() }
     Box(
         Modifier.fillMaxSize().drawBehind {
-            val tile = 160.dp.toPx()
-            val px = 5.dp.toPx()
-            val points = listOf(0.08f to 0.12f, 0.55f to 0.30f, 0.30f to 0.62f, 0.82f to 0.78f)
-            var top = -scroll.value * tile
-            while (top < size.height) {
-                var left = 0f
-                while (left < size.width) {
-                    for ((x, y) in points) drawRect(dot, Offset(left + x * tile, top + y * tile), Size(px, px))
-                    left += tile
-                }
-                top += tile
+            fun gear(shape: Morph, color: Color, x: Float, y: Float, side: Float, degrees: Float) {
+                // 形状的坐标是 0..1，先移到位置，再绕自身中心旋转并放大
+                val outline = shape.toPath(morph.value, path).asComposePath()
+                withTransform({
+                    translate(x - side / 2, y - side / 2)
+                    rotate(degrees, Offset(side / 2, side / 2))
+                    scale(side, side, Offset.Zero)
+                }) { drawPath(outline, color) }
             }
+            gear(big, bigColor, size.width * 0.92f, size.height * 0.24f, size.width * 0.72f, turn.value)
+            gear(small, smallColor, size.width * 0.05f, size.height * 0.53f, size.width * 0.58f, -turn.value)
         },
     )
 }

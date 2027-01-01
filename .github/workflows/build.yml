@@ -32,7 +32,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # 源码版本固定，只有启动程序或本文件改动时才需要重新编译
+      - name: 缓存 H3 引擎
+        id: h3cache
+        uses: actions/cache@v4
+        with:
+          path: out
+          key: h3-v1-${{ hashFiles('app/src/main/cpp/h3run.cpp', '.github/workflows/build.yml') }}
+
       - name: 编译引擎与启动程序
+        if: steps.h3cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           git config --global --add safe.directory '*'
