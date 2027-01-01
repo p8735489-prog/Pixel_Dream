@@ -12,8 +12,8 @@ android {
         applicationId = "io.inkrealm.app"
         minSdk = 31          // Build.SOC_MODEL 从 Android 12 开始提供
         targetSdk = 35
-        versionCode = 61
-        versionName = "0.45.0"
+        versionCode = 62
+        versionName = "0.46.0"
         ndk { abiFilters += "arm64-v8a" }
     }
     // 签名：密钥库绝不进仓库，只从环境变量（CI 里来自 GitHub Secrets）读取。
@@ -53,6 +53,7 @@ android {
 }
 
 dependencies {
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.29.0")   // 内容过滤
     implementation(platform("androidx.compose:compose-bom:2025.10.00"))
     implementation("androidx.compose.ui:ui")
     // 与 TagAI 相同：material3 覆盖到 1.5.0-alpha10，波浪进度条（Expressive API）在这个版本里是公开的；
