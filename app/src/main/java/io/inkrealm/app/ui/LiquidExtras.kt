@@ -47,7 +47,7 @@ fun GlassDialogLayer(host: GlassDialogHost, backdrop: Backdrop) {
             ) {
                 Column(
                     Modifier.padding(32.dp).widthIn(max = 420.dp).fillMaxWidth()
-                        .glass(backdrop, params, RoundedCornerShape(44.dp), 0.6f)
+                        .glass(backdrop, params, RoundedCornerShape(44.dp), 0.45f)
                         .clickable(remember { MutableInteractionSource() }, indication = null) {}
                         .padding(24.dp),
                     content = entry.body.value,

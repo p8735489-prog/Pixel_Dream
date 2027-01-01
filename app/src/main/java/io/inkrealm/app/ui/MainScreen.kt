@@ -199,8 +199,12 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
         // 面板高度固定为屏幕的七成左右，永远不盖住顶部状态栏
         val sheetHeight = maxHeight * 0.86f
         val screenHeight = maxHeight
+        // 有背景图时上下的雾淡一些，不然图片被盖住
+        val fog = if (theme.background != 0L) 0.35f else 0.85f
         Box(Modifier.fillMaxSize().then(if (isGlass) Modifier.layerBackdrop(workbench) else Modifier)) {
-        Box(Modifier.fillMaxSize().then(if (isGlass) Modifier.layerBackdrop(paper) else Modifier).background(paperColor)) { if (!isGlass) HomeBackground() }
+        Box(Modifier.fillMaxSize().then(if (isGlass) Modifier.layerBackdrop(paper) else Modifier).background(paperColor)) {
+            if (theme.background != 0L) Wallpaper(theme.background) else if (!isGlass) HomeBackground()
+        }
         Column(
             Modifier.fillMaxSize().safeDrawingPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -241,8 +245,8 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
             val shape = RoundedCornerShape(topStart = corner, topEnd = corner)
             Box(if (isGlass) Modifier.layerBackdrop(sheetLayer) else Modifier) {
             Surface(
-                // 面板上文字多，玻璃底色至少 75%，保证看得清
-                Modifier.fillMaxWidth().height(sheetHeight).then(if (isGlass) Modifier.glass(workbench, theme.glass, shape, 0.85f, edge = false, refract = false) else Modifier),
+                // 面板上文字多：底色比普通玻璃浓一些，并加大模糊，保证看得清
+                Modifier.fillMaxWidth().height(sheetHeight).then(if (isGlass) Modifier.glass(workbench, theme.glass.copy(blur = maxOf(theme.glass.blur, 20f)), shape, (theme.glass.opacity + 0.3f).coerceAtMost(1f), edge = false, refract = false) else Modifier),
                 shape = shape,
                 color = if (isGlass) Color.Transparent else MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface,
@@ -293,11 +297,11 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
         Box(
             Modifier.align(Alignment.TopCenter).fillMaxWidth()
                 .height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp)
-                .background(Brush.verticalGradient(listOf(paperColor.copy(alpha = 0.85f), paperColor.copy(alpha = 0f)))),
+                .background(Brush.verticalGradient(listOf(paperColor.copy(alpha = fog), paperColor.copy(alpha = 0f)))),
         )
         if (!typing) Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(barSpace + 24.dp)
-                .background(Brush.verticalGradient(listOf(paperColor.copy(alpha = 0f), paperColor.copy(alpha = 0.85f)))),
+                .background(Brush.verticalGradient(listOf(paperColor.copy(alpha = 0f), paperColor.copy(alpha = fog)))),
         )
 
         // 键盘弹出时标签栏向下滑出屏幕；键盘完全收起后再滑回原位
@@ -531,7 +535,8 @@ private fun ModelList(vm: MainViewModel, onPicked: () -> Unit, onStore: () -> Un
                 onClick = { vm.select(m); onPicked() },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 shape = MaterialTheme.shapes.large,
-                color = if (current) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                color = (if (current) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer)
+                    .copy(alpha = if (uiStyle() == UiStyle.GLASS) 0.45f else 1f),
             ) {
                 Row(Modifier.padding(if (vm.showCovers) 12.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (vm.showCovers) {

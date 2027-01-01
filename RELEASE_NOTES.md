@@ -1,2 +1,5 @@
-- 修复：主页像素画框右侧缺边
-- Material 3 Expressive 主页背景改为两个旋转并变形的花形齿轮，去掉浮动像素点
+- 新增自定义背景图：设置中可从相册导入，两种界面风格均可使用
+- liquid glass 更通透（底色默认值降低，可在设置中调节）
+- “运行方式”移到“出图”页顶部
+- 8 Elite / 8 Gen 5 可下载 MiniMax H3 Image（Q4_0 版；加速版只支持 8 Gen 2 / 8 Gen 3）
+- 开源商店审核重写：识别 Krea 2、Qwen Image、Fibo、MiniMax H3，不支持时说明原因

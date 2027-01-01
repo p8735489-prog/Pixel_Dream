@@ -34,6 +34,7 @@ import io.inkrealm.app.core.DitFamily
 import io.inkrealm.app.core.Family
 import io.inkrealm.app.core.StoreEntry
 import io.inkrealm.app.core.filterStore
+import io.inkrealm.app.core.hiddenForArch
 import io.inkrealm.app.core.formatBytes
 import io.inkrealm.app.core.storeEntries
 
@@ -56,7 +57,7 @@ fun StorePanel(vm: MainViewModel) {
     var onlyRunnable by remember { mutableStateOf(true) }
     val entries = remember(vm.chip, vm.ramBytes) { storeEntries(vm.chip, vm.ramBytes) }
     val installed = vm.models.map { it.id }.toSet()
-    val shown = filterStore(entries, query, family, onlyRunnable, installed)
+    val shown = filterStore(entries.filterNot { hiddenForArch(it.id, vm.chip.arch) }, query, family, onlyRunnable, installed)
 
     // 行间距由各个 item 自己的 padding 提供
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = LocalBarPadding.current, verticalArrangement = Arrangement.spacedBy(2.dp)) {

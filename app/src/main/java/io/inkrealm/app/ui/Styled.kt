@@ -89,7 +89,7 @@ fun AppNotice(message: String, backdrop: Backdrop?, onShareLog: (() -> Unit)? = 
         ) {
             val params = LocalThemeController.current?.state?.glass ?: GlassParams()
             Column(
-                Modifier.padding(32.dp).widthIn(max = 420.dp).glass(backdrop, params, RoundedCornerShape(32.dp), 0.6f)
+                Modifier.padding(32.dp).widthIn(max = 420.dp).glass(backdrop, params, RoundedCornerShape(32.dp), 0.45f)
                     .clickable(remember { MutableInteractionSource() }, indication = null) {}.padding(24.dp),
                 content = body,
             )
@@ -119,7 +119,7 @@ fun GlassCard(
         // 列表卡片不做实时模糊和折射：每张卡每帧取样太耗性能，半透明底加细描边即可
         CompositionLocalProvider(LocalContentColor provides contentColor) {
             Column(
-                modifier.background(color.copy(alpha = 0.55f), shape)
+                modifier.background(color.copy(alpha = ((LocalThemeController.current?.state?.glass ?: GlassParams()).opacity + 0.15f).coerceAtMost(1f)), shape)
                     .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), shape)
                     .clip(shape),
                 content = content,

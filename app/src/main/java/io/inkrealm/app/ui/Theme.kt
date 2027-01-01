@@ -69,6 +69,7 @@ enum class UiStyle(val label: String) { M3E("Material 3 Expressive"), GLASS("liq
 
 data class ThemeState(
     val ui: UiStyle = UiStyle.M3E, val glass: GlassParams = GlassParams(),
+    val background: Long = 0L,   // 自定义背景图的版本号，0 表示不用
     val darkMode: DarkMode = DarkMode.SYSTEM,
     val font: FontChoice = FontChoice.SYSTEM, val fontStamp: Long = 0L,   // 换了导入的字体时变一下，触发重新加载
     val palette: Palette = Palette.WALLPAPER, val intensity: Intensity = Intensity.BALANCED,
@@ -99,9 +100,10 @@ fun InkTheme(content: @Composable () -> Unit) {
         val prefs = context.getSharedPreferences("theme", Context.MODE_PRIVATE)
         ThemeController(
             ThemeState(
+                background = prefs.getLong("bg", 0L),
                 ui = UiStyle.entries.firstOrNull { it.name == prefs.getString("ui", null) } ?: UiStyle.M3E,
                 glass = GlassParams(
-                    opacity = prefs.getFloat("gOpacity", 0.4f), blur = prefs.getFloat("gBlur", 8f),
+                    opacity = prefs.getFloat("gOpacity2", GlassParams().opacity), blur = prefs.getFloat("gBlur", 8f),
                     refractionHeight = prefs.getFloat("gHeight", 24f), refractionAmount = prefs.getFloat("gAmount", 24f),
                     dispersion = prefs.getBoolean("gDispersion", false),
                     saturation = prefs.getFloat("gSaturation", 1.5f), depth = prefs.getBoolean("gDepth", false),
@@ -114,7 +116,7 @@ fun InkTheme(content: @Composable () -> Unit) {
                 font = FontChoice.entries.firstOrNull { it.name == prefs.getString("font", null) } ?: FontChoice.SYSTEM,
             ),
         ) { st -> prefs.edit().putString("ui", st.ui.name)
-                .putFloat("gOpacity", st.glass.opacity).putFloat("gBlur", st.glass.blur)
+                .putFloat("gOpacity2", st.glass.opacity).putLong("bg", st.background).putFloat("gBlur", st.glass.blur)
                 .putFloat("gHeight", st.glass.refractionHeight).putFloat("gAmount", st.glass.refractionAmount)
                 .putBoolean("gDispersion", st.glass.dispersion)
                 .putFloat("gSaturation", st.glass.saturation).putBoolean("gDepth", st.glass.depth).putString("palette", st.palette.name).putString("intensity", st.intensity.name)

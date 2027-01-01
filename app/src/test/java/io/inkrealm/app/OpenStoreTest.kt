@@ -23,6 +23,9 @@ class OpenStoreTest {
             "layers.0.attn.comfy_attention.config" to t(20, dtype = "U8"))
         assertEquals("moss", OpenStore.review(moss).convert)
         check(rejected(mapOf("unet.conv_in.weight" to t(320, 4))))
+        val h3 = mapOf("video_patch_proj.w" to t(8, 8, dtype = "F8_E4M3"), "token_refiner.w" to t(8, 8, dtype = "F8_E4M3"))
+        assertEquals("minimax_h3_image", OpenStore.review(h3).companion)
+        check(rejected(h3 + ("audio_patch_proj.w" to t(8, 8))))
         // bf16 的 Klein 没有本机转换器
         check(rejected(klein.mapValues { it.value.copy(dtype = "BF16") }))
     }
