@@ -1,5 +1,13 @@
 package io.inkrealm.app.ui
 
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.animation.core.Animatable
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.inkrealm.app.agent.AgentViewModel
 import io.inkrealm.app.agent.AgentScreen
@@ -258,6 +266,13 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
 
         var last by remember { mutableStateOf(Sheet.MODEL) }
         if (sheet != null) last = sheet
+        // 面板跟着手指下移；松手时不够远就弹回去
+        val drag = remember { Animatable(0f) }
+        val scope = rememberCoroutineScope()
+        val haptic = LocalHapticFeedback.current
+        val dismissDistance = with(density) { sheetHeight.toPx() } * 0.2f
+        LaunchedEffect(sheet != null) { if (sheet != null) drag.snapTo(0f) }
+        LaunchedEffect(sheet) { if (sheet != null) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
         AnimatedVisibility(
             sheet != null,
             Modifier.align(Alignment.BottomCenter).widthIn(max = 720.dp),
@@ -266,7 +281,7 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
         ) {
             val corner = LocalThemeController.current?.state?.corner?.dp ?: 28.dp
             val shape = RoundedCornerShape(topStart = corner, topEnd = corner)
-            Box(if (isGlass) Modifier.layerBackdrop(sheetLayer) else Modifier) {
+            Box(Modifier.offset { IntOffset(0, drag.value.roundToInt()) }.then(if (isGlass) Modifier.layerBackdrop(sheetLayer) else Modifier)) {
             Surface(
                 // 面板上文字多：底色比普通玻璃浓一些，并加大模糊，保证看得清
                 Modifier.fillMaxWidth().height(sheetHeight).then(if (isGlass) Modifier.glass(workbench, theme.glass.copy(blur = maxOf(theme.glass.blur, 20f)), shape, (theme.glass.opacity + 0.3f).coerceAtMost(1f), edge = false, refract = false) else Modifier),
@@ -276,24 +291,26 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
                 shadowElevation = if (isGlass) 0.dp else 8.dp,
             ) {
                 Column {
-                    var dragged by remember { mutableFloatStateOf(0f) }
                     Column(
                         Modifier.fillMaxWidth().draggable(
-                            rememberDraggableState { dragged += it }, Orientation.Vertical,
-                            onDragStopped = { if (dragged > 80f) close(); dragged = 0f },
+                            rememberDraggableState { delta -> scope.launch { drag.snapTo((drag.value + delta).coerceAtLeast(0f)) } }, Orientation.Vertical,
+                            onDragStopped = { velocity ->
+                                if (drag.value > dismissDistance || velocity > 1200f) close()
+                                else drag.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f))
+                            },
                         ),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Box(Modifier.padding(top = 10.dp).size(32.dp, 4.dp).background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp)))
                         if (isGlass) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                            Text(tr(last.title), Modifier.align(Alignment.Center), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            SheetTitle(last, Modifier.align(Alignment.Center), MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
                             IconButton(
                                 onClick = close,
                                 modifier = Modifier.align(Alignment.CenterEnd).size(36.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape),
                             ) { Icon(Icons.Outlined.Close, tr("收起"), Modifier.size(20.dp)) }
                         } else
                         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(tr(last.title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                            SheetTitle(last, Modifier.weight(1f), MaterialTheme.typography.titleLarge)
                             IconButton(onClick = close) { Icon(Icons.Outlined.ExpandMore, tr("收起")) }
                         }
                     }
@@ -301,13 +318,25 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
                         LocalBarPadding provides PaddingValues(bottom = barSpace),
                         LocalGlassBackdrop provides workbench.takeIf { isGlass },
                     ) {
-                    Box(Modifier.weight(1f).fillMaxWidth().then(if (last == Sheet.SETTINGS) Modifier else Modifier.fadeTop())) {
-                        when (last) {
-                            Sheet.MODEL -> ModelList(vm, agent, onDraw = { agent.show(false); close() }, onChat = close) { sheetName = Sheet.STORE.name }
-                            Sheet.STORE -> PanelContent(Panel.STORE, vm)
-                            Sheet.GALLERY -> PanelContent(Panel.PROJECTS, vm)
-                            Sheet.CREATE -> PanelContent(Panel.SETTINGS, vm)
-                            Sheet.SETTINGS -> SettingsSheet(vm, openPicker, tab) { tab = it }
+                    AnimatedContent(
+                        last, Modifier.weight(1f).fillMaxWidth().clipToBounds(),
+                        transitionSpec = {
+                            // 按标签栏顺序决定方向：往右的标签从右边进来
+                            val side = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                            (slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = 380f)) { side * it / 3 } +
+                                fadeIn(tween(220, delayMillis = 60)) + scaleIn(tween(300), initialScale = 0.95f)) togetherWith
+                                (slideOutHorizontally(tween(220)) { -side * it / 4 } + fadeOut(tween(110)) + scaleOut(tween(220), targetScale = 0.97f))
+                        },
+                        label = "sheetContent",
+                    ) { page ->
+                        Box(Modifier.fillMaxSize().then(if (page == Sheet.SETTINGS) Modifier else Modifier.fadeTop())) {
+                            when (page) {
+                                Sheet.MODEL -> ModelList(vm, agent, onDraw = { agent.show(false); close() }, onChat = close) { sheetName = Sheet.STORE.name }
+                                Sheet.STORE -> PanelContent(Panel.STORE, vm)
+                                Sheet.GALLERY -> PanelContent(Panel.PROJECTS, vm)
+                                Sheet.CREATE -> PanelContent(Panel.SETTINGS, vm)
+                                Sheet.SETTINGS -> SettingsSheet(vm, openPicker, tab) { tab = it }
+                            }
                         }
                     }
                     }
@@ -392,6 +421,18 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
 
         vm.error?.let { message -> AppNotice(message, workbench.takeIf { isGlass }, onShareLog = vm::shareLog) { vm.error = null } }
     }
+}
+
+@Composable
+private fun SheetTitle(sheet: Sheet, modifier: Modifier, style: TextStyle) {
+    AnimatedContent(
+        sheet, modifier,
+        transitionSpec = {
+            val side = if (targetState.ordinal > initialState.ordinal) 1 else -1
+            (slideInVertically { side * it / 2 } + fadeIn(tween(220))) togetherWith (slideOutVertically { -side * it / 2 } + fadeOut(tween(100)))
+        },
+        label = "sheetTitle",
+    ) { Text(tr(it.title), style = style) }
 }
 
 /** 顶部悬浮按键：左边模型胶囊，右边一组图标胶囊。 */
