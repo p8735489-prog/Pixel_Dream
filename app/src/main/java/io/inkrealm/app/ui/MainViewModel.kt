@@ -128,7 +128,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun warmUp() {
         val m = model ?: return
-        if (!warmStart || busy || m.type == EngineType.WAN || m.id == H3Engine.MODEL_ID) return
+        // 开了“生成后卸载”就不预热；运行库缺失时也不预热，避免后台悄悄下载
+        if (!warmStart || busy || unloadAfter || m.type == EngineType.WAN || m.id == H3Engine.MODEL_ID) return
+        if (backend.runtimeMissingBytes() > 0L && m.type.needsNpu) return
         if (backend.ramBytes < 11_000_000_000L || !prefs.getBoolean("warm_ok_${m.id}", false)) return
         val previous = warmJob
         val (w, h) = size
@@ -790,6 +792,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteRuntime() {
         if (busy || runtimeBusy) return
+        warmJob?.cancel()
         backend.deleteRuntime()
         runtimeMissing = backend.runtimeMissingBytes()
     }
@@ -1037,6 +1040,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (busy) return
         // 先停引擎再删文件，两步都要等进程退出，放到后台线程做
         viewModelScope.launch {
+            warmJob?.cancelAndJoin()   // 预热中的模型可能正在读这些文件
             withContext(Dispatchers.IO) {
                 backend.stop()
                 store.delete(m.id)
