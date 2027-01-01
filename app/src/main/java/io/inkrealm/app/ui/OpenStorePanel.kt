@@ -155,7 +155,7 @@ class OpenStoreState {
 @Composable
 fun StoreTabs(state: OpenStoreState) {
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(tr("官方模型"), tr("开源商店")).forEachIndexed { i, label ->
+        listOf(tr("官方模型"), tr("开源商店"), tr("对话模型")).forEachIndexed { i, label ->
             val selected = state.tab == i
             val c = MaterialTheme.colorScheme
             Surface(

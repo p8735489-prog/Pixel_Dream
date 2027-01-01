@@ -42,6 +42,10 @@ import io.inkrealm.app.core.storeEntries
 @Composable
 fun StorePanel(vm: MainViewModel) {
     if (vm.openStore.tab == 1) { OpenStorePanel(vm); return }
+    if (vm.openStore.tab == 2) {
+        io.inkrealm.app.agent.ChatStore(androidx.lifecycle.viewmodel.compose.viewModel(), vm) { StoreTabs(vm.openStore) }
+        return
+    }
     var pendingFamily by remember { mutableStateOf<DitFamily?>(null) }
     var pickingDit by remember { mutableStateOf(false) }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->

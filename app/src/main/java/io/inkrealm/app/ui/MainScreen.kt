@@ -230,7 +230,7 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
                 transitionSpec = { (fadeIn(tween(320)) + scaleIn(tween(320), initialScale = 0.92f)) togetherWith fadeOut(tween(160)) },
                 label = "agent",
             ) { chatting ->
-                if (chatting) AgentScreen(agent, vm, Modifier.fillMaxSize())
+                if (chatting) CompositionLocalProvider(LocalGlassBackdrop provides paper.takeIf { isGlass }) { AgentScreen(agent, vm, Modifier.fillMaxSize()) }
                 else Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.padding(horizontal = 12.dp)) { TopRow(vm, open, paper.takeIf { isGlass }, { menu = TopMenu.MODEL }) { menu = TopMenu.MORE } }
                 CompositionLocalProvider(LocalGlassBackdrop provides paper.takeIf { isGlass }) {
@@ -303,7 +303,7 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
                     ) {
                     Box(Modifier.weight(1f).fillMaxWidth().then(if (last == Sheet.SETTINGS) Modifier else Modifier.fadeTop())) {
                         when (last) {
-                            Sheet.MODEL -> ModelList(vm, onPicked = { agent.show(false); close() }, onAgent = { agent.show(true); close() }) { sheetName = Sheet.STORE.name }
+                            Sheet.MODEL -> ModelList(vm, agent, onDraw = { agent.show(false); close() }, onChat = close) { sheetName = Sheet.STORE.name }
                             Sheet.STORE -> PanelContent(Panel.STORE, vm)
                             Sheet.GALLERY -> PanelContent(Panel.PROJECTS, vm)
                             Sheet.CREATE -> PanelContent(Panel.SETTINGS, vm)
@@ -550,18 +550,13 @@ private fun GlassSegments(labels: List<String>, index: Int, modifier: Modifier, 
 }
 
 @Composable
-private fun ModelList(vm: MainViewModel, onPicked: () -> Unit, onAgent: () -> Unit, onStore: () -> Unit) {
+private fun ModelList(vm: MainViewModel, agent: AgentViewModel, onDraw: () -> Unit, onChat: () -> Unit, onStore: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LocalBarPadding.current).padding(horizontal = 12.dp)) {
-        Surface(onClick = onAgent, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.tertiaryContainer) {
-            Column(Modifier.padding(16.dp)) {
-                Text(tr("对话智能体"), style = MaterialTheme.typography.titleSmall)
-                Text(tr("用本地或 API 模型对话，控制出图"), style = MaterialTheme.typography.bodySmall)
-            }
-        }
+        Text(tr("绘画模型"), Modifier.padding(vertical = 4.dp), style = MaterialTheme.typography.titleMedium)
         vm.models.forEach { m ->
             val current = m.id == vm.model?.id
             Surface(
-                onClick = { vm.select(m); onPicked() },
+                onClick = { vm.select(m); onDraw() },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 shape = MaterialTheme.shapes.large,
                 color = (if (current) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer)
@@ -596,6 +591,7 @@ private fun ModelList(vm: MainViewModel, onPicked: () -> Unit, onAgent: () -> Un
             }
         }
         if (vm.models.isEmpty()) AppTextButton(onClick = onStore) { Text(tr("暂无模型，前往商店下载")) }
+        io.inkrealm.app.agent.ChatModelSection(agent, onChat)
     }
 }
 

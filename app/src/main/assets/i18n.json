@@ -586,5 +586,21 @@
 "适合 NPU":["適合 NPU","NPU-friendly","NPU向き","NPU 적합","Для NPU"],
 "对话智能体":["對話智能體","Agent","エージェント","에이전트","Агент"],
 "用本地或 API 模型对话，控制出图":["用本地或 API 模型對話，控制出圖","Chat with a local or API model to draw","対話で画像を生成","대화로 이미지 생성","Рисуйте через чат"],
-"加速版只支持 8 Gen 2 / 8 Gen 3，本机请用 MiniMax H3 Image":["加速版只支援 8 Gen 2 / 8 Gen 3，本機請用 MiniMax H3 Image","The accelerated version supports only 8 Gen 2 / 8 Gen 3. Use MiniMax H3 Image on this device","高速版は 8 Gen 2 / 8 Gen 3 のみ対応。この端末では MiniMax H3 Image を使用してください","가속판은 8 Gen 2 / 8 Gen 3만 지원합니다. 이 기기에서는 MiniMax H3 Image를 사용하세요","Ускоренная версия только для 8 Gen 2 / 8 Gen 3. Используйте MiniMax H3 Image"]
+"加速版只支持 8 Gen 2 / 8 Gen 3，本机请用 MiniMax H3 Image":["加速版只支援 8 Gen 2 / 8 Gen 3，本機請用 MiniMax H3 Image","The accelerated version supports only 8 Gen 2 / 8 Gen 3. Use MiniMax H3 Image on this device","高速版は 8 Gen 2 / 8 Gen 3 のみ対応。この端末では MiniMax H3 Image を使用してください","가속판은 8 Gen 2 / 8 Gen 3만 지원합니다. 이 기기에서는 MiniMax H3 Image를 사용하세요","Ускоренная версия только для 8 Gen 2 / 8 Gen 3. Используйте MiniMax H3 Image"],
+"对话记录":["對話記錄","Chat history","会話履歴","대화 기록","История чатов"],
+"新对话":["新對話","New chat","新しい会話","새 대화","Новый чат"],
+"停止绘画":["停止繪畫","Stop drawing","描画を停止","그리기 중지","Остановить рисование"],
+"停止对话":["停止對話","Stop chat","会話を停止","대화 중지","Остановить чат"],
+"暂无记录":["暫無記錄","No history yet","履歴はありません","기록 없음","История пуста"],
+"图片对话":["圖片對話","Image chat","画像の会話","이미지 대화","Чат с изображениями"],
+"搜索来源":["搜尋來源","Search source","検索元","검색 소스","Источник поиска"],
+"绘画模型":["繪畫模型","Image models","画像モデル","그림 모델","Модели рисования"],
+"点加号添加 API 或 GGUF 模型，也可在商店下载":["點加號新增 API 或 GGUF 模型，也可在商店下載","Tap + to add an API or GGUF model, or download one in the store","＋でAPIかGGUFモデルを追加、またはストアでダウンロード","+를 눌러 API 또는 GGUF 모델을 추가하거나 스토어에서 받으세요","Нажмите +, чтобы добавить API или GGUF, или скачайте в магазине"],
+"添加对话模型":["新增對話模型","Add chat model","会話モデルを追加","대화 모델 추가","Добавить чат-модель"],
+"推荐":["推薦","Recommended","おすすめ","추천","Рекомендуемые"],
+"图 {0}":["圖 {0}","Image {0}","画像 {0}","이미지 {0}","Изображение {0}"],
+"提示词：{0}":["提示詞：{0}","Prompt: {0}","プロンプト：{0}","프롬프트: {0}","Промпт: {0}"],
+"已开始绘画，完成后显示在这里":["已開始繪畫，完成後顯示在這裡","Drawing started; the image will appear here","描画を開始しました。完成後ここに表示されます","그리기를 시작했습니다. 완료되면 여기에 표시됩니다","Рисование начато, результат появится здесь"],
+"还没有 LoRA，请在 LoRA 页面导入或下载":["還沒有 LoRA，請在 LoRA 頁面匯入或下載","No LoRA yet. Import or download one on the LoRA page","LoRAがありません。LoRAページで追加してください","LoRA가 없습니다. LoRA 페이지에서 추가하세요","Нет LoRA. Импортируйте или скачайте на странице LoRA"],
+"添加":["新增","Add","追加","추가","Добавить"]
 }
