@@ -1,5 +1,13 @@
 package io.inkrealm.app.ui
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import io.inkrealm.app.engine.H3Engine
+import io.inkrealm.app.core.Chips
+import io.inkrealm.app.core.INT8_FAMILIES
+import io.inkrealm.app.core.DitImport
+import io.inkrealm.app.core.DitCatalog
+import io.inkrealm.app.core.Inspect
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -546,7 +554,23 @@ private fun ModelList(vm: MainViewModel, onPicked: () -> Unit, onStore: () -> Un
                     }
                     Column(Modifier.weight(1f)) {
                         Text(m.label, style = MaterialTheme.typography.titleSmall)
-                        Text((if (m.type.needsNpu) "NPU" else "CPU") + if (current) tr(" · 使用中") else "", style = MaterialTheme.typography.bodySmall)
+                        // 读文件头放到后台，列表先显示出来
+                        val precision by produceState<String?>(null, m.id) {
+                            value = withContext(Dispatchers.IO) { if (m.id == H3Engine.MODEL_ID) "INT4" else Inspect.precision(m.dir) }
+                        }
+                        Text(
+                            (if (m.type.needsNpu) "NPU" else "CPU") + (precision?.let { " · $it" } ?: "") + if (current) tr(" · 使用中") else "",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        if (m.type.isDit) {
+                            val family = DitCatalog.byId(m.id)?.family ?: DitImport.familyOf(m.dir)?.family
+                            val differs = family in INT8_FAMILIES && vm.chip.arch in 75..81 && !Chips.noFp16(vm.chip)
+                            Text(
+                                if (differs) tr("画质优先：改用 16 位运算") else tr("画质优先：无区别"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (differs) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }

@@ -1,5 +1,9 @@
 package io.inkrealm.app.ui
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import io.inkrealm.app.core.DitImport
+import io.inkrealm.app.core.Inspect
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -83,12 +87,19 @@ fun LoraPage(vm: MainViewModel) {
                 key(f.name) {
                     val strength = vm.loraOn[f.name]
                     val note = vm.notes[f.name].orEmpty()
+                    val family by produceState<String?>("", f) {
+                        value = withContext(Dispatchers.IO) { DitImport.safetensorsHeader(f)?.let(Inspect::loraFamily) }
+                    }
                     GlassCard(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Cover(vm, "l_" + f.name)
                                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                                     Text(f.name.removeSuffix(".safetensors"), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                                    if (family != "") Text(
+                                        family?.let { tr("适用模型：{0}", it) } ?: tr("适用模型：未识别"),
+                                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary,
+                                    )
                                     if (note.isNotEmpty()) Text(note, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Checkbox(strength != null, { on -> vm.setLora(f.name, if (on) 1f else null) })
