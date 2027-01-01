@@ -44,10 +44,13 @@ class Backend(private val context: Context) {
     @Volatile var lowRamMode = "auto"
 
     /** DiT 的运行方式和 8s 系 INT8 开关：高级页写在 [RunPrefs]，这里每次启动时读。 */
-    private val runOn: RunOn get() = RunPrefs.runOn(context)
+    private val runOn: RunOn get() = RunPrefs.runOn(context).let {
+        // 画质优先时改用 16 位；用户指定的 CPU 不动
+        if (RunPrefs.quality(context) && it != RunOn.CPU) RunOn.NPU else it
+    }
     private val int8Hmx: Boolean get() = RunPrefs.int8Hmx(context)
 
-    private val spectrum: Boolean get() = RunPrefs.spectrum(context)
+    private val spectrum: Boolean get() = RunPrefs.spectrum(context) && !RunPrefs.quality(context)
     private val keepRunners: Boolean get() = RunPrefs.keepRunners(context, chip.arch)
 
     val ramBytes: Long get() = memory().totalMem
