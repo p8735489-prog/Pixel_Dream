@@ -585,5 +585,6 @@
 "视觉":["視覺","Vision","画像認識","비전","Зрение"],
 "适合 NPU":["適合 NPU","NPU-friendly","NPU向き","NPU 적합","Для NPU"],
 "对话智能体":["對話智能體","Agent","エージェント","에이전트","Агент"],
-"用本地或 API 模型对话，控制出图":["用本地或 API 模型對話，控制出圖","Chat with a local or API model to draw","対話で画像を生成","대화로 이미지 생성","Рисуйте через чат"]
+"用本地或 API 模型对话，控制出图":["用本地或 API 模型對話，控制出圖","Chat with a local or API model to draw","対話で画像を生成","대화로 이미지 생성","Рисуйте через чат"],
+"加速版只支持 8 Gen 2 / 8 Gen 3，本机请用 MiniMax H3 Image":["加速版只支援 8 Gen 2 / 8 Gen 3，本機請用 MiniMax H3 Image","The accelerated version supports only 8 Gen 2 / 8 Gen 3. Use MiniMax H3 Image on this device","高速版は 8 Gen 2 / 8 Gen 3 のみ対応。この端末では MiniMax H3 Image を使用してください","가속판은 8 Gen 2 / 8 Gen 3만 지원합니다. 이 기기에서는 MiniMax H3 Image를 사용하세요","Ускоренная версия только для 8 Gen 2 / 8 Gen 3. Используйте MiniMax H3 Image"]
 }
