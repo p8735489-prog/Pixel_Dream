@@ -98,7 +98,7 @@ jobs:
             -DCMAKE_C_FLAGS="-march=armv8.2-a+fp16+dotprod -D_GNU_SOURCE" \
             -DCMAKE_CXX_FLAGS="-march=armv8.2-a+fp16+dotprod -D_GNU_SOURCE" \
             -DBUILD_SHARED_LIBS=OFF -DGGML_OPENMP=OFF -DGGML_LLAMAFILE=OFF -DGGML_HEXAGON=ON \
-            -DHEXAGON_SDK_ROOT="$HEXAGON_SDK_ROOT" -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF \
+            -DHEXAGON_SDK_ROOT="$HEXAGON_SDK_ROOT" -DPREBUILT_LIB_DIR=android_aarch64 -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF \
             -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=ON -DLLAMA_BUILD_TOOLS=ON
           cmake --build "$src/build" --target llama-server -j "$(nproc)"
           mkdir -p out/jniLibs/arm64-v8a out/assets/llmlibs
