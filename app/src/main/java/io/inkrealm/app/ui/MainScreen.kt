@@ -141,6 +141,7 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
     var menu by remember { mutableStateOf(TopMenu.NONE) }
     var showGroup by rememberSaveable { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
+    LaunchedEffect(vm.model?.id) { vm.warmUp() }
     val update = vm.update
     if (update != null && vm.updatePrompt) AppAlertDialog(
         onDismissRequest = {},   // 点空白处不关闭

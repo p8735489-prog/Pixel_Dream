@@ -1,5 +1,6 @@
 package io.inkrealm.app.ui
 
+import kotlinx.coroutines.cancelAndJoin
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CoroutineStart
@@ -111,6 +112,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var useGpu by mutableStateOf(false)
     var livePreview by mutableStateOf(prefs.getBoolean("preview", true))
     var lastSeed by mutableStateOf<Long?>(null); private set
+    // ---- 模型预热 ----
+    var warmStart by mutableStateOf(prefs.getBoolean("warm_start", true)); private set
+    private var warmJob: Job? = null
+
+    fun updateWarmStart(on: Boolean) {
+        warmStart = on
+        prefs.edit().putBoolean("warm_start", on).apply()
+        if (on) warmUp() else warmJob?.cancel()
+    }
+
+    /**
+     * 打开应用或切换模型时提前把引擎加载好，省掉第一张图的加载时间。
+     * 只预热成功出过图的模型（运行库和引擎文件都已齐全，不会偷偷下载），内存不足 11 GB 的手机不预热。
+     */
+    fun warmUp() {
+        val m = model ?: return
+        if (!warmStart || busy || m.type == EngineType.WAN || m.id == H3Engine.MODEL_ID) return
+        if (backend.ramBytes < 11_000_000_000L || !prefs.getBoolean("warm_ok_${m.id}", false)) return
+        val previous = warmJob
+        val (w, h) = size
+        warmJob = viewModelScope.launch {
+            previous?.cancelAndJoin()
+            try {
+                backend.ensure(m, w, h) {}
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // 预热失败不打扰用户，点生成时会照常加载并报错
+                io.inkrealm.app.engine.DiagLog.add("预热失败 ${m.id}: ${e.message}")
+            }
+        }
+    }
+
     var contentFilter by mutableStateOf(prefs.getBoolean("content_filter", true)); private set
 
     fun updateContentFilter(on: Boolean) {
@@ -243,6 +277,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         job = viewModelScope.launch {
             val raw = File(videoDir, "frames.nmv1")
             try {
+                warmJob?.join()
                 prepareFilter()
                 val session = backend.ensure(m) { text -> status = text }
                 lastSession = session
@@ -1239,6 +1274,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         keepAlive()
         upscaleJob = viewModelScope.launch {
             try {
+                warmJob?.cancelAndJoin()
                 val session = backend.ensureUpscaler { text -> status = text }
                 val started = SystemClock.elapsedRealtime()
                 val meta = currentMeta
@@ -1419,6 +1455,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         keepAlive()
         job = viewModelScope.launch {
             try {
+                warmJob?.join()
                 prepareFilter()
                 // 加速版 H3 走单独的引擎进程，先停掉常规引擎让出 NPU
                 if (fastH3) withContext(Dispatchers.IO) { backend.stopUpscaler(); if (lastFastModel != m.id) backend.stop() }
@@ -1479,6 +1516,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         .put("width", w).put("height", h).put("seed", request.seed)
                         .put("durationMs", elapsed).put("loras", loras).put("upscale", 1).toString()
                     currentMeta = record
+                    prefs.edit().putBoolean("warm_ok_${m.id}", true).apply()
                     // 遮罩只对这一张有意义，画完就清掉，免得下一张被旧遮罩挡住
                     clearMask()
                     withContext(Dispatchers.IO) {
