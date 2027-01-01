@@ -38,7 +38,7 @@ import io.inkrealm.app.core.formatBytes
 import io.inkrealm.app.engine.RunPrefs
 import kotlin.math.roundToInt
 
-const val APP_VERSION = "0.49.0"
+const val APP_VERSION = "0.50.0"
 
 /** 高级设置：内存、预览、保存、运行库、存储、日志。 */
 @Composable
@@ -256,6 +256,15 @@ private fun RunOnSection(vm: MainViewModel) {
                 RunPrefs.setInt8Hmx(context, it)
             }
         }
+        var quality by remember { mutableStateOf(RunPrefs.quality(context)) }
+        SwitchRow(tr("画质优先"), tr("更接近电脑出图，仅 DiT 模型"), quality) {
+            quality = it
+            RunPrefs.setQuality(context, it)
+        }
+        Text(
+            tr("做法：用 16 位运算代替 INT8，并停用跳步加速。副作用：出图变慢、发热和耗电增加。模型文件本身的 Q4 / Q8 量化无法补回；8s Gen 3 / 8s Gen 4 没有 fp16，仍会用 INT8。"),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         var mmap by remember { mutableStateOf(RunPrefs.mmap(context)) }
         SwitchRow(tr("内存映射加载"), tr("实验功能，仅 DiT 模型：权重按需从闪存读取，少占内存，可能变慢。出错请关闭。"), mmap) {
             mmap = it

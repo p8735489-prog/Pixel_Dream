@@ -48,4 +48,9 @@ object RunPrefs {
     fun mmap(context: Context): Boolean = prefs(context).getBoolean("dit_mmap", false)
 
     fun setMmap(context: Context, on: Boolean) = prefs(context).edit().putBoolean("dit_mmap", on).apply()
+
+    /** 画质优先：不用 INT8 运算、不跳步。不改变模型文件本身的量化精度。 */
+    fun quality(context: Context): Boolean = prefs(context).getBoolean("dit_quality", false)
+
+    fun setQuality(context: Context, on: Boolean) = prefs(context).edit().putBoolean("dit_quality", on).apply()
 }

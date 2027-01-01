@@ -78,6 +78,15 @@ If you prefer translucency, switch to the liquid glass theme in Appearance.
 2. **The engine runs it** on the Qualcomm NPU where supported, otherwise on CPU / GPU through MNN for imported models. DiT models use a separate engine package that is downloaded once.
 3. **Every result is recorded** with its prompt, seed, sampler, size and LoRA weights. Copy them from the image viewer or continue creating from that picture.
 
+## Quality and memory options
+
+Both are in Settings → Advanced and affect DiT models only.
+
+| Option | How it works | Side effects |
+|---|---|---|
+| Quality first | 16-bit math instead of INT8, step skipping off | Slower, more heat. Cannot restore Q4 / Q8 weight quantization; 8s Gen 3 / 8s Gen 4 still use INT8 |
+| Memory-mapped loading (experimental) | Weights are read from storage on demand | May be slower; saves little for weights held by the NPU |
+
 ## Requirements
 
 - Android 12+, arm64
