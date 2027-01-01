@@ -100,7 +100,7 @@ jobs:
             -DBUILD_SHARED_LIBS=OFF -DGGML_OPENMP=OFF -DGGML_LLAMAFILE=OFF -DGGML_HEXAGON=ON \
             -DHEXAGON_SDK_ROOT="$HEXAGON_SDK_ROOT" -DPREBUILT_LIB_DIR=android_aarch64 -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF \
             -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=ON -DLLAMA_BUILD_TOOLS=ON
-          cmake --build "$src/build" --target llama-server -j "$(nproc)"
+          cmake --build "$src/build" --target llama-server htp-v73 htp-v75 htp-v79 htp-v81 -j "$(nproc)"
           mkdir -p out/jniLibs/arm64-v8a out/assets/llmlibs
           cp "$src/build/bin/llama-server" out/jniLibs/arm64-v8a/libllamaserver.so
           "$ANDROID_NDK_ROOT"/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip out/jniLibs/arm64-v8a/libllamaserver.so
