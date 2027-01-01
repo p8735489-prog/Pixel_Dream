@@ -21,7 +21,9 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-data class ChatLine(val user: Boolean, val text: String, val image: Bitmap? = null)
+data class ChatLine(val user: Boolean, val text: String, val image: Bitmap? = null, val key: String = java.util.UUID.randomUUID().toString())
+
+data class ApiProfile(val id: String, val base: String, val key: String, val model: String, val vision: Boolean)
 
 /** 对话智能体：本地或 API 模型，通过工具调用控制绘画。 */
 class AgentViewModel(app: Application) : AndroidViewModel(app) {
@@ -30,16 +32,23 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
 
     var active by mutableStateOf(prefs.getBoolean("active", false)); private set
     var useApi by mutableStateOf(prefs.getBoolean("useApi", false)); private set
-    var apiBase by mutableStateOf(prefs.getString("apiBase", "").orEmpty())
-    var apiKey by mutableStateOf(prefs.getString("apiKey", "").orEmpty())
-    var apiModel by mutableStateOf(prefs.getString("apiModel", "").orEmpty())
-    var apiVision by mutableStateOf(prefs.getBoolean("apiVision", false))
+    var apis by mutableStateOf(readApis()); private set
+    var apiId by mutableStateOf(prefs.getString("apiId", "").orEmpty()); private set
+    val api get() = apis.firstOrNull { it.id == apiId } ?: apis.firstOrNull()
+    var source by mutableStateOf(SearchSource.entries.firstOrNull { it.name == prefs.getString("source", null) } ?: SearchSource.BING)
+    var searchKey by mutableStateOf(prefs.getString("searchKey", "").orEmpty())
     var npu by mutableStateOf(prefs.getBoolean("npu", true))
     var webSearch by mutableStateOf(prefs.getBoolean("web", false))
     var models by mutableStateOf(LlmModels.installed(app.filesDir)); private set
     var selected by mutableStateOf(prefs.getString("model", "").orEmpty()); private set
 
     val lines = mutableStateListOf<ChatLine>()
+    private val files = ChatFiles(File(app.filesDir, "chats"))
+    var chats by mutableStateOf(files.list()); private set
+    var chatId by mutableStateOf(System.currentTimeMillis().toString()); private set
+    /** 最近一次图片搜索的结果，供模型按序号查看。 */
+    private var found = listOf<Bitmap>()
+    private val pending = mutableListOf<JSONObject>()
     var attachment by mutableStateOf<Bitmap?>(null)
     var working by mutableStateOf<String?>(null); private set
     var downloading by mutableStateOf<String?>(null); private set
@@ -51,17 +60,40 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
     private var download: Job? = null
 
     val local get() = models.firstOrNull { it.name == selected } ?: models.firstOrNull()
-    val vision get() = if (useApi) apiVision else local?.vision == true
-    val title get() = if (useApi) apiModel.ifBlank { "API" } else local?.name ?: tr("尚未选择对话模型")
+    val vision get() = if (useApi) api?.vision == true else local?.vision == true
+    val title get() = (if (useApi) api?.model else local?.name) ?: tr("尚未选择对话模型")
 
     fun show(on: Boolean) { active = on; save() }
     fun choose(name: String) { selected = name; useApi = false; save(); server.stop() }
-    fun chooseApi(on: Boolean) { useApi = on; if (on) server.stop(); save() }
+    fun chooseApi(id: String) { apiId = id; useApi = true; server.stop(); save() }
+
+    private fun readApis(): List<ApiProfile> = runCatching {
+        val saved = prefs.getString("apis", null)
+        if (saved == null) {
+            // 兼容旧版本的单个 API 配置
+            val model = prefs.getString("apiModel", "").orEmpty()
+            if (model.isBlank()) emptyList() else listOf(ApiProfile("0", prefs.getString("apiBase", "").orEmpty(), prefs.getString("apiKey", "").orEmpty(), model, prefs.getBoolean("apiVision", false)))
+        } else JSONArray(saved).let { a ->
+            (0 until a.length()).map { a.getJSONObject(it) }.map { ApiProfile(it.getString("id"), it.getString("base"), it.getString("key"), it.getString("model"), it.getBoolean("vision")) }
+        }
+    }.getOrDefault(emptyList())
+
+    private fun storeApis(list: List<ApiProfile>) {
+        apis = list
+        prefs.edit().putString("apis", JSONArray(list.map { JSONObject().put("id", it.id).put("base", it.base).put("key", it.key).put("model", it.model).put("vision", it.vision) }).toString()).apply()
+    }
+
+    fun addApi(base: String, key: String, model: String, vision: Boolean) {
+        val profile = ApiProfile(System.currentTimeMillis().toString(), base.trim().trimEnd('/'), key.trim(), model.trim(), vision)
+        storeApis(apis + profile)
+        chooseApi(profile.id)
+    }
+
+    fun deleteApi(id: String) { storeApis(apis.filterNot { it.id == id }); if (apis.isEmpty()) useApi = false; save() }
 
     fun save() {
-        prefs.edit().putBoolean("active", active).putBoolean("useApi", useApi).putString("apiBase", apiBase.trim())
-            .putString("apiKey", apiKey.trim()).putString("apiModel", apiModel.trim()).putBoolean("apiVision", apiVision)
-            .putBoolean("npu", npu).putBoolean("web", webSearch).putString("model", selected).apply()
+        prefs.edit().putBoolean("active", active).putBoolean("useApi", useApi).putString("apiId", apiId)
+            .putString("source", source.name).putString("searchKey", searchKey.trim()).putBoolean("npu", npu).putBoolean("web", webSearch).putString("model", selected).apply()
     }
 
     private fun refresh() { models = LlmModels.installed(getApplication<Application>().filesDir) }
@@ -140,18 +172,40 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun clear() { stop(null); lines.clear(); history.clear() }
+    fun newChat() {
+        stop()
+        persist()
+        chatId = System.currentTimeMillis().toString()
+        lines.clear(); history.clear(); found = emptyList(); error = null
+    }
 
-    fun stop(vm: MainViewModel?) {
+    fun openChat(id: String) {
+        newChat()
+        runCatching { files.load(id) }.onSuccess { (saved, past) -> chatId = id; lines.addAll(saved); history.addAll(past) }
+            .onFailure { error = it.message }
+    }
+
+    fun deleteChat(id: String) {
+        if (id == chatId) { stop(); lines.clear(); history.clear() }
+        files.delete(id)
+        chats = files.list()
+    }
+
+    private fun persist() {
+        files.save(chatId, lines.toList(), history.toList())
+        chats = files.list()
+    }
+
+    /** 只停对话模型；绘画有单独的停止键。 */
+    fun stop() {
         job?.cancel()
-        vm?.stopGenerating()
         server.stop()
         working = null
     }
 
     fun send(text: String, vm: MainViewModel) {
         if (working != null || (text.isBlank() && attachment == null)) return
-        if (useApi && (apiBase.isBlank() || apiModel.isBlank())) { error = tr("请先填写 API 地址和模型名称"); return }
+        if (useApi && api == null) { error = tr("请先填写 API 地址和模型名称"); return }
         if (!useApi && local == null) { error = tr("尚未选择对话模型"); return }
         val image = attachment.takeIf { vision }
         attachment = null
@@ -173,6 +227,7 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
                 error = e.message ?: tr("生成失败")
             } finally {
                 working = null
+                persist()
             }
         }
     }
@@ -185,10 +240,11 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun converse(vm: MainViewModel) {
         repeat(8) {
-            val endpoint = if (useApi) LlmServer.Endpoint(apiBase.trim().trimEnd('/'), apiKey.trim()) else {
+            val endpoint = if (useApi) api!!.let { LlmServer.Endpoint(it.base, it.key) } else {
                 // 手机内存放不下两套模型：对话前先卸掉绘画引擎
                 working = tr("正在加载对话模型")
-                withContext(Dispatchers.IO) { vm.releaseEngine(); server.ensure(local!!, npu) }
+                // 正在出图时对话模型改用 CPU，避免抢占 NPU
+                withContext(Dispatchers.IO) { vm.releaseEngine(); server.ensure(local!!, npu && !vm.busy) }
             }
             working = tr("思考中")
             val message = request(endpoint)
@@ -198,6 +254,8 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
             if (reply.isNotEmpty()) lines += ChatLine(false, reply)
             val calls = message.optJSONArray("tool_calls")
             if (calls == null || calls.length() == 0) return
+            var drawing = false
+            pending.clear()
             for (i in 0 until calls.length()) {
                 val call = calls.getJSONObject(i)
                 val function = call.getJSONObject("function")
@@ -205,6 +263,14 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
                     run(function.getString("name"), JSONObject(function.optString("arguments").ifBlank { "{}" }), vm)
                 }.getOrElse { if (it is CancellationException) throw it else "调用失败：${it.message}" }
                 history += JSONObject().put("role", "tool").put("tool_call_id", call.optString("id")).put("content", result)
+                if (function.getString("name") == "generate_image" && vm.busy) drawing = true
+            }
+            history.addAll(pending)
+            // 本地模型与绘画模型放不下同时工作：开始出图后本轮到此结束
+            if (drawing && !useApi) {
+                server.stop()
+                lines += ChatLine(false, tr("已开始绘画，完成后显示在这里"))
+                return
             }
         }
     }
@@ -213,9 +279,18 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
         val system = "你是 Pixel Dream 里的绘画助手。用户想画图时，把描述写成合适的英文提示词并调用 generate_image。" +
             "需要换模型或 LoRA 时先列出再选择。回答使用用户的语言，简洁。"
         val messages = JSONArray().put(JSONObject().put("role", "system").put("content", system))
-        history.forEach(messages::put)
+        // 被中途停止的工具调用要补上回应，否则接口会拒绝整段历史
+        val answered = history.filter { it.optString("role") == "tool" }.map { it.optString("tool_call_id") }.toSet()
+        history.forEach { message ->
+            messages.put(message)
+            val calls = message.optJSONArray("tool_calls") ?: return@forEach
+            for (i in 0 until calls.length()) {
+                val id = calls.getJSONObject(i).optString("id")
+                if (id !in answered) messages.put(JSONObject().put("role", "tool").put("tool_call_id", id).put("content", "已取消"))
+            }
+        }
         val body = JSONObject().put("messages", messages).put("tools", tools()).put("stream", false)
-        if (useApi) body.put("model", apiModel.trim())
+        if (useApi) body.put("model", api!!.model)
         val c = URL(endpoint.base + "/chat/completions").openConnection() as HttpURLConnection
         val watcher = launch { try { awaitCancellation() } finally { c.disconnect() } }
         try {
@@ -247,7 +322,11 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
             .put(tool("list_loras", "列出 LoRA 和是否启用"))
             .put(tool("set_lora", "启用或停用 LoRA，strength 为 0 表示停用", "name" to "string", "strength" to "number", required = listOf("name", "strength")))
             .put(tool("generate_image", "用当前模型出图", "prompt" to "string", "negative_prompt" to "string", "steps" to "integer", required = listOf("prompt")))
-        if (webSearch) list.put(tool("web_search", "联网搜索", "query" to "string", required = listOf("query")))
+        if (webSearch) {
+            list.put(tool("web_search", "联网搜索网页", "query" to "string", required = listOf("query")))
+            list.put(tool("search_images", "搜索图片并展示给用户", "query" to "string", required = listOf("query")))
+            if (vision) list.put(tool("view_image", "查看搜索到的第 index 张图片（从 1 开始）", "index" to "integer", required = listOf("index")))
+        }
         return list
     }
 
@@ -265,27 +344,51 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
         "generate_image" -> draw(args, vm)
         "web_search" -> if (!webSearch) "联网搜索未开启" else {
             working = tr("正在搜索")
-            withContext(Dispatchers.IO) { Web.search(args.getString("query")) }
+            withContext(Dispatchers.IO) { Web.search(source, searchKey.trim(), args.getString("query")) }
         }
+        "search_images" -> if (!webSearch) "联网搜索未开启" else searchImages(args.getString("query"), vm)
+        "view_image" -> found.getOrNull(args.optInt("index") - 1)?.let { image ->
+            pending += JSONObject().put("role", "user").put("content", JSONArray()
+                .put(JSONObject().put("type", "text").put("text", "这是要查看的图片"))
+                .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", dataUrl(image)))))
+            "图片已附在下一条消息"
+        } ?: "没有这张图片"
         else -> "未知工具"
     }
 
+    private suspend fun searchImages(query: String, vm: MainViewModel): String {
+        working = tr("正在搜索")
+        found = withContext(Dispatchers.IO) {
+            Web.images(query).asSequence().mapNotNull { hit ->
+                runCatching { Web.bytes(hit.thumbnail).let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) } }.getOrNull()
+            }.filter { !vm.contentFilter || runCatching { !io.inkrealm.app.engine.ContentFilter.blocks(getApplication(), it) }.getOrDefault(false) }.take(4).toList()
+        }
+        found.forEachIndexed { i, image -> lines += ChatLine(false, tr("图 {0}", i + 1), image) }
+        return if (found.isEmpty()) "没有找到图片" else "已展示 ${found.size} 张图片给用户"
+    }
+
+    /** 开始出图后立即返回，画好后由后台协程把图片放进对话。 */
     private suspend fun draw(args: JSONObject, vm: MainViewModel): String {
         if (vm.busy) return "正在生成其它图片，请稍后"
         if (!useApi) withContext(Dispatchers.IO) { server.stop() }
-        working = tr("生成中")
         vm.prompt = args.getString("prompt")
         vm.negative = args.optString("negative_prompt")
         args.optInt("steps").takeIf { it in 1..60 }?.let { vm.steps = it }
         vm.error = null
         val before = vm.image
         vm.generate()
-        snapshotFlow { vm.busy }.first { !it }
-        val result = vm.image
-        return if (result != null && result !== before) {
-            lines += ChatLine(false, "", result)
-            "已生成并展示给用户"
-        } else "没有生成：${vm.error ?: "原因未知"}"
+        if (!vm.busy) return "没有生成：${vm.error ?: "原因未知"}"
+        val chat = chatId
+        lines += ChatLine(false, tr("提示词：{0}", vm.prompt))
+        viewModelScope.launch {
+            snapshotFlow { vm.busy }.first { !it }
+            if (chat != chatId) return@launch
+            val result = vm.image
+            if (result != null && result !== before) lines += ChatLine(false, "", result)
+            else vm.error?.let { error = it }
+            persist()
+        }
+        return "已开始绘画，完成后会自动显示给用户"
     }
 
     override fun onCleared() { server.stop() }

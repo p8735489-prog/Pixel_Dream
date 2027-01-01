@@ -1,6 +1,18 @@
 package io.inkrealm.app.ui
 
 import androidx.compose.ui.window.PopupProperties
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.unit.LayoutDirection
@@ -59,6 +71,7 @@ fun QuickParams(vm: MainViewModel) {
             )
             MenuChip("${vm.videoFps} fps", listOf(16, 24).map { f -> "$f fps" to { vm.videoFps = f } })
         }
+        if (type.isDit) LoraChip(vm)
         AppAssistChip(onClick = { editing = Editing.SEED }, label = { Text(tr("种子 {0}", vm.seedText.ifEmpty { tr("随机") })) })
     }
 
@@ -85,9 +98,9 @@ private fun MenuChip(current: String, options: List<Pair<String, () -> Unit>>) {
     }
 }
 
-/** 浮在按钮上方的横向滑动选择栏，打开时停在当前项附近。 */
+/** 浮在按钮上方的子弹窗，出现和消失都带缩放淡入淡出。 */
 @Composable
-private fun SlideBar(current: String, options: List<Pair<String, () -> Unit>>, onClose: () -> Unit) {
+private fun Floating(onClose: () -> Unit, content: @Composable (dismiss: () -> Unit) -> Unit) {
     val margin = with(LocalDensity.current) { 8.dp.roundToPx() }
     val position = remember(margin) {
         object : PopupPositionProvider {
@@ -95,15 +108,57 @@ private fun SlideBar(current: String, options: List<Pair<String, () -> Unit>>, o
                 IntOffset((windowSize.width - popupContentSize.width) / 2, (anchorBounds.top - popupContentSize.height - margin).coerceAtLeast(0))
         }
     }
-    val list = rememberLazyListState((options.indexOfFirst { it.first == current } - 1).coerceAtLeast(0))
-    Popup(position, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
-        Surface(
-            Modifier.padding(horizontal = 12.dp).widthIn(max = 640.dp),
-            shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp,
+    val state = remember { MutableTransitionState(false).apply { targetState = true } }
+    val dismiss = { state.targetState = false }
+    // 退场动画放完才真正移除弹窗
+    LaunchedEffect(state.isIdle, state.currentState) { if (state.isIdle && !state.currentState && !state.targetState) onClose() }
+    Popup(position, onDismissRequest = dismiss, properties = PopupProperties(focusable = true)) {
+        AnimatedVisibility(
+            state,
+            enter = fadeIn(tween(220)) + scaleIn(spring(dampingRatio = 0.7f, stiffness = 500f), 0.8f, TransformOrigin(0.5f, 1f)) + slideInVertically { it / 4 },
+            exit = fadeOut(tween(150)) + scaleOut(tween(150), 0.85f, TransformOrigin(0.5f, 1f)),
         ) {
+            Box(Modifier.padding(12.dp)) { content(dismiss) }
+        }
+    }
+}
+
+/** 横向滑动选择栏，打开时停在当前项附近。 */
+@Composable
+private fun SlideBar(current: String, options: List<Pair<String, () -> Unit>>, onClose: () -> Unit) {
+    val list = rememberLazyListState((options.indexOfFirst { it.first == current } - 1).coerceAtLeast(0))
+    Floating(onClose) { dismiss ->
+        Surface(Modifier.widthIn(max = 640.dp), shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
             LazyRow(state = list, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(options) { (label, action) ->
-                    AppFilterChip(label == current, { onClose(); action() }, label = { Text(label) })
+                    AppFilterChip(label == current, { action(); dismiss() }, label = { Text(label) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LoraChip(vm: MainViewModel) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        val count = vm.userLoras.count { it.name in vm.loraOn }
+        AppAssistChip(onClick = { open = true }, label = { Text(if (count == 0) "LoRA" else "LoRA $count") })
+        if (open) Floating({ open = false }) {
+            Surface(Modifier.widthIn(max = 420.dp).fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
+                Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()).padding(16.dp)) {
+                    if (vm.userLoras.isEmpty()) Text(tr("还没有 LoRA，请在 LoRA 页面导入或下载"))
+                    vm.userLoras.forEach { file ->
+                        val weight = vm.loraOn[file.name]
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(file.nameWithoutExtension, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+                                if (weight != null) Text("%.2f".format(weight), style = MaterialTheme.typography.labelSmall)
+                            }
+                            ThemedSwitch(weight != null) { on -> vm.setLora(file.name, if (on) 1f else null) }
+                        }
+                        if (weight != null) ThemedSlider(weight, { vm.setLora(file.name, it) }, 0f..2f)
+                    }
                 }
             }
         }

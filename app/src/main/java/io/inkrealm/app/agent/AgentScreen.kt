@@ -2,14 +2,19 @@ package io.inkrealm.app.agent
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -20,19 +25,33 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import io.inkrealm.app.i18n.tr
-import io.inkrealm.app.ui.MainViewModel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import io.inkrealm.app.ui.*
+import io.inkrealm.app.ui.liquid.GlassParams
+import io.inkrealm.app.ui.liquid.glass
+
+/** 对话页的面板：液态玻璃风格是真玻璃，M3E 用色调面。 */
+@Composable
+private fun Pane(modifier: Modifier, shape: Shape, color: Color, content: @Composable () -> Unit) {
+    val backdrop = LocalGlassBackdrop.current
+    if (uiStyle() == UiStyle.GLASS && backdrop != null) {
+        val params = LocalThemeController.current?.state?.glass ?: GlassParams()
+        Box(modifier.glass(backdrop, params, shape, color = color)) {
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface, content = content)
+        }
+    } else Surface(modifier, shape = shape, color = color, content = content)
+}
 
 @Composable
 fun AgentScreen(agent: AgentViewModel, vm: MainViewModel, modifier: Modifier = Modifier) {
     var settings by remember { mutableStateOf(false) }
+    var records by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
     val list = rememberLazyListState()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let(agent::attach) }
@@ -40,136 +59,136 @@ fun AgentScreen(agent: AgentViewModel, vm: MainViewModel, modifier: Modifier = M
     LaunchedEffect(agent.lines.size) { if (agent.lines.isNotEmpty()) list.animateScrollToItem(agent.lines.lastIndex) }
 
     Column(modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Surface(shape = MaterialTheme.shapes.extraLarge, color = c.surfaceContainer.copy(alpha = 0.85f)) {
-            Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { agent.show(false) }) { Icon(Icons.Outlined.Brush, tr("返回绘画")) }
-                Text(agent.title, Modifier.weight(1f), maxLines = 1, style = MaterialTheme.typography.titleSmall)
-                IconButton(onClick = agent::clear) { Icon(Icons.Outlined.DeleteSweep, tr("清空对话")) }
-                IconButton(onClick = { settings = true }) { Icon(Icons.Outlined.Tune, tr("对话模型")) }
+        Pane(Modifier.fillMaxWidth(), CircleShape, c.surfaceContainerHigh) {
+            Row(Modifier.padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                FilledTonalIconButton(onClick = { agent.show(false) }) { Icon(Icons.Outlined.Brush, tr("返回绘画")) }
+                Text(agent.title, Modifier.weight(1f).padding(horizontal = 8.dp), maxLines = 1, style = MaterialTheme.typography.titleMedium)
+                IconButton(onClick = { records = true }) { Icon(Icons.Outlined.History, tr("对话记录")) }
+                IconButton(onClick = agent::newChat) { Icon(Icons.Outlined.Add, tr("新对话")) }
+                IconButton(onClick = { settings = true }) { Icon(Icons.Outlined.Tune, tr("设置")) }
             }
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(agent.lines) { line ->
-                Box(Modifier.fillMaxWidth(), contentAlignment = if (line.user) Alignment.CenterEnd else Alignment.CenterStart) {
-                    Surface(
-                        Modifier.widthIn(max = 320.dp).animateContentSize(), shape = MaterialTheme.shapes.large,
-                        color = if (line.user) c.primaryContainer else c.surfaceContainerHigh,
-                    ) {
-                        Column(Modifier.padding(12.dp)) {
-                            line.image?.let {
-                                Image(it.asImageBitmap(), null, Modifier.fillMaxWidth().heightIn(max = 360.dp).clip(MaterialTheme.shapes.medium), contentScale = ContentScale.Fit)
-                            }
-                            if (line.text.isNotEmpty()) SelectionContainer { Text(line.text) }
-                        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn(
+                Modifier.fillMaxSize(), state = list, verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(vertical = 20.dp),
+            ) {
+                items(agent.lines, key = { it.key }) { line -> Bubble(line, agent) }
+            }
+            // 顶部和底部的渐变，深色模式下自动是深色
+            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(24.dp).background(Brush.verticalGradient(listOf(c.surface.copy(alpha = 0.9f), c.surface.copy(alpha = 0f)))))
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp).background(Brush.verticalGradient(listOf(c.surface.copy(alpha = 0f), c.surface.copy(alpha = 0.9f)))))
+        }
+        AnimatedVisibility(vm.busy) {
+            Pane(Modifier.fillMaxWidth(), MaterialTheme.shapes.large, c.tertiaryContainer) {
+                Row(Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(vm.status ?: tr("生成中"), style = MaterialTheme.typography.labelLarge)
+                        SmoothLinearWavyProgressIndicator(vm.progress ?: 0f, Modifier.fillMaxWidth().padding(top = 4.dp))
                     }
+                    AppTextButton(onClick = vm::stopGenerating) { Text(tr("停止绘画")) }
                 }
             }
         }
         agent.working?.let {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                LinearProgressIndicator(Modifier.weight(1f))
-                Text(vm.status ?: it, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelMedium)
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                Text(it, Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.labelMedium)
+                AppTextButton(onClick = agent::stop) { Text(tr("停止对话")) }
             }
         }
-        (agent.error)?.let { Text(it, color = c.error, style = MaterialTheme.typography.bodySmall, maxLines = 5) }
+        agent.error?.let { Text(it, color = c.error, style = MaterialTheme.typography.bodySmall, maxLines = 5) }
         agent.attachment?.let {
-            Image(it.asImageBitmap(), tr("当前图片"), Modifier.size(64.dp).clip(MaterialTheme.shapes.medium).clickable { agent.attachment = null }, contentScale = ContentScale.Crop)
+            Image(it.asImageBitmap(), tr("当前图片"), Modifier.size(72.dp).clip(RoundedCornerShape(16.dp)).clickable { agent.attachment = null }, contentScale = ContentScale.Crop)
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (agent.vision) IconButton(onClick = { pick.launch("image/*") }) { Icon(Icons.Outlined.Image, tr("添加图片")) }
-            OutlinedTextField(input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("描述画面")) }, maxLines = 4, shape = MaterialTheme.shapes.extraLarge)
-            if (agent.working != null) IconButton(onClick = { agent.stop(vm) }) { Icon(Icons.Outlined.Stop, tr("停止")) }
-            else IconButton(onClick = { agent.send(input, vm); input = "" }) { Icon(Icons.AutoMirrored.Outlined.Send, tr("发送")) }
+        Pane(Modifier.fillMaxWidth(), RoundedCornerShape(32.dp), c.surfaceContainerHigh) {
+            Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (agent.vision) IconButton(onClick = { pick.launch("image/*") }) { Icon(Icons.Outlined.Image, tr("添加图片")) }
+                TextField(
+                    input, { input = it }, Modifier.weight(1f), placeholder = { Text(tr("描述画面")) }, maxLines = 4,
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                    ),
+                )
+                FilledIconButton(onClick = { agent.send(input, vm); input = "" }, enabled = agent.working == null) {
+                    Icon(Icons.AutoMirrored.Outlined.Send, tr("发送"))
+                }
+            }
         }
     }
     if (settings) AgentSettings(agent) { agent.save(); settings = false }
+    if (records) Records(agent) { records = false }
 }
 
 @Composable
-private fun Toggle(label: String, value: Boolean, set: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f))
-        Switch(value, set)
+private fun Bubble(line: ChatLine, agent: AgentViewModel) {
+    val c = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxWidth(), contentAlignment = if (line.user) Alignment.CenterEnd else Alignment.CenterStart) {
+        val shape = RoundedCornerShape(24.dp, 24.dp, if (line.user) 6.dp else 24.dp, if (line.user) 24.dp else 6.dp)
+        Pane(Modifier.widthIn(max = 300.dp).animateContentSize(), shape, if (line.user) c.primaryContainer else c.surfaceContainerHigh) {
+            Column(Modifier.padding(if (line.image != null) 8.dp else 14.dp)) {
+                line.image?.let { image ->
+                    // 按图片比例排版，圆角才能落在图片本身上；点按可交给对话模型反推
+                    Image(
+                        image.asImageBitmap(), null,
+                        Modifier.fillMaxWidth().aspectRatio(image.width.toFloat() / image.height)
+                            .clip(RoundedCornerShape(20.dp)).clickable(enabled = agent.vision) { agent.attachment = image },
+                        contentScale = ContentScale.Crop,
+                    )
+                }
+                if (line.text.isNotEmpty()) SelectionContainer { Text(line.text, Modifier.padding(if (line.image != null) 6.dp else 0.dp)) }
+            }
+        }
     }
+}
+
+@Composable
+private fun Records(agent: AgentViewModel, close: () -> Unit) {
+    var asking by remember { mutableStateOf<ChatInfo?>(null) }
+    AppAlertDialog(
+        onDismissRequest = close,
+        title = { Text(tr("对话记录")) },
+        text = {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                if (agent.chats.isEmpty()) Text(tr("暂无记录"))
+                agent.chats.forEach { chat ->
+                    Row(Modifier.fillMaxWidth().clickable { agent.openChat(chat.id); close() }, verticalAlignment = Alignment.CenterVertically) {
+                        Text(chat.title.ifBlank { tr("图片对话") }, Modifier.weight(1f), maxLines = 1)
+                        IconButton(onClick = { asking = chat }) { Icon(Icons.Outlined.Delete, tr("删除")) }
+                    }
+                }
+            }
+        },
+        confirmButton = { AppTextButton(onClick = close) { Text(tr("确定")) } },
+    )
+    ConfirmDelete(asking?.title?.ifBlank { tr("图片对话") }, { asking = null }) { asking?.let { agent.deleteChat(it.id) }; asking = null }
 }
 
 @Composable
 private fun AgentSettings(agent: AgentViewModel, close: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    var query by remember { mutableStateOf("") }
-    var repos by remember { mutableStateOf(LlmModels.RECOMMENDED) }
-    var files by remember { mutableStateOf<List<GgufFile>>(emptyList()) }
-    var loading by remember { mutableStateOf(false) }
-    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(agent::import) }
-
-    fun load(block: () -> Unit) {
-        loading = true
-        scope.launch {
-            try { withContext(Dispatchers.IO) { block() } } catch (e: Exception) { agent.error = e.message } finally { loading = false }
-        }
-    }
-
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = close,
-        confirmButton = { TextButton(onClick = close) { Text(tr("确定")) } },
-        title = { Text(tr("对话模型")) },
+        title = { Text(tr("设置")) },
         text = {
-            Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(!agent.useApi, { agent.chooseApi(false) }, { Text(tr("本地模型")) })
-                    FilterChip(agent.useApi, { agent.chooseApi(true) }, { Text(tr("API 模型")) })
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("使用 NPU"), Modifier.weight(1f))
+                    ThemedSwitch(agent.npu) { agent.npu = it }
                 }
-                Toggle(tr("联网搜索"), agent.webSearch) { agent.webSearch = it }
-                if (agent.useApi) {
-                    OutlinedTextField(agent.apiBase, { agent.apiBase = it }, Modifier.fillMaxWidth(), label = { Text(tr("API 地址")) }, placeholder = { Text("https://api.example.com/v1") }, singleLine = true)
-                    OutlinedTextField(agent.apiKey, { agent.apiKey = it }, Modifier.fillMaxWidth(), label = { Text("API Key") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
-                    OutlinedTextField(agent.apiModel, { agent.apiModel = it }, Modifier.fillMaxWidth(), label = { Text(tr("模型名称")) }, singleLine = true)
-                    Toggle(tr("支持图片"), agent.apiVision) { agent.apiVision = it }
-                } else {
-                    Toggle(tr("使用 NPU"), agent.npu) { agent.npu = it }
-                    agent.models.forEach { m ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(agent.local?.name == m.name, { agent.choose(m.name) })
-                            Column(Modifier.weight(1f)) {
-                                Text(m.name, style = MaterialTheme.typography.bodyMedium)
-                                Text(describe(m.name, m.file.length(), m.vision), style = MaterialTheme.typography.labelSmall)
-                            }
-                            IconButton(onClick = { agent.delete(m) }) { Icon(Icons.Outlined.Delete, tr("删除")) }
-                        }
-                    }
-                    OutlinedButton(onClick = { importer.launch(arrayOf("*/*")) }) { Text(tr("导入 GGUF 文件")) }
-                    agent.downloading?.let {
-                        Text(it, style = MaterialTheme.typography.labelMedium)
-                        LinearProgressIndicator({ agent.progress }, Modifier.fillMaxWidth())
-                        TextButton(onClick = agent::cancelDownload) { Text(tr("暂停")) }
-                    }
-                    HorizontalDivider()
-                    OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text(tr("搜索社区模型")) }, singleLine = true,
-                        trailingIcon = { IconButton(onClick = { files = emptyList(); load { repos = if (query.isBlank()) LlmModels.RECOMMENDED else LlmModels.search(query) } }) { Icon(Icons.Outlined.Search, tr("搜索")) } })
-                    if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    if (files.isEmpty()) repos.forEach { repo ->
-                        Text(repo, Modifier.fillMaxWidth().clickable { load { files = LlmModels.files(repo) } }.padding(vertical = 8.dp))
-                    } else {
-                        TextButton(onClick = { files = emptyList() }) { Text(tr("返回")) }
-                        files.forEach { f ->
-                            val name = f.path.substringAfterLast('/')
-                            Column(Modifier.fillMaxWidth().clickable(enabled = agent.downloading == null) { agent.download(f) }.padding(vertical = 6.dp)) {
-                                Text(name, style = MaterialTheme.typography.bodyMedium)
-                                Text(describe(name, f.bytes, f.mmproj != null), style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("联网搜索"), Modifier.weight(1f))
+                    ThemedSwitch(agent.webSearch) { agent.webSearch = it }
                 }
-                agent.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                if (agent.webSearch) {
+                    Text(tr("搜索来源"), style = MaterialTheme.typography.labelLarge)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SearchSource.entries.forEach { s -> AppFilterChip(agent.source == s, { agent.source = s }, label = { Text(s.label) }) }
+                    }
+                    if (agent.source.needsKey) OutlinedTextField(agent.searchKey, { agent.searchKey = it }, Modifier.fillMaxWidth(), label = { Text("API Key") }, singleLine = true)
+                }
             }
         },
+        confirmButton = { AppTextButton(onClick = close) { Text(tr("确定")) } },
     )
-}
-
-private fun describe(name: String, bytes: Long, vision: Boolean): String {
-    val quant = LlmModels.quant(name)
-    return listOfNotNull(
-        LlmModels.params(name), quant, "%.1f GB".format(bytes / 1e9), if (vision) tr("视觉") else null,
-        if (LlmModels.npuFriendly(quant)) tr("适合 NPU") else null,
-    ).joinToString(" · ")
 }
