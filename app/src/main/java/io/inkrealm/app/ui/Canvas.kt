@@ -1,11 +1,5 @@
 package io.inkrealm.app.ui
 
-import io.inkrealm.app.ui.liquid.GlassParams
-import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.Backdrop
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.draw.clipToBounds
 
@@ -153,25 +147,21 @@ private fun DrawScope.pixels(rects: List<IntArray>, color: Color) {
     for ((x, y, w, h) in rects.map { it.toList() }) drawRect(color, Offset(x * cell, y * cell), Size(w * cell + 0.5f, h * cell + 0.5f))
 }
 
-/** 液态玻璃版：太阳和山先画进单独的图层，再盖一块真实折射、模糊它们的玻璃相框。 */
-@Composable
-private fun GlassAlbum(art: Dp, page: Backdrop) {
-    val own = rememberLayerBackdrop()
-    val params = (LocalThemeController.current?.state?.glass ?: GlassParams()).copy(
-        blur = 2f, refractionHeight = 14f, refractionAmount = 28f, dispersion = true,
-    )
-    val c = MaterialTheme.colorScheme
-    val cell = art / 16
-    Box(Modifier.size(art)) {
-        androidx.compose.foundation.Canvas(Modifier.fillMaxSize().layerBackdrop(own)) {
-            pixels(SUN, c.tertiary)
-            pixels(HILL, c.primary)
-        }
-        // 折射效果只支持圆角形状，这里用一格大小的圆角对应像素相框
-        Box(
-            Modifier.padding(horizontal = cell, vertical = cell * 2).fillMaxSize()
-                .glass(rememberCombinedBackdrop(page, own), params, RoundedCornerShape(cell * 1.5f), color = c.surface, shadow = true),
-        )
+private const val SCENE = 32
+
+/** 圆形像素风景：天空、太阳、星星、两层山和水面，铺满整个圆。返回颜色层级，0 为天空。 */
+private fun scenePixel(x: Int, y: Int): Int {
+    val far = 17 + kotlin.math.abs((x + 5) % 18 - 9) * 2 / 3
+    val near = 16 + kotlin.math.abs(x - 21) * 2 / 3
+    val sun = (x - 10) * (x - 10) + (y - 10) * (y - 10) <= 16
+    val stars = (x == 21 && y in 5..7) || (y == 6 && x in 20..22) || (x == 26 && y == 11) || (x == 16 && y == 4)
+    return when {
+        y >= 24 -> if ((y == 25 && x in 6..12) || (y == 27 && x in 17..25) || (y == 29 && x in 9..15)) 1 else 4
+        y >= near -> if (y - near < 2 && near < 20) 1 else 4
+        y >= far -> 3
+        sun || stars -> 2
+        y >= 13 && (x + y) % 2 == 0 && y >= 15 -> 5
+        else -> 0
     }
 }
 
@@ -182,14 +172,26 @@ private fun EmptyCanvas(art: androidx.compose.ui.unit.Dp) {
     // 存下标而不是文字：切换语言后同一句话跟着换
     val pick = androidx.compose.runtime.saveable.rememberSaveable { (0..prompts.size).random() }
     val c = MaterialTheme.colorScheme
-    val glass = LocalGlassBackdrop.current
-    val caption = c.primary.copy(alpha = 0.8f)
+    val glass = uiStyle() == UiStyle.GLASS
+    // 依次是天空、高光、太阳、远山、近山、晚霞
+    val gray = listOf(0x22888888, 0xCCFFFFFF, 0xFFB0B0B0, 0xFF9A9A9A, 0xFF777777, 0x44888888).map { Color(it) }
+    val caption = if (glass) Color(0xFF888888) else c.primary.copy(alpha = 0.8f)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        if (glass != null) GlassAlbum(art.coerceAtMost(112.dp), glass)
-        else androidx.compose.foundation.Canvas(Modifier.size(art)) {
-            pixels(FRAME, c.primaryContainer)
-            pixels(SUN, c.tertiary)
-            pixels(HILL, c.primary)
+        androidx.compose.foundation.Canvas(Modifier.size(art)) {
+            if (!glass) {
+                pixels(FRAME, c.primaryContainer)
+                pixels(SUN, c.tertiary)
+                pixels(HILL, c.primary)
+            } else {
+                val cell = size.width / SCENE
+                for (y in 0 until SCENE) for (x in 0 until SCENE) {
+                    // 圆外的格子不画，边缘保持像素锯齿
+                    val dx = x + 0.5f - SCENE / 2f
+                    val dy = y + 0.5f - SCENE / 2f
+                    if (dx * dx + dy * dy > SCENE * SCENE / 4f) continue
+                    drawRect(gray[scenePixel(x, y)], Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
+                }
+            }
         }
         Spacer(Modifier.height(12.dp))
         Text(tr(if (pick == prompts.size) now else prompts[pick]), color = caption, style = MaterialTheme.typography.titleMedium)

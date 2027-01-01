@@ -1,5 +1,11 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.outlined.Brush
@@ -188,7 +194,7 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
         val sheetHeight = maxHeight * 0.86f
         val screenHeight = maxHeight
         Box(Modifier.fillMaxSize().then(if (isGlass) Modifier.layerBackdrop(workbench) else Modifier)) {
-        Box(Modifier.fillMaxSize().then(if (isGlass) Modifier.layerBackdrop(paper) else Modifier).background(paperColor).then(if (isGlass) Modifier.glassSpots() else Modifier.background(homeGlow())))
+        Box(Modifier.fillMaxSize().then(if (isGlass) Modifier.layerBackdrop(paper) else Modifier).background(paperColor)) { if (!isGlass) HomeBackground() }
         Column(
             Modifier.fillMaxSize().safeDrawingPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -306,7 +312,7 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
         // 收起动画期间保留原来的菜单内容
         var shownMenu by remember { mutableStateOf(TopMenu.MORE) }
         if (menu != TopMenu.NONE) shownMenu = menu
-        val start = shownMenu == TopMenu.MODEL
+        val start = isGlass || shownMenu == TopMenu.MODEL
         val origin = TransformOrigin(if (start) 0.15f else 0.85f, 0f)
         AnimatedVisibility(
             menu != TopMenu.NONE,
@@ -327,7 +333,6 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
                                 }
                                 MenuRow(tr("前往商店")) { menu = TopMenu.NONE; open(Sheet.STORE) }
                             } else {
-                                if (isGlass) MenuRow(tr("图库")) { menu = TopMenu.NONE; open(Sheet.GALLERY) }
                                 MenuRow(tr("新画布")) { menu = TopMenu.NONE; vm.newCanvas() }
                                 MenuRow(tr("导入图片")) { menu = TopMenu.NONE; openPicker() }
                                 MenuRow(tr("保存"), vm.image != null) { menu = TopMenu.NONE; vm.save() }
@@ -362,7 +367,12 @@ private fun TopRow(vm: MainViewModel, open: (Sheet) -> Unit, backdrop: Backdrop?
     CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
         val ios = uiStyle() == UiStyle.GLASS
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (ios) Spacer(Modifier.width(56.dp))   // 和右侧按钮对称，让模型名居中
+            if (ios) {
+                GlassCard(color = MaterialTheme.colorScheme.surface, shape = CircleShape, floating = true) {
+                    IconButton(onClick = onMenu, modifier = Modifier.size(48.dp)) { AppIcon(IconKey.MORE, tr("更多")) }
+                }
+                Spacer(Modifier.width(8.dp))
+            }
             Box(Modifier.weight(1f), contentAlignment = if (ios) Alignment.Center else Alignment.CenterStart) {
                 GlassCard(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(50), floating = true) {
                     Row(
@@ -377,8 +387,8 @@ private fun TopRow(vm: MainViewModel, open: (Sheet) -> Unit, backdrop: Backdrop?
             Spacer(Modifier.width(8.dp))
             GlassCard(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(50), floating = true) {
                 Row(Modifier.height(48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (!ios) IconButton(onClick = { open(Sheet.GALLERY) }) { AppIcon(IconKey.GALLERY, tr("图库")) }
-                    IconButton(onClick = onMenu) { AppIcon(IconKey.MORE, tr("更多")) }
+                    IconButton(onClick = { open(Sheet.GALLERY) }) { AppIcon(IconKey.GALLERY, tr("图库")) }
+                    if (!ios) IconButton(onClick = onMenu) { AppIcon(IconKey.MORE, tr("更多")) }
                 }
             }
         }
@@ -580,29 +590,42 @@ private fun UpdateBanner(vm: MainViewModel) {
     }
 }
 
-/** 主页背景：整屏一层很淡的主色渐变，上浓下淡。 */
+/** M3E 主页背景：0.43 的花形色块，加一层缓慢向上滚动的像素点。 */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun homeGlow(): Brush {
+private fun BoxScope.HomeBackground() {
     val c = MaterialTheme.colorScheme
-    return Brush.verticalGradient(
-        0f to c.primaryContainer.copy(alpha = 0.45f),
-        0.6f to c.primaryContainer.copy(alpha = 0.08f),
-        1f to c.tertiaryContainer.copy(alpha = 0.18f),
+    // 40 秒滚过一格图案；只在绘制阶段读取，不触发重组
+    val scroll = rememberInfiniteTransition(label = "pixels").animateFloat(
+        0f, 1f, infiniteRepeatable(tween(40_000, easing = LinearEasing), RepeatMode.Restart), label = "scroll",
     )
-}
-
-/** 液态玻璃背景：左右下方两团很淡的光斑，让玻璃的折射看得出来。 */
-@Composable
-private fun Modifier.glassSpots(): Modifier {
-    val c = MaterialTheme.colorScheme
-    val a = c.primary.copy(alpha = 0.28f)
-    val b = c.tertiary.copy(alpha = 0.24f)
-    return drawBehind {
-        fun spot(color: Color, x: Float, y: Float, r: Float) {
-            val center = Offset(size.width * x, size.height * y)
-            drawCircle(Brush.radialGradient(listOf(color, color.copy(alpha = 0f)), center, r), r, center)
-        }
-        spot(a, 0.2f, 0.72f, size.width * 0.75f)
-        spot(b, 0.9f, 0.88f, size.width * 0.65f)
-    }
+    val dot = c.primary.copy(alpha = 0.16f)
+    Box(
+        Modifier.align(Alignment.TopEnd).offset(x = 80.dp, y = 70.dp).size(230.dp)
+            .background(c.primaryContainer.copy(alpha = 0.55f), MaterialShapes.Cookie9Sided.toShape()),
+    )
+    Box(
+        Modifier.align(Alignment.CenterStart).offset(x = (-90).dp, y = 30.dp).size(200.dp).rotate(24f)
+            .background(c.tertiaryContainer.copy(alpha = 0.5f), RoundedCornerShape(56.dp)),
+    )
+    Box(
+        Modifier.align(Alignment.BottomEnd).offset(x = 30.dp, y = (-130).dp).size(170.dp)
+            .background(c.secondaryContainer.copy(alpha = 0.55f), MaterialShapes.Cookie4Sided.toShape()),
+    )
+    Box(
+        Modifier.fillMaxSize().drawBehind {
+            val tile = 160.dp.toPx()
+            val px = 5.dp.toPx()
+            val points = listOf(0.08f to 0.12f, 0.55f to 0.30f, 0.30f to 0.62f, 0.82f to 0.78f)
+            var top = -scroll.value * tile
+            while (top < size.height) {
+                var left = 0f
+                while (left < size.width) {
+                    for ((x, y) in points) drawRect(dot, Offset(left + x * tile, top + y * tile), Size(px, px))
+                    left += tile
+                }
+                top += tile
+            }
+        },
+    )
 }
