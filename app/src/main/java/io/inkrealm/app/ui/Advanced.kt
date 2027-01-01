@@ -38,7 +38,7 @@ import io.inkrealm.app.core.formatBytes
 import io.inkrealm.app.engine.RunPrefs
 import kotlin.math.roundToInt
 
-const val APP_VERSION = "0.48.0"
+const val APP_VERSION = "0.49.0"
 
 /** 高级设置：内存、预览、保存、运行库、存储、日志。 */
 @Composable
@@ -255,6 +255,11 @@ private fun RunOnSection(vm: MainViewModel) {
                 int8Hmx = it
                 RunPrefs.setInt8Hmx(context, it)
             }
+        }
+        var mmap by remember { mutableStateOf(RunPrefs.mmap(context)) }
+        SwitchRow(tr("内存映射加载"), tr("实验功能，仅 DiT 模型：权重按需从闪存读取，少占内存，可能变慢。出错请关闭。"), mmap) {
+            mmap = it
+            RunPrefs.setMmap(context, it)
         }
         var spectrum by remember { mutableStateOf(RunPrefs.spectrum(context)) }
         var keep by remember { mutableStateOf(RunPrefs.keepRunners(context, vm.chip.arch)) }
