@@ -10,14 +10,17 @@ import kotlinx.coroutines.ensureActive
 
 /** DiT 引擎（libdit_engine.so）首次使用时下载；DSP 端的 skel 文件随 APK 打包。 */
 object DitEngine {
-    private const val TAG_DIR = "dit-engine-abi112-next6"
+    private const val TAG_DIR = "dit-engine-abi114-next16"
     private const val URL = "https://github.com/AbrahamPaulJ/nightmare-mobile/releases/download/$TAG_DIR/$TAG_DIR.zip"
     /** GitHub 连不上时的备用源：同一个压缩包。版本必须和 upstream.lock 的引擎核心一起换，否则报 ABI mismatch。 */
     private const val HF_URL = "https://huggingface.co/AbrahamPJ/nightmare-dit-engine/resolve/main/$TAG_DIR.zip"
-    private const val ZIP_BYTES = 23_562_248L
-    private const val SO_BYTES = 56_710_264L
-    private const val SHA = "ec3b837ea8231586b2a79af246c1ce71fe84006836daf414f13fc01ad681e9a6"
+    private const val ZIP_BYTES = 23_619_209L
+    private const val SO_BYTES = 56_814_576L
+    private const val SHA = "cb70b1868bda32b90e68d66075646241d4963596fffca3d43dcc5a24f5d416bd"
     private const val FILE = "libdit_engine.so"
+
+    /** 当前版本的引擎是否已经下载好。 */
+    fun ready(dir: File): Boolean = File(dir, FILE).length() == SO_BYTES
 
     suspend fun prepare(context: Context, dir: File, onStatus: (String) -> Unit) {
         // skel 必须和引擎配套，每次覆盖，避免升级后残留旧版本

@@ -36,9 +36,10 @@ import io.inkrealm.app.core.KEEP_RUNNERS_RAM
 import io.inkrealm.app.core.RunOn
 import io.inkrealm.app.core.formatBytes
 import io.inkrealm.app.engine.RunPrefs
+import io.inkrealm.app.engine.SpeedMode
 import kotlin.math.roundToInt
 
-const val APP_VERSION = "0.50.1"
+const val APP_VERSION = "0.51.0"
 
 /** 高级设置：内存、预览、保存、运行库、存储、日志。 */
 @Composable
@@ -256,15 +257,30 @@ private fun RunOnSection(vm: MainViewModel) {
                 RunPrefs.setInt8Hmx(context, it)
             }
         }
-        var quality by remember { mutableStateOf(RunPrefs.quality(context)) }
-        SwitchRow(tr("画质优先"), tr("更接近电脑出图，仅 DiT 模型"), quality) {
-            quality = it
-            RunPrefs.setQuality(context, it)
+        var mode by remember { mutableStateOf(RunPrefs.mode(context)) }
+        Text(tr("速度模式"), style = MaterialTheme.typography.bodyMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            SpeedMode.entries.forEach { m ->
+                AppFilterChip(mode == m, { mode = m; RunPrefs.setMode(context, m) }, label = { Text(tr(m.label)) }, enabled = !vm.busy)
+            }
         }
         Text(
-            tr("做法：用 16 位运算代替 INT8，并停用跳步加速。副作用：出图变慢、发热和耗电增加。模型文件本身的 Q4 / Q8 量化无法补回；8s Gen 3 / 8s Gen 4 没有 fp16，仍会用 INT8。"),
+            tr(
+                when (mode) {
+                    SpeedMode.BALANCED -> "按下面各项设置运行。"
+                    SpeedMode.FAST -> "做法：INT8 运算、跳步加速（仅 Anima 与 MOSS）、8 个 CPU 线程。副作用：画面略软、和 16 位略有不同，发热更高。"
+                    SpeedMode.QUALITY -> "做法：用 16 位运算代替 INT8，并停用跳步加速。副作用：出图变慢、发热和耗电增加。模型文件本身的 Q4 / Q8 量化无法补回；8s Gen 3 / 8s Gen 4 没有 fp16，仍会用 INT8。"
+                },
+            ),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        var threads by remember { mutableStateOf(RunPrefs.threads(context)) }
+        Text(tr("CPU 线程数（文本编码与解码）"), style = MaterialTheme.typography.bodyMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(0, 4, 6, 8).forEach { n ->
+                AppFilterChip(threads == n, { threads = n; RunPrefs.setThreads(context, n) }, label = { Text(if (n == 0) tr("自动") else "$n") }, enabled = !vm.busy)
+            }
+        }
         var mmap by remember { mutableStateOf(RunPrefs.mmap(context)) }
         SwitchRow(tr("内存映射加载"), tr("实验功能，仅 DiT 模型：权重按需从闪存读取，少占内存，可能变慢。出错请关闭。"), mmap) {
             mmap = it

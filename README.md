@@ -84,7 +84,8 @@ Both are in Settings → Advanced and affect DiT models only.
 
 | Option | How it works | Side effects |
 |---|---|---|
-| Quality first | 16-bit math instead of INT8, step skipping off | Slower, more heat. Cannot restore Q4 / Q8 weight quantization; 8s Gen 3 / 8s Gen 4 still use INT8 |
+| Fastest mode | INT8, step skipping (Anima, MOSS), 8 CPU threads | Softer images, more heat |
+| Quality first mode | 16-bit math instead of INT8, step skipping off | Slower, more heat. Cannot restore Q4 / Q8 weight quantization; 8s Gen 3 / 8s Gen 4 still use INT8 |
 | Memory-mapped loading (experimental) | Weights are read from storage on demand | May be slower; saves little for weights held by the NPU |
 
 ## Requirements
