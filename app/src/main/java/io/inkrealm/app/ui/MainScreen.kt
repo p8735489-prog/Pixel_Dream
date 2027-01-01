@@ -1,5 +1,8 @@
 package io.inkrealm.app.ui
 
+import androidx.lifecycle.viewmodel.compose.viewModel
+import io.inkrealm.app.agent.AgentViewModel
+import io.inkrealm.app.agent.AgentScreen
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import io.inkrealm.app.engine.H3Engine
@@ -142,6 +145,7 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
     }
 
     val motion = MaterialTheme.motionScheme
+    val agent = viewModel<AgentViewModel>()
     val theme = LocalThemeController.current?.state ?: ThemeState()
     val isGlass = theme.ui == UiStyle.GLASS
     // 两层取样源：纸面给输入框用；整个工作台给浮在上面的面板和标签栏用（玻璃不能取样自己所在的层）
@@ -220,14 +224,24 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (vm.updateBanner) UpdateBanner(vm)
-            Box(Modifier.padding(horizontal = 12.dp)) { TopRow(vm, open, paper.takeIf { isGlass }, { menu = TopMenu.MODEL }) { menu = TopMenu.MORE } }
-            CompositionLocalProvider(LocalGlassBackdrop provides paper.takeIf { isGlass }) {
-                CanvasArea(vm, Modifier.weight(1f).fillMaxWidth())
-            }
-            CompositionLocalProvider(LocalGlassBackdrop provides paper.takeIf { isGlass }) {
-                // 键盘弹出或小屏时面板自己滚动，不把画布挤没
-                Box(Modifier.padding(horizontal = 12.dp).widthIn(max = 640.dp).heightIn(max = screenHeight * if (typing) 0.45f else 0.52f).verticalScroll(rememberScrollState())) {
-                    PromptPanel(vm, openPicker, Modifier.fillMaxWidth())
+            // 绘画页和对话页之间带动画切换
+            AnimatedContent(
+                agent.active, Modifier.weight(1f).fillMaxWidth(),
+                transitionSpec = { (fadeIn(tween(320)) + scaleIn(tween(320), initialScale = 0.92f)) togetherWith fadeOut(tween(160)) },
+                label = "agent",
+            ) { chatting ->
+                if (chatting) AgentScreen(agent, vm, Modifier.fillMaxSize())
+                else Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.padding(horizontal = 12.dp)) { TopRow(vm, open, paper.takeIf { isGlass }, { menu = TopMenu.MODEL }) { menu = TopMenu.MORE } }
+                CompositionLocalProvider(LocalGlassBackdrop provides paper.takeIf { isGlass }) {
+                    CanvasArea(vm, Modifier.weight(1f).fillMaxWidth())
+                }
+                CompositionLocalProvider(LocalGlassBackdrop provides paper.takeIf { isGlass }) {
+                    // 键盘弹出或小屏时面板自己滚动，不把画布挤没
+                    Box(Modifier.padding(horizontal = 12.dp).widthIn(max = 640.dp).heightIn(max = screenHeight * if (typing) 0.45f else 0.52f).verticalScroll(rememberScrollState())) {
+                        PromptPanel(vm, openPicker, Modifier.fillMaxWidth())
+                    }
+                }
                 }
             }
             val reserve by animateDpAsState(if (typing) 0.dp else 80.dp, label = "tabReserve")
@@ -289,7 +303,7 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
                     ) {
                     Box(Modifier.weight(1f).fillMaxWidth().then(if (last == Sheet.SETTINGS) Modifier else Modifier.fadeTop())) {
                         when (last) {
-                            Sheet.MODEL -> ModelList(vm, onPicked = close) { sheetName = Sheet.STORE.name }
+                            Sheet.MODEL -> ModelList(vm, onPicked = { agent.show(false); close() }, onAgent = { agent.show(true); close() }) { sheetName = Sheet.STORE.name }
                             Sheet.STORE -> PanelContent(Panel.STORE, vm)
                             Sheet.GALLERY -> PanelContent(Panel.PROJECTS, vm)
                             Sheet.CREATE -> PanelContent(Panel.SETTINGS, vm)
@@ -536,8 +550,14 @@ private fun GlassSegments(labels: List<String>, index: Int, modifier: Modifier, 
 }
 
 @Composable
-private fun ModelList(vm: MainViewModel, onPicked: () -> Unit, onStore: () -> Unit) {
+private fun ModelList(vm: MainViewModel, onPicked: () -> Unit, onAgent: () -> Unit, onStore: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LocalBarPadding.current).padding(horizontal = 12.dp)) {
+        Surface(onClick = onAgent, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.tertiaryContainer) {
+            Column(Modifier.padding(16.dp)) {
+                Text(tr("对话智能体"), style = MaterialTheme.typography.titleSmall)
+                Text(tr("用本地或 API 模型对话，控制出图"), style = MaterialTheme.typography.bodySmall)
+            }
+        }
         vm.models.forEach { m ->
             val current = m.id == vm.model?.id
             Surface(

@@ -67,8 +67,55 @@ jobs:
           path: out
           if-no-files-found: error
 
+  # Agent 用的 llama.cpp 推理服务（CPU + Hexagon NPU），版本固定
+  llm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container: ghcr.io/snapdragon-toolchain/arm64-android:v0.8@sha256:e39e5e9c0957550a92c0de756b7556d81196c7c7f7328ed80de252bfb4878adf
+    defaults:
+      run:
+        shell: bash
+    env:
+      LLAMA_TAG: b13880
+    steps:
+      - uses: actions/cache@v4
+        id: llmcache
+        with:
+          path: out
+          key: llm-v1-b13880
+
+      - name: 编译 llama-server
+        if: steps.llmcache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          src="$RUNNER_TEMP/llama"
+          git clone -q --depth 1 --branch "$LLAMA_TAG" https://github.com/ggml-org/llama.cpp "$src"
+          export ANDROID_NDK_ROOT=$(ls -d /opt/android-ndk-* | head -1)
+          export HEXAGON_SDK_ROOT=$(ls -d /opt/hexagon/* | head -1)
+          cmake -S "$src" -B "$src/build" -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-31 -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_FLAGS="-march=armv8.2-a+fp16+dotprod -D_GNU_SOURCE" \
+            -DCMAKE_CXX_FLAGS="-march=armv8.2-a+fp16+dotprod -D_GNU_SOURCE" \
+            -DBUILD_SHARED_LIBS=OFF -DGGML_OPENMP=OFF -DGGML_LLAMAFILE=OFF -DGGML_HEXAGON=ON \
+            -DHEXAGON_SDK_ROOT="$HEXAGON_SDK_ROOT" -DPREBUILT_LIB_DIR=android_aarch64 -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF \
+            -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=ON -DLLAMA_BUILD_TOOLS=ON
+          cmake --build "$src/build" --target llama-server htp-v73 htp-v75 htp-v79 htp-v81 -j "$(nproc)"
+          mkdir -p out/jniLibs/arm64-v8a out/assets/llmlibs
+          cp "$src/build/bin/llama-server" out/jniLibs/arm64-v8a/libllamaserver.so
+          "$ANDROID_NDK_ROOT"/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip out/jniLibs/arm64-v8a/libllamaserver.so
+          find "$src/build" -name 'libggml-htp-v*.so' -exec cp {} out/assets/llmlibs/ \;
+          ls -l out/jniLibs/arm64-v8a out/assets/llmlibs
+          test -f out/assets/llmlibs/libggml-htp-v75.so
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: llm-engine
+          path: out
+          if-no-files-found: error
+
   apk:
-    needs: h3
+    needs: [h3, llm]
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
@@ -139,6 +186,12 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: h3-engine
+          path: app/src/main
+
+      - name: 放入 llama.cpp 引擎
+        uses: actions/download-artifact@v4
+        with:
+          name: llm-engine
           path: app/src/main
 
       - uses: actions/setup-java@v4

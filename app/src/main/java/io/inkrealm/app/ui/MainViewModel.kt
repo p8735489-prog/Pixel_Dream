@@ -1428,6 +1428,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private var lastFastModel: String? = null
 
+    /** 对话模型加载前调用：空闲时卸掉绘画引擎腾出内存。 */
+    fun releaseEngine() { if (!busy) { warmJob?.cancel(); backend.stop() } }
+
     fun generate() {
         val m = model ?: run { error = tr("请先下载或导入模型"); return }
         if (busy || prompt.isBlank()) return

@@ -24,3 +24,5 @@
 Content filter
   OpenNSFW2 by bhky (MIT), based on Yahoo open_nsfw (BSD-2-Clause).
   ONNX export: AbrahamPJ/nightmare-nsfw-filter. Runtime: ONNX Runtime (MIT).
+
+llama.cpp (MIT), https://github.com/ggml-org/llama.cpp - llama-server is built from tag b13880.
