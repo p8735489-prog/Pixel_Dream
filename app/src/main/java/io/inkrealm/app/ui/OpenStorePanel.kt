@@ -1,7 +1,6 @@
 package io.inkrealm.app.ui
 
 import io.inkrealm.app.core.buildFor
-import io.inkrealm.app.core.hiddenForArch
 import io.inkrealm.app.core.unusableReason
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -250,7 +249,6 @@ fun OpenStorePanel(vm: MainViewModel) {
         state.message?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
         if (repo == null) {
             val official = if (state.lora) emptyList() else OpenStore.officialMatches(state.query).mapNotNull(DitCatalog::byId)
-                .filterNot { hiddenForArch(it.id, vm.chip.arch) }
             items(official, key = { "official-" + it.id }) { spec ->
                 GlassCard(Modifier.fillMaxWidth()) {
                     ListItem(

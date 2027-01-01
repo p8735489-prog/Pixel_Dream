@@ -257,9 +257,9 @@ object DitCatalog {
                 RemoteFile("https://huggingface.co/AbrahamPJ/nightmare-dit-engine/resolve/main/taehv/taew2_1.safetensors", "tae.safetensors", 22642902L, fallbackUrl = "https://raw.githubusercontent.com/madebyollin/taehv/fa579a9a726b0a55951998d73e309bfdf0abd342/safetensors/taew2_1.safetensors"),
             )),
         )),
-        // v79 及以上（8 Elite / 8 Gen 5）用不了 ConvRot 加速版，提供 Q4_0 普通版
+        // Q4_0 普通版：8 Gen 2（v73）及以上都可下载
         DitSpec("minimax_h3_image", "MiniMax H3 Image", EngineType.KREA2, "h3image", 6, 1.0f, listOf(
-            DitBuild(79, 10L shl 30, listOf(
+            DitBuild(73, 10L shl 30, listOf(
                 RemoteFile("https://huggingface.co/AbrahamPJ/minimax-h3-image-q4_0-gguf/resolve/main/minimax_h3_image_q4_0.gguf", "dit.gguf", 11573102144L),
                 RemoteFile("https://huggingface.co/Comfy-Org/MiniMax-H3-Image/resolve/main/vae/minimax_h3_image_vae_fp16.safetensors", "vae.safetensors", 1168505312L),
                 RemoteFile("https://huggingface.co/NicoLab28/ClipProj-MiniMax-H3/resolve/main/mmh3-4b-ClipProj-v3.1.safetensors", "clipproj.safetensors", 26256128L),
@@ -268,7 +268,7 @@ object DitCatalog {
             )),
         )),
         // 加速引擎来自 yukkuri-Dev/local-dream，INT4 ConvRot 权重只用于 v73 / v75
-        DitSpec("minimax_h3_fast", "MiniMax H3 Image Fast", EngineType.KREA2, "h3fast", 6, 1.0f, listOf(
+        DitSpec("minimax_h3_fast", "MiniMax H3 Image Fast（加速版）", EngineType.KREA2, "h3fast", 6, 1.0f, listOf(
             DitBuild(73, 10L shl 30, listOf(
                 RemoteFile("https://huggingface.co/toxicdog/MiniMax-H3-Image-INT4-ConvRot/resolve/main/diffusion_models/minimax_h3_image_pruned_int4_convrot.safetensors", "dit.safetensors", 11345543170L),
                 RemoteFile("https://huggingface.co/bartowski/Qwen_Qwen3-VL-8B-Instruct-GGUF/resolve/main/Qwen_Qwen3-VL-8B-Instruct-Q4_0.gguf", "llm.gguf", 4787333600L),

@@ -59,6 +59,7 @@ fun DitSpec.unusableReason(chip: Chip, ramBytes: Long): Pair<String, String>? {
     val minArch = builds.minOf { it.minArch }
     val minRam = builds.minOf { it.minRamBytes }
     return when {
+        id == "minimax_h3_fast" && chip.arch >= 79 -> "加速版只支持 8 Gen 2 / 8 Gen 3，本机请用 MiniMax H3 Image" to ""
         !chip.qualcomm -> "需要高通骁龙芯片" to ""
         !Chips.isKnown(chip) || chip.soc in DIT_UNSUPPORTED_SOCS || chipBlocked(chip) -> "该芯片不支持此模型：{0}" to chip.soc
         chip.arch < minArch -> "需要 Hexagon v{0} 或更新" to minArch.toString()
@@ -66,10 +67,6 @@ fun DitSpec.unusableReason(chip: Chip, ramBytes: Long): Pair<String, String>? {
         else -> "该芯片不支持此模型：{0}" to chip.soc
     }
 }
-
-/** MiniMax H3 有两个版本，列表里只显示适合本机架构的那个。 */
-fun hiddenForArch(id: String, arch: Int): Boolean =
-    if (arch >= 79) id == "minimax_h3_fast" else id == "minimax_h3_image"
 
 data class DitLaunch(val args: List<String>, val env: Map<String, String>)
 
