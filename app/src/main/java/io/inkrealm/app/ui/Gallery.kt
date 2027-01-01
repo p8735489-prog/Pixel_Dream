@@ -1,5 +1,8 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.platform.LocalView
+import android.view.WindowManager
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.ui.platform.LocalContext
 import java.util.Locale
@@ -141,7 +144,17 @@ private fun Viewer(vm: MainViewModel, start: Int, onClose: () -> Unit) {
     val context = LocalContext.current
     val file = vm.history.getOrNull(pager.currentPage) ?: return
     Dialog(onDismissRequest = { if (details) details = false else onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
+        // 液态玻璃下大图页半透明，并模糊后面的内容
+        val glass = uiStyle() == UiStyle.GLASS
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            if (glass && window != null) {
+                window.setDimAmount(0f)
+                window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                window.attributes = window.attributes.also { it.blurBehindRadius = 90 }
+            }
+        }
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (glass) 0.5f else 1f))) {
             HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = !zoomed, pageSpacing = 16.dp, key = { vm.history.getOrNull(it)?.name ?: it }) { page ->
                 vm.history.getOrNull(page)?.let { item ->
                     ZoomImage(item, pager.currentPage == page, onZoom = { zoomed = it }) { if (details) details = false else chrome = !chrome }
