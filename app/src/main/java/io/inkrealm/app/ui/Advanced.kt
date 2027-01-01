@@ -1,5 +1,8 @@
 package io.inkrealm.app.ui
 
+import io.inkrealm.app.core.INT8_FAMILIES
+import io.inkrealm.app.core.DitImport
+import io.inkrealm.app.core.DitCatalog
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
@@ -39,7 +42,7 @@ import io.inkrealm.app.engine.RunPrefs
 import io.inkrealm.app.engine.SpeedMode
 import kotlin.math.roundToInt
 
-const val APP_VERSION = "0.53.0"
+const val APP_VERSION = "0.54.0"
 
 /** 高级设置：内存、预览、保存、运行库、存储、日志。 */
 @Composable
@@ -273,6 +276,11 @@ internal fun RunOnSection(vm: MainViewModel) {
             ),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        val family = vm.model?.let { DitCatalog.byId(it.id)?.family ?: DitImport.familyOf(it.dir)?.family }
+        val affected = family in INT8_FAMILIES && vm.chip.arch in 75..81 && !Chips.noFp16(vm.chip)
+        if (mode == SpeedMode.QUALITY && !affected) {
+            Text(tr("当前模型或芯片上，画质优先与均衡的运算精度相同。"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
         var threads by remember { mutableStateOf(RunPrefs.threads(context)) }
         Text(tr("CPU 线程数（文本编码与解码）"), style = MaterialTheme.typography.bodyMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

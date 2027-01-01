@@ -1,5 +1,17 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
 import io.inkrealm.app.i18n.tr
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -63,9 +75,36 @@ private fun MenuChip(current: String, options: List<Pair<String, () -> Unit>>) {
     var open by remember { mutableStateOf(false) }
     Box {
         AppAssistChip(onClick = { open = true }, label = { Text(current) })
-        AppDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        if (options.size > 5) {
+            if (open) SlideBar(current, options) { open = false }
+        } else AppDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { (label, action) ->
                 DropdownMenuItem(text = { Text(label) }, onClick = { open = false; action() })
+            }
+        }
+    }
+}
+
+/** 浮在按钮上方的横向滑动选择栏，打开时停在当前项附近。 */
+@Composable
+private fun SlideBar(current: String, options: List<Pair<String, () -> Unit>>, onClose: () -> Unit) {
+    val margin = with(LocalDensity.current) { 8.dp.roundToPx() }
+    val position = remember(margin) {
+        object : PopupPositionProvider {
+            override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) =
+                IntOffset((windowSize.width - popupContentSize.width) / 2, (anchorBounds.top - popupContentSize.height - margin).coerceAtLeast(0))
+        }
+    }
+    val list = rememberLazyListState((options.indexOfFirst { it.first == current } - 1).coerceAtLeast(0))
+    Popup(position, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
+        Surface(
+            Modifier.padding(horizontal = 12.dp).widthIn(max = 640.dp),
+            shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp,
+        ) {
+            LazyRow(state = list, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(options) { (label, action) ->
+                    AppFilterChip(label == current, { onClose(); action() }, label = { Text(label) })
+                }
             }
         }
     }

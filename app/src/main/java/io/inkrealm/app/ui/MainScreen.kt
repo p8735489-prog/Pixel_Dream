@@ -1,5 +1,6 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.asComposePath
@@ -203,7 +204,7 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
         val fog = if (theme.background != 0L) 0.35f else 0.85f
         Box(Modifier.fillMaxSize().then(if (isGlass) Modifier.layerBackdrop(workbench) else Modifier)) {
         Box(Modifier.fillMaxSize().then(if (isGlass) Modifier.layerBackdrop(paper) else Modifier).background(paperColor)) {
-            if (theme.background != 0L) Wallpaper(theme.background) else if (!isGlass) HomeBackground()
+            if (theme.background != 0L) Wallpaper(theme.background) else if (!isGlass) HomeBackground(vm.busy)
         }
         Column(
             Modifier.fillMaxSize().safeDrawingPadding(),
@@ -604,16 +605,24 @@ private fun UpdateBanner(vm: MainViewModel) {
 /** M3E 主页背景：两个花形齿轮，一边反向慢转一边在两种形状间变形。 */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun BoxScope.HomeBackground() {
+private fun BoxScope.HomeBackground(busy: Boolean) {
     val c = MaterialTheme.colorScheme
-    val transition = rememberInfiniteTransition(label = "gears")
-    // 动画值只在绘制阶段读取，不触发重组
-    val turn = transition.animateFloat(
-        0f, 360f, infiniteRepeatable(tween(30_000, easing = LinearEasing), RepeatMode.Restart), label = "turn",
-    )
-    val morph = transition.animateFloat(
-        0f, 1f, infiniteRepeatable(tween(6_000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "morph",
-    )
+    // 0 是闲置，1 是生成中；中间值连续过渡，所以加速和减速都没有跳变
+    val boost = animateFloatAsState(if (busy) 1f else 0f, tween(1_200, easing = FastOutSlowInEasing), label = "boost")
+    val turn = remember { mutableFloatStateOf(0f) }
+    val phase = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        var last = withFrameNanos { it }
+        while (true) {
+            withFrameNanos { now ->
+                val seconds = ((now - last) / 1e9f).coerceAtMost(0.1f)
+                last = now
+                // 闲置 12°/秒、6 秒变形一次；生成时 150°/秒、0.8 秒变形一次
+                turn.floatValue = (turn.floatValue + seconds * (12f + 138f * boost.value)) % 360f
+                phase.floatValue = (phase.floatValue + seconds * (1f / 6f + (1.25f - 1f / 6f) * boost.value)) % 2f
+            }
+        }
+    }
     val big = remember { Morph(MaterialShapes.Cookie9Sided, MaterialShapes.Sunny) }
     val small = remember { Morph(MaterialShapes.Cookie12Sided, MaterialShapes.Cookie6Sided) }
     val bigColor = c.primaryContainer.copy(alpha = 0.6f)
@@ -623,15 +632,16 @@ private fun BoxScope.HomeBackground() {
         Modifier.fillMaxSize().drawBehind {
             fun gear(shape: Morph, color: Color, x: Float, y: Float, side: Float, degrees: Float) {
                 // 形状的坐标是 0..1，先移到位置，再绕自身中心旋转并放大
-                val outline = shape.toPath(morph.value, path).asComposePath()
+                val progress = (1f - kotlin.math.cos(phase.floatValue * Math.PI.toFloat())) / 2f
+                val outline = shape.toPath(progress, path).asComposePath()
                 withTransform({
                     translate(x - side / 2, y - side / 2)
                     rotate(degrees, Offset(side / 2, side / 2))
                     scale(side, side, Offset.Zero)
                 }) { drawPath(outline, color) }
             }
-            gear(big, bigColor, size.width * 0.92f, size.height * 0.24f, size.width * 0.72f, turn.value)
-            gear(small, smallColor, size.width * 0.05f, size.height * 0.53f, size.width * 0.58f, -turn.value)
+            gear(big, bigColor, size.width * 0.92f, size.height * 0.24f, size.width * 0.72f, turn.floatValue)
+            gear(small, smallColor, size.width * 0.05f, size.height * 0.53f, size.width * 0.58f, -turn.floatValue)
         },
     )
 }
