@@ -170,7 +170,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- 高级设置 ----
     var lowRamMode by mutableStateOf(prefs.getString("lowram", "auto") ?: "auto"); private set
-    var previewStride by mutableStateOf(prefs.getInt("stride", 2)); private set
+    var previewStride by mutableStateOf(prefs.getInt("stride2", 1)); private set
     var autoSave by mutableStateOf(prefs.getBoolean("autosave", false)); private set
     var unloadAfter by mutableStateOf(prefs.getBoolean("unload", false)); private set
     var storage by mutableStateOf<Pair<Long, Long>?>(null); private set
@@ -809,7 +809,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun updateStride(v: Int) {
         previewStride = v
-        prefs.edit().putInt("stride", v).apply()
+        prefs.edit().putInt("stride2", v).apply()
     }
 
     fun updateAutoSave(v: Boolean) {
