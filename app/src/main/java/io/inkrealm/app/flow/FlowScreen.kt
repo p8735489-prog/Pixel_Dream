@@ -29,6 +29,19 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.floor
 import io.inkrealm.app.engine.SpeedMode
 import io.inkrealm.app.i18n.tr
 import io.inkrealm.app.ui.*
@@ -37,12 +50,20 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 // 节点尺寸固定，连接点位置直接算出来
-private const val WIDTH = 200f
-private const val HEADER = 44f
-private const val ROW = 36f
+private fun inputAt(n: Node, index: Int) = Offset(n.x, n.y + NODE_HEADER + index * NODE_ROW + NODE_ROW / 2)
+private fun outputAt(n: Node) = Offset(n.x + NODE_WIDTH, n.y + NODE_HEADER + n.type.inputs.size * NODE_ROW + NODE_ROW / 2)
 
-private fun inputAt(n: Node, index: Int) = Offset(n.x, n.y + HEADER + index * ROW + ROW / 2)
-private fun outputAt(n: Node) = Offset(n.x + WIDTH, n.y + HEADER + n.type.inputs.size * ROW + ROW / 2)
+private fun icon(type: NodeType) = when (type) {
+    NodeType.PROMPT -> Icons.Outlined.TextFields
+    NodeType.IMAGE -> Icons.Outlined.Image
+    NodeType.MODEL -> Icons.Outlined.Memory
+    NodeType.LORA -> Icons.Outlined.Extension
+    NodeType.MODE -> Icons.Outlined.Speed
+    NodeType.GENERATE -> Icons.Outlined.Brush
+    NodeType.REFINE -> Icons.Outlined.AutoFixHigh
+    NodeType.UPSCALE -> Icons.Outlined.ZoomIn
+    NodeType.SAVE -> Icons.Outlined.SaveAlt
+}
 
 @Composable
 private fun color(type: Port): Color = when (type) {
@@ -63,7 +84,11 @@ fun FlowScreen(vm: MainViewModel, onClose: () -> Unit) {
         graph = next
         prefs.edit().putString("graph", next.toJson()).apply()
     }
+    // 屏幕坐标 = pan + 图坐标 × 密度 × scale
     var pan by remember { mutableStateOf(Offset.Zero) }
+    var scale by remember { mutableFloatStateOf(1f) }
+    var canvas by remember { mutableStateOf(IntSize.Zero) }
+    val previews = remember { mutableStateMapOf<Int, Bitmap>() }
     // 正在拉的线：起点节点和手指位置
     var pulling by remember { mutableStateOf<Pair<Int, Offset>?>(null) }
     var picked by remember { mutableStateOf<Int?>(null) }
@@ -77,47 +102,68 @@ fun FlowScreen(vm: MainViewModel, onClose: () -> Unit) {
     val c = MaterialTheme.colorScheme
     fun stop() { job?.cancel(); vm.stopGenerating() }
     BackHandler { stop(); onClose() }
+    fun fit() {
+        if (canvas == IntSize.Zero || graph.nodes.isEmpty()) return
+        val left = graph.nodes.minOf { it.x }
+        val top = graph.nodes.minOf { it.y }
+        val width = (graph.nodes.maxOf { it.x } + NODE_WIDTH - left) * density
+        val height = (graph.nodes.maxOf { it.y + graph.height(it, it.id in previews) } - top) * density
+        val margin = 16f * density
+        // 太小就看不清字，宁可让它超出一屏往下滑
+        scale = minOf(1f, (canvas.width - 2 * margin) / width, (canvas.height - 2 * margin) / height).coerceAtLeast(0.62f)
+        pan = Offset((canvas.width - width * scale) / 2 - left * density * scale, maxOf(margin, (canvas.height - height * scale) / 2) - top * density * scale)
+    }
+    LaunchedEffect(canvas != IntSize.Zero) { fit() }
 
     Surface(Modifier.fillMaxSize(), color = c.surface) {
         Column(Modifier.safeDrawingPadding()) {
             Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { stop(); onClose() }) { Icon(Icons.Outlined.Close, tr("关闭")) }
                 Text(tr("节点工作流"), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                IconButton(onClick = { adding = true }) { Icon(Icons.Outlined.Add, tr("添加节点")) }
-                FilledIconButton(onClick = {
-                    if (job?.isActive == true) stop() else {
-                        problem = null
-                        job = scope.launch {
-                            try {
-                                FlowRunner(context, vm).run(graph) { running = it }
-                                problem = tr("运行完成")
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                problem = e.message
-                            } finally {
-                                running = null
-                            }
-                        }
-                    }
-                }) { Icon(if (running != null) Icons.Outlined.Stop else Icons.Outlined.PlayArrow, if (running != null) tr("停止") else tr("运行")) }
             }
             if (running != null) SmoothLinearWavyProgressIndicator(vm.progress ?: 0f, Modifier.fillMaxWidth().padding(horizontal = 16.dp))
             (problem ?: vm.status.takeIf { running != null })?.let {
                 Text(it, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelMedium, maxLines = 3)
             }
+            val colors = Port.entries.associateWith { color(it) }
             Box(
-                Modifier.weight(1f).fillMaxWidth().clipToBounds()
-                    .pointerInput(Unit) { detectDragGestures { change, delta -> change.consume(); pan += delta / density } }
+                Modifier.weight(1f).fillMaxWidth().clipToBounds().background(c.surfaceContainerLowest).onSizeChanged { canvas = it }
+                    .pointerInput(Unit) {
+                        detectTransformGestures { centroid, delta, zoom, _ ->
+                            val next = (scale * zoom).coerceIn(0.4f, 1.6f)
+                            pan = centroid - (centroid - pan) * (next / scale) + delta
+                            scale = next
+                        }
+                    }
                     .clickable(remember { MutableInteractionSource() }, indication = null) { picked = null },
             ) {
-                val colors = Port.entries.associateWith { color(it) }
                 Canvas(Modifier.fillMaxSize()) {
+                    // 方格纸：小格 24dp，每 5 格一条粗线
+                    val unit = density * scale
+                    val cell = 24f * unit
+                    fun grid(horizontal: Boolean) {
+                        val offset = if (horizontal) pan.y else pan.x
+                        val length = if (horizontal) size.height else size.width
+                        var index = floor(-offset / cell).toInt()
+                        var at = offset + index * cell
+                        while (at <= length) {
+                            val major = index.mod(5) == 0
+                            val tint = c.outlineVariant.copy(alpha = if (major) 0.8f else 0.35f)
+                            if (horizontal) drawLine(tint, Offset(0f, at), Offset(size.width, at), if (major) 1.5f * density else density * 0.75f)
+                            else drawLine(tint, Offset(at, 0f), Offset(at, size.height), if (major) 1.5f * density else density * 0.75f)
+                            index++
+                            at += cell
+                        }
+                    }
+                    grid(true)
+                    grid(false)
                     fun wire(from: Offset, to: Offset, tint: Color) {
-                        val a = (from + pan) * density
-                        val b = (to + pan) * density
-                        val bend = maxOf(60f * density, kotlin.math.abs(b.x - a.x) / 2)
-                        drawPath(Path().apply { moveTo(a.x, a.y); cubicTo(a.x + bend, a.y, b.x - bend, b.y, b.x, b.y) }, tint, style = Stroke(3f * density))
+                        val a = pan + from * unit
+                        val b = pan + to * unit
+                        val bend = maxOf(60f * unit, kotlin.math.abs(b.x - a.x) / 2)
+                        val path = Path().apply { moveTo(a.x, a.y); cubicTo(a.x + bend, a.y, b.x - bend, b.y, b.x, b.y) }
+                        drawPath(path, tint.copy(alpha = 0.25f), style = Stroke(9f * unit, cap = StrokeCap.Round))
+                        drawPath(path, tint, style = Stroke(3f * unit, cap = StrokeCap.Round))
                     }
                     graph.links.forEach { link ->
                         val from = graph.node(link.from) ?: return@forEach
@@ -127,11 +173,12 @@ fun FlowScreen(vm: MainViewModel, onClose: () -> Unit) {
                     }
                     pulling?.let { (id, at) -> graph.node(id)?.let { wire(outputAt(it), at, colors.getValue(it.type.output!!)) } }
                 }
+                Box(Modifier.fillMaxSize().graphicsLayer { translationX = pan.x; translationY = pan.y; scaleX = scale; scaleY = scale; transformOrigin = TransformOrigin(0f, 0f) }) {
                 graph.nodes.forEach { node ->
                     key(node.id) {
                         NodeCard(
-                            node, graph, vm, active = running == node.id, picked = picked,
-                            modifier = Modifier.offset { IntOffset(((node.x + pan.x) * density).roundToInt(), ((node.y + pan.y) * density).roundToInt()) },
+                            node, graph, vm, active = running == node.id, picked = picked, preview = previews[node.id],
+                            modifier = Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).offset { IntOffset((node.x * density).roundToInt(), (node.y * density).roundToInt()) },
                             onMove = { delta -> graph.node(node.id)?.let { n -> change(graph.copy(nodes = graph.nodes.map { if (it.id == n.id) it.copy(x = it.x + delta.x / density, y = it.y + delta.y / density) else it })) } },
                             onEdit = { editing = node.id },
                             onDelete = { change(graph.remove(node.id)) },
@@ -157,6 +204,43 @@ fun FlowScreen(vm: MainViewModel, onClose: () -> Unit) {
                         )
                     }
                 }
+                }
+            }
+            Surface(color = c.surfaceContainer) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    @Composable
+                    fun tool(icon: ImageVector, label: String, click: () -> Unit) {
+                        Column(Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = click).padding(horizontal = 14.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(icon, null)
+                            Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        }
+                    }
+                    tool(Icons.Outlined.Add, tr("节点")) { adding = true }
+                    tool(Icons.Outlined.Dashboard, tr("排版")) { change(graph.arrange(previews.keys.toSet())); fit() }
+                    tool(Icons.Outlined.FitScreen, tr("适应")) { fit() }
+                    Spacer(Modifier.weight(1f))
+                    Button(onClick = {
+                        if (job?.isActive == true) stop() else {
+                            problem = null
+                            previews.clear()
+                            job = scope.launch {
+                                try {
+                                    FlowRunner(context, vm).run(graph, { running = it }) { id, image -> previews[id] = image }
+                                    problem = tr("运行完成")
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    problem = e.message
+                                } finally {
+                                    running = null
+                                }
+                            }
+                        }
+                    }, modifier = Modifier.height(52.dp)) {
+                        Icon(if (running != null) Icons.Outlined.Stop else Icons.Outlined.PlayArrow, null)
+                        Text(if (running != null) tr("停止") else tr("运行"), Modifier.padding(start = 6.dp))
+                    }
+                }
             }
         }
     }
@@ -167,12 +251,20 @@ fun FlowScreen(vm: MainViewModel, onClose: () -> Unit) {
         text = {
             Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
                 NodeType.entries.forEach { type ->
-                    AppTextButton(onClick = { change(graph.add(type, 40f - pan.x, 40f - pan.y)); adding = false }, modifier = Modifier.fillMaxWidth()) { Text(tr(type.label)) }
+                    AppTextButton(onClick = {
+                        // 放到当前视野中间
+                        val center = (Offset(canvas.width / 2f, canvas.height / 3f) - pan) / (density * scale)
+                        change(graph.add(type, center.x - NODE_WIDTH / 2, center.y))
+                        adding = false
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(icon(type), null, Modifier.size(20.dp))
+                        Text(tr(type.label), Modifier.weight(1f).padding(start = 12.dp))
+                    }
                 }
                 HorizontalDivider()
                 Text(tr("套用模板"), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge)
                 listOf(tr("基础出图") to (false to false), tr("出图后超分") to (false to true), tr("超分再精修") to (true to true)).forEach { (label, t) ->
-                    AppTextButton(onClick = { change(Graph.template(t.first, t.second)); pan = Offset.Zero; adding = false }, modifier = Modifier.fillMaxWidth()) { Text(label) }
+                    AppTextButton(onClick = { change(Graph.template(t.first, t.second)); previews.clear(); fit(); adding = false }, modifier = Modifier.fillMaxWidth()) { Text(label) }
                 }
             }
         },
@@ -190,7 +282,7 @@ fun FlowScreen(vm: MainViewModel, onClose: () -> Unit) {
 
 @Composable
 private fun NodeCard(
-    node: Node, graph: Graph, vm: MainViewModel, active: Boolean, picked: Int?, modifier: Modifier,
+    node: Node, graph: Graph, vm: MainViewModel, active: Boolean, picked: Int?, preview: Bitmap?, modifier: Modifier,
     onMove: (Offset) -> Unit, onEdit: () -> Unit, onDelete: () -> Unit, onOutput: () -> Unit,
     onInput: (String) -> Unit, onPull: (Offset) -> Unit, onRelease: () -> Unit,
 ) {
@@ -207,29 +299,30 @@ private fun NodeCard(
         NodeType.GENERATE, NodeType.REFINE -> listOfNotNull(p["size"], p["steps"]?.let { tr("步数 {0}", it) }, p["cfg"]?.let { "CFG $it" }).joinToString(" · ").ifEmpty { tr("沿用当前参数") }
         else -> null
     }
-    Box(modifier.width(WIDTH.dp)) {
+    Box(modifier.width(NODE_WIDTH.dp)) {
         Column(
             Modifier.fillMaxWidth().background(c.surfaceContainerHigh, RoundedCornerShape(20.dp))
                 .border(if (active) 2.dp else 1.dp, if (active) c.primary else c.outlineVariant, RoundedCornerShape(20.dp)),
         ) {
             Row(
-                Modifier.fillMaxWidth().height(HEADER.dp).pointerInput(Unit) { detectDragGestures { change, delta -> change.consume(); move(delta) } }.padding(start = 16.dp),
+                Modifier.fillMaxWidth().height(NODE_HEADER.dp).background(color(node.type.output ?: Port.IMAGE).copy(alpha = 0.16f), RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).pointerInput(Unit) { detectDragGestures { change, delta -> change.consume(); move(delta) } }.padding(start = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                Icon(icon(node.type), null, Modifier.padding(end = 8.dp).size(18.dp))
                 Text(tr(node.type.label), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1)
                 IconButton(onClick = onDelete, Modifier.size(36.dp)) { Icon(Icons.Outlined.Close, tr("删除"), Modifier.size(16.dp)) }
             }
             node.type.inputs.forEach { input ->
                 val linked = graph.links.any { it.to == node.id && it.input == input.name }
                 val open = picked != null && graph.accepts(picked, node.id, input.name)
-                Row(Modifier.fillMaxWidth().height(ROW.dp).clickable { onInput(input.name) }, verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().height(NODE_ROW.dp).clickable { onInput(input.name) }, verticalAlignment = Alignment.CenterVertically) {
                     Dot(color(input.type), linked, open)
                     Text(tr(input.label) + if (input.required) "" else tr("（可选）"), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
                 }
             }
             node.type.output?.let { type ->
                 Row(
-                    Modifier.fillMaxWidth().height(ROW.dp).clickable(onClick = onOutput)
+                    Modifier.fillMaxWidth().height(NODE_ROW.dp).clickable(onClick = onOutput)
                         .pointerInput(Unit) { detectDragGestures(onDragEnd = { release() }, onDragCancel = { release() }) { change, delta -> change.consume(); pull(delta) } },
                     horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -237,8 +330,17 @@ private fun NodeCard(
                     Dot(color(type), true, picked == node.id)
                 }
             }
-            summary?.let {
-                Text(it, Modifier.fillMaxWidth().clickable(onClick = onEdit).padding(horizontal = 16.dp, vertical = 10.dp), style = MaterialTheme.typography.labelMedium, color = c.primary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Box(Modifier.fillMaxWidth().height(NODE_FOOTER.dp).padding(horizontal = 8.dp, vertical = 6.dp)) {
+                if (summary != null) Row(
+                    Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(c.surfaceContainerHighest).clickable(onClick = onEdit).padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(summary, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Icon(Icons.Outlined.Edit, null, Modifier.size(14.dp), tint = c.primary)
+                }
+            }
+            preview?.let {
+                Image(it.asImageBitmap(), null, Modifier.fillMaxWidth().height(NODE_PREVIEW.dp).padding(8.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop)
             }
         }
     }
@@ -246,7 +348,7 @@ private fun NodeCard(
 
 @Composable
 private fun Dot(color: Color, filled: Boolean, highlight: Boolean) {
-    val size = if (highlight) 20.dp else 14.dp
+    val size = if (highlight) 24.dp else 18.dp
     Box(Modifier.padding(horizontal = 4.dp).size(size).background(if (filled) color else color.copy(alpha = 0.2f), CircleShape).border(2.dp, color, CircleShape))
 }
 
