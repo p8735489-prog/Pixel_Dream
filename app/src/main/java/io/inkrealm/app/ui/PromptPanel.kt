@@ -76,11 +76,14 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, onChat: () -> Unit, m
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = openPicker) { Icon(Icons.Outlined.AttachFile, tr("添加参考图")) }
-                IconButton(onClick = { showNegative = !showNegative }) { Icon(Icons.Outlined.RemoveCircleOutline, tr("反向提示词")) }
-                IconButton(onClick = vm::randomGenerate, enabled = !vm.busy) { AppIcon(IconKey.SHUFFLE, tr("随机")) }
-                IconButton(onClick = onChat) { Icon(Icons.Outlined.ChatBubbleOutline, tr("对话")) }
-                Spacer(Modifier.weight(1f))
+                // 图标只占剩下的宽度：生成按钮先按自己的尺寸排，×N 才不会被挤掉
+                Row(Modifier.weight(1f)) {
+                    val slot = Modifier.weight(1f, fill = false)
+                    IconButton(onClick = openPicker, modifier = slot) { Icon(Icons.Outlined.AttachFile, tr("添加参考图")) }
+                    IconButton(onClick = { showNegative = !showNegative }, modifier = slot) { Icon(Icons.Outlined.RemoveCircleOutline, tr("反向提示词")) }
+                    IconButton(onClick = vm::randomGenerate, modifier = slot, enabled = !vm.busy) { AppIcon(IconKey.SHUFFLE, tr("随机")) }
+                    IconButton(onClick = onChat, modifier = slot) { Icon(Icons.Outlined.ChatBubbleOutline, tr("对话")) }
+                }
                 GenerateButton(vm)
             }
         }

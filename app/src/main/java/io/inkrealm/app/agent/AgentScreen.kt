@@ -1,5 +1,7 @@
 package io.inkrealm.app.agent
 
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -113,7 +115,23 @@ fun AgentScreen(agent: AgentViewModel, vm: MainViewModel, modifier: Modifier = M
                 Modifier.fillMaxSize().fadeEdges(), state = list, verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(vertical = 20.dp),
             ) {
-                items(agent.lines, key = { it.key }) { line -> Box(Modifier.animateItem()) { Bubble(line, agent) } }
+                items(agent.lines, key = { it.key }) { line ->
+                    Column(Modifier.animateItem()) {
+                        Bubble(line, agent)
+                        // 回复下面的快捷操作：复制；最后一条还能重新回答
+                        if (!line.user && line.text.isNotBlank() && agent.working == null) {
+                            val clipboard = LocalClipboardManager.current
+                            Row {
+                                IconButton(onClick = { clipboard.setText(AnnotatedString(line.text)) }, modifier = Modifier.size(36.dp)) {
+                                    Icon(Icons.Outlined.ContentCopy, tr("复制"), Modifier.size(18.dp), tint = c.onSurfaceVariant)
+                                }
+                                if (line.key == agent.lines.lastOrNull()?.key) IconButton(onClick = { agent.regenerate(vm) }, modifier = Modifier.size(36.dp)) {
+                                    Icon(Icons.Outlined.Refresh, tr("重新生成"), Modifier.size(18.dp), tint = c.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
             }
             if (agent.lines.isEmpty()) Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Avatar(agent.title, 72.dp)
