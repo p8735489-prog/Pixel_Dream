@@ -56,6 +56,7 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier) {
                 Field(vm.negative, { vm.negative = it }, tr("反向提示词"), 1, true)
             }
             QuickParams(vm)
+            StatusMeter(vm.busy, vm.progress, vm.status, rememberRamUse(vm.busy))
             if (vm.image != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = vm::undo, enabled = vm.canUndo && !vm.busy) { Icon(Icons.AutoMirrored.Outlined.Undo, tr("撤销")) }

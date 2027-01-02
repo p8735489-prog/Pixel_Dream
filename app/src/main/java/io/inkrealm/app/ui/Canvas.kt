@@ -87,7 +87,7 @@ fun CanvasArea(vm: MainViewModel, modifier: Modifier) {
                 Icon(Icons.Outlined.Close, tr("关闭视频"))
             }
         }
-        if (vm.busy) {
+        if (vm.busy && vm.isVideoModel) {
             val backdrop = LocalGlassBackdrop.current
             val shape = MaterialTheme.shapes.large
             val params = LocalThemeController.current?.state?.glass ?: io.inkrealm.app.ui.liquid.GlassParams()
