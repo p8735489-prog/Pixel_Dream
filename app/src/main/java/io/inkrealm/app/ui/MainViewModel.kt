@@ -436,7 +436,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- 个人整理：封面、备注、置顶、预设、固定提示词 ----
     val library = LibraryStore(app)
-    init { prefetchCovers() }
     var showCovers by mutableStateOf(prefs.getBoolean("covers", true)); private set
     var coverVersion by mutableStateOf(0); private set
     var pins by mutableStateOf(library.pins()); private set
@@ -574,6 +573,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         Downloader.threads = downloadThreads
         backend.lowRamMode = lowRamMode
         model?.let(::loadParams)
+        prefetchCovers()   // 必须放在它用到的属性之后
     }
 
     val mirrorChosen get() = prefs.contains("mirror")

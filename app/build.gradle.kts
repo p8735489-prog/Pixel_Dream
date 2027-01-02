@@ -12,7 +12,7 @@ android {
         applicationId = "io.inkrealm.app"
         minSdk = 31          // Build.SOC_MODEL 从 Android 12 开始提供
         targetSdk = 35
-        versionCode = 79
+        versionCode = 80
         versionName = "0.62.0"
         ndk { abiFilters += "arm64-v8a" }
     }
