@@ -33,12 +33,26 @@ data class Node(val id: Int, val type: NodeType, val x: Float, val y: Float, val
 /** 一根线：from 节点的输出接到 to 节点名为 input 的输入。 */
 data class Link(val from: Int, val to: Int, val input: String)
 
-const val NODE_WIDTH = 188f
-const val NODE_HEADER = 48f
-const val NODE_ROW = 40f
-const val NODE_FOOTER = 48f
-const val NODE_PREVIEW = 140f
-private const val NODE_GAP = 24f
+const val NODE_WIDTH = 220f
+const val NODE_HEADER = 34f
+const val NODE_ROW = 28f
+const val NODE_WIDGET = 36f
+const val NODE_TEXT = 96f
+const val NODE_PADDING = 8f
+const val NODE_PREVIEW = 180f
+private const val NODE_GAP = 40f
+
+/** 节点上直接显示的参数：键名。 */
+val NodeType.widgets: List<String>
+    get() = when (this) {
+        NodeType.PROMPT -> listOf("text")
+        NodeType.MODEL -> listOf("model")
+        NodeType.LORA -> listOf("lora", "weight")
+        NodeType.MODE -> listOf("mode")
+        NodeType.GENERATE -> listOf("size", "steps", "cfg", "seed")
+        NodeType.REFINE -> listOf("size", "steps", "cfg", "seed", "strength")
+        else -> emptyList()
+    }
 
 data class Graph(val nodes: List<Node>, val links: List<Link>) {
     fun node(id: Int) = nodes.firstOrNull { it.id == id }
@@ -82,21 +96,20 @@ data class Graph(val nodes: List<Node>, val links: List<Link>) {
 
     /** 节点高度（dp），排版和“适应屏幕”用。 */
     fun height(node: Node, preview: Boolean = false): Float =
-        NODE_HEADER + (node.type.inputs.size + if (node.type.output != null) 1 else 0) * NODE_ROW + NODE_FOOTER + if (preview) NODE_PREVIEW else 0f
+        NODE_HEADER + maxOf(node.type.inputs.size, 1) * NODE_ROW + NODE_PADDING +
+            node.type.widgets.sumOf { (if (it == "text") NODE_TEXT else NODE_WIDGET).toDouble() }.toFloat() +
+            if (preview) NODE_PREVIEW else 0f
 
-    /** 竖屏排版：按依赖层级从上往下，一行最多两个。 */
+    /** 和电脑上一样从左到右排：按依赖层级分列，同列上下叠放。 */
     fun arrange(previews: Set<Int> = emptySet()): Graph {
         val depth = HashMap<Int, Int>()
         fun depthOf(id: Int): Int = depth.getOrPut(id) { links.filter { it.to == id }.maxOfOrNull { depthOf(it.from) + 1 } ?: 0 }
         val placed = HashMap<Int, Node>()
-        var y = 0f
-        nodes.groupBy { depthOf(it.id) }.toSortedMap().values.forEach { layer ->
-            layer.chunked(2).forEach { row ->
-                row.forEachIndexed { i, n ->
-                    val x = if (row.size == 1) (NODE_WIDTH + NODE_GAP) / 2 else i * (NODE_WIDTH + NODE_GAP)
-                    placed[n.id] = n.copy(x = x, y = y)
-                }
-                y += row.maxOf { height(it, it.id in previews) } + NODE_GAP * 1.5f
+        nodes.groupBy { depthOf(it.id) }.toSortedMap().values.forEachIndexed { column, layer ->
+            var y = 0f
+            layer.forEach { n ->
+                placed[n.id] = n.copy(x = column * (NODE_WIDTH + NODE_GAP), y = y)
+                y += height(n, n.id in previews) + NODE_GAP / 2
             }
         }
         return copy(nodes = nodes.map { placed.getValue(it.id) })

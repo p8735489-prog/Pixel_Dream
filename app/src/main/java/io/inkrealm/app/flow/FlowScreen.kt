@@ -29,6 +29,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import io.inkrealm.app.core.sizesFor
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -50,8 +56,17 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 // 节点尺寸固定，连接点位置直接算出来
-private fun inputAt(n: Node, index: Int) = Offset(n.x, n.y + NODE_HEADER + index * NODE_ROW + NODE_ROW / 2)
-private fun outputAt(n: Node) = Offset(n.x + NODE_WIDTH, n.y + NODE_HEADER + n.type.inputs.size * NODE_ROW + NODE_ROW / 2)
+private fun inputAt(n: Node, index: Int) = Offset(n.x + 12f, n.y + NODE_HEADER + index * NODE_ROW + NODE_ROW / 2)
+private fun outputAt(n: Node) = Offset(n.x + NODE_WIDTH - 12f, n.y + NODE_HEADER + NODE_ROW / 2)
+
+// 和电脑端节点界面一致的深色配色
+private val Canvas0 = Color(0xFF202020)
+private val NodeBody = Color(0xFF353535)
+private val NodeTitle = Color(0xFF2B2B2B)
+private val WidgetBack = Color(0xFF222222)
+private val Label = Color(0xFF999999)
+private val Value = Color(0xFFDDDDDD)
+private val RunBlue = Color(0xFF2D8CF0)
 
 private fun icon(type: NodeType) = when (type) {
     NodeType.PROMPT -> Icons.Outlined.TextFields
@@ -65,11 +80,10 @@ private fun icon(type: NodeType) = when (type) {
     NodeType.SAVE -> Icons.Outlined.SaveAlt
 }
 
-@Composable
 private fun color(type: Port): Color = when (type) {
-    Port.TEXT -> MaterialTheme.colorScheme.tertiary
-    Port.MODEL -> MaterialTheme.colorScheme.primary
-    Port.IMAGE -> MaterialTheme.colorScheme.error
+    Port.TEXT -> Color(0xFFFFA931)
+    Port.MODEL -> Color(0xFFB39DDB)
+    Port.IMAGE -> Color(0xFF64B5F6)
 }
 
 /** 节点工作流：拖动节点，从输出点拉线到输入点。 */
@@ -92,14 +106,12 @@ fun FlowScreen(vm: MainViewModel, onClose: () -> Unit) {
     // 正在拉的线：起点节点和手指位置
     var pulling by remember { mutableStateOf<Pair<Int, Offset>?>(null) }
     var picked by remember { mutableStateOf<Int?>(null) }
-    var editing by remember { mutableStateOf<Int?>(null) }
     var adding by remember { mutableStateOf(false) }
     var running by remember { mutableStateOf<Int?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val density = LocalDensity.current.density
-    val c = MaterialTheme.colorScheme
     fun stop() { job?.cancel(); vm.stopGenerating() }
     BackHandler { stop(); onClose() }
     fun fit() {
@@ -110,12 +122,13 @@ fun FlowScreen(vm: MainViewModel, onClose: () -> Unit) {
         val height = (graph.nodes.maxOf { it.y + graph.height(it, it.id in previews) } - top) * density
         val margin = 16f * density
         // 太小就看不清字，宁可让它超出一屏往下滑
-        scale = minOf(1f, (canvas.width - 2 * margin) / width, (canvas.height - 2 * margin) / height).coerceAtLeast(0.62f)
-        pan = Offset((canvas.width - width * scale) / 2 - left * density * scale, maxOf(margin, (canvas.height - height * scale) / 2) - top * density * scale)
+        scale = minOf(1f, (canvas.width - 2 * margin) / width, (canvas.height - 2 * margin) / height).coerceAtLeast(0.5f)
+        pan = Offset(maxOf(margin, (canvas.width - width * scale) / 2) - left * density * scale, maxOf(margin, (canvas.height - height * scale) / 2) - top * density * scale)
     }
     LaunchedEffect(canvas != IntSize.Zero) { fit() }
 
-    Surface(Modifier.fillMaxSize(), color = c.surface) {
+    MaterialTheme(colorScheme = darkColorScheme(primary = RunBlue, onPrimary = Color.White)) {
+    Surface(Modifier.fillMaxSize(), color = NodeTitle, contentColor = Value) {
         Column(Modifier.safeDrawingPadding()) {
             Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { stop(); onClose() }) { Icon(Icons.Outlined.Close, tr("关闭")) }
@@ -127,7 +140,7 @@ fun FlowScreen(vm: MainViewModel, onClose: () -> Unit) {
             }
             val colors = Port.entries.associateWith { color(it) }
             Box(
-                Modifier.weight(1f).fillMaxWidth().clipToBounds().background(c.surfaceContainerLowest).onSizeChanged { canvas = it }
+                Modifier.weight(1f).fillMaxWidth().clipToBounds().background(Canvas0).onSizeChanged { canvas = it }
                     .pointerInput(Unit) {
                         detectTransformGestures { centroid, delta, zoom, _ ->
                             val next = (scale * zoom).coerceIn(0.4f, 1.6f)
@@ -140,7 +153,7 @@ fun FlowScreen(vm: MainViewModel, onClose: () -> Unit) {
                 Canvas(Modifier.fillMaxSize()) {
                     // 方格纸：小格 24dp，每 5 格一条粗线
                     val unit = density * scale
-                    val cell = 24f * unit
+                    val cell = 20f * unit
                     fun grid(horizontal: Boolean) {
                         val offset = if (horizontal) pan.y else pan.x
                         val length = if (horizontal) size.height else size.width
@@ -148,7 +161,7 @@ fun FlowScreen(vm: MainViewModel, onClose: () -> Unit) {
                         var at = offset + index * cell
                         while (at <= length) {
                             val major = index.mod(5) == 0
-                            val tint = c.outlineVariant.copy(alpha = if (major) 0.8f else 0.35f)
+                            val tint = Color.White.copy(alpha = if (major) 0.1f else 0.045f)
                             if (horizontal) drawLine(tint, Offset(0f, at), Offset(size.width, at), if (major) 1.5f * density else density * 0.75f)
                             else drawLine(tint, Offset(at, 0f), Offset(at, size.height), if (major) 1.5f * density else density * 0.75f)
                             index++
@@ -160,7 +173,7 @@ fun FlowScreen(vm: MainViewModel, onClose: () -> Unit) {
                     fun wire(from: Offset, to: Offset, tint: Color) {
                         val a = pan + from * unit
                         val b = pan + to * unit
-                        val bend = maxOf(60f * unit, kotlin.math.abs(b.x - a.x) / 2)
+                        val bend = maxOf(40f * unit, kotlin.math.abs(b.x - a.x) / 2)
                         val path = Path().apply { moveTo(a.x, a.y); cubicTo(a.x + bend, a.y, b.x - bend, b.y, b.x, b.y) }
                         drawPath(path, tint.copy(alpha = 0.25f), style = Stroke(9f * unit, cap = StrokeCap.Round))
                         drawPath(path, tint, style = Stroke(3f * unit, cap = StrokeCap.Round))
@@ -179,8 +192,13 @@ fun FlowScreen(vm: MainViewModel, onClose: () -> Unit) {
                         NodeCard(
                             node, graph, vm, active = running == node.id, picked = picked, preview = previews[node.id],
                             modifier = Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).offset { IntOffset((node.x * density).roundToInt(), (node.y * density).roundToInt()) },
+                            onParam = { key, value ->
+                                graph.node(node.id)?.let { n ->
+                                    val params = if (value.isEmpty()) n.params - key else n.params + (key to value)
+                                    change(graph.copy(nodes = graph.nodes.map { if (it.id == n.id) it.copy(params = params) else it }))
+                                }
+                            },
                             onMove = { delta -> graph.node(node.id)?.let { n -> change(graph.copy(nodes = graph.nodes.map { if (it.id == n.id) it.copy(x = it.x + delta.x / density, y = it.y + delta.y / density) else it })) } },
-                            onEdit = { editing = node.id },
                             onDelete = { change(graph.remove(node.id)) },
                             onOutput = { picked = if (picked == node.id) null else node.id },
                             onInput = { input ->
@@ -206,7 +224,7 @@ fun FlowScreen(vm: MainViewModel, onClose: () -> Unit) {
                 }
                 }
             }
-            Surface(color = c.surfaceContainer) {
+            Surface(color = NodeTitle, contentColor = Value) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     @Composable
                     fun tool(icon: ImageVector, label: String, click: () -> Unit) {
@@ -270,125 +288,149 @@ fun FlowScreen(vm: MainViewModel, onClose: () -> Unit) {
         },
         confirmButton = { AppTextButton(onClick = { adding = false }) { Text(tr("取消")) } },
     )
-    editing?.let { id ->
-        graph.node(id)?.let { node ->
-            NodeEditor(node, vm, { editing = null }) { params ->
-                change(graph.copy(nodes = graph.nodes.map { if (it.id == id) it.copy(params = params.filterValues { v -> v.isNotBlank() }) else it }))
-                editing = null
-            }
-        }
     }
 }
 
 @Composable
 private fun NodeCard(
     node: Node, graph: Graph, vm: MainViewModel, active: Boolean, picked: Int?, preview: Bitmap?, modifier: Modifier,
-    onMove: (Offset) -> Unit, onEdit: () -> Unit, onDelete: () -> Unit, onOutput: () -> Unit,
+    onParam: (String, String) -> Unit, onMove: (Offset) -> Unit, onDelete: () -> Unit, onOutput: () -> Unit,
     onInput: (String) -> Unit, onPull: (Offset) -> Unit, onRelease: () -> Unit,
 ) {
-    val c = MaterialTheme.colorScheme
     val move by rememberUpdatedState(onMove)
     val pull by rememberUpdatedState(onPull)
     val release by rememberUpdatedState(onRelease)
-    val p = node.params
-    val summary = when (node.type) {
-        NodeType.PROMPT -> p["text"] ?: tr("点按编辑")
-        NodeType.MODEL -> vm.models.firstOrNull { it.id == p["model"] }?.label ?: tr("当前模型")
-        NodeType.LORA -> p["lora"]?.substringBeforeLast('.')?.let { "$it · ${p["weight"] ?: "1.0"}" } ?: tr("点按编辑")
-        NodeType.MODE -> tr(SpeedMode.entries.firstOrNull { it.name == p["mode"] }?.label ?: SpeedMode.BALANCED.label)
-        NodeType.GENERATE, NodeType.REFINE -> listOfNotNull(p["size"], p["steps"]?.let { tr("步数 {0}", it) }, p["cfg"]?.let { "CFG $it" }).joinToString(" · ").ifEmpty { tr("沿用当前参数") }
-        else -> null
-    }
-    Box(modifier.width(NODE_WIDTH.dp)) {
-        Column(
-            Modifier.fillMaxWidth().background(c.surfaceContainerHigh, RoundedCornerShape(20.dp))
-                .border(if (active) 2.dp else 1.dp, if (active) c.primary else c.outlineVariant, RoundedCornerShape(20.dp)),
+    val shape = RoundedCornerShape(8.dp)
+    Column(modifier.width(NODE_WIDTH.dp).background(NodeBody, shape).border(if (active) 2.dp else 1.dp, if (active) Color(0xFF4CAF50) else Color(0xFF111111), shape)) {
+        // 标题栏：拖动移动节点
+        Row(
+            Modifier.fillMaxWidth().height(NODE_HEADER.dp).background(NodeTitle, RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+                .pointerInput(Unit) { detectDragGestures { change, delta -> change.consume(); move(delta) } }.padding(start = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                Modifier.fillMaxWidth().height(NODE_HEADER.dp).background(color(node.type.output ?: Port.IMAGE).copy(alpha = 0.16f), RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).pointerInput(Unit) { detectDragGestures { change, delta -> change.consume(); move(delta) } }.padding(start = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(icon(node.type), null, Modifier.padding(end = 8.dp).size(18.dp))
-                Text(tr(node.type.label), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                IconButton(onClick = onDelete, Modifier.size(36.dp)) { Icon(Icons.Outlined.Close, tr("删除"), Modifier.size(16.dp)) }
-            }
-            node.type.inputs.forEach { input ->
-                val linked = graph.links.any { it.to == node.id && it.input == input.name }
-                val open = picked != null && graph.accepts(picked, node.id, input.name)
-                Row(Modifier.fillMaxWidth().height(NODE_ROW.dp).clickable { onInput(input.name) }, verticalAlignment = Alignment.CenterVertically) {
-                    Dot(color(input.type), linked, open)
-                    Text(tr(input.label) + if (input.required) "" else tr("（可选）"), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+            Box(Modifier.size(10.dp).background(node.type.output?.let(::color) ?: Label, CircleShape))
+            Text(tr(node.type.label), Modifier.weight(1f).padding(start = 8.dp), color = Value, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            Box(Modifier.size(34.dp).clickable(onClick = onDelete), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Close, tr("删除"), Modifier.size(15.dp), tint = Label) }
+        }
+        // 端口：输入在左，输出在右上
+        repeat(maxOf(node.type.inputs.size, 1)) { row ->
+            Row(Modifier.fillMaxWidth().height(NODE_ROW.dp), verticalAlignment = Alignment.CenterVertically) {
+                val input = node.type.inputs.getOrNull(row)
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    if (input != null) Row(Modifier.fillMaxSize().clickable { onInput(input.name) }.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val linked = graph.links.any { it.to == node.id && it.input == input.name }
+                        Dot(color(input.type), linked, picked != null && graph.accepts(picked, node.id, input.name))
+                        Text(tr(input.label) + if (input.required) "" else tr("（可选）"), Modifier.padding(start = 4.dp), color = Value, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    }
                 }
-            }
-            node.type.output?.let { type ->
-                Row(
-                    Modifier.fillMaxWidth().height(NODE_ROW.dp).clickable(onClick = onOutput)
-                        .pointerInput(Unit) { detectDragGestures(onDragEnd = { release() }, onDragCancel = { release() }) { change, delta -> change.consume(); pull(delta) } },
-                    horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(tr("输出"), Modifier.padding(end = 8.dp), style = MaterialTheme.typography.bodySmall)
-                    Dot(color(type), true, picked == node.id)
-                }
-            }
-            Box(Modifier.fillMaxWidth().height(NODE_FOOTER.dp).padding(horizontal = 8.dp, vertical = 6.dp)) {
-                if (summary != null) Row(
-                    Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(c.surfaceContainerHighest).clickable(onClick = onEdit).padding(horizontal = 10.dp),
+                val output = node.type.output
+                if (row == 0 && output != null) Row(
+                    Modifier.fillMaxHeight().clickable(onClick = onOutput)
+                        .pointerInput(Unit) { detectDragGestures(onDragEnd = { release() }, onDragCancel = { release() }) { change, delta -> change.consume(); pull(delta) } }
+                        .padding(start = 16.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(summary, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Icon(Icons.Outlined.Edit, null, Modifier.size(14.dp), tint = c.primary)
+                    Text(
+                        when (output) { Port.TEXT -> tr("文本"); Port.MODEL -> tr("模型"); Port.IMAGE -> tr("图片") },
+                        Modifier.padding(end = 4.dp), color = Value, style = MaterialTheme.typography.labelMedium,
+                    )
+                    Dot(color(output), true, picked == node.id)
                 }
             }
-            preview?.let {
-                Image(it.asImageBitmap(), null, Modifier.fillMaxWidth().height(NODE_PREVIEW.dp).padding(8.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop)
-            }
+        }
+        node.type.widgets.forEach { key -> Widget(node, key, vm) { onParam(key, it) } }
+        preview?.let {
+            Image(it.asImageBitmap(), null, Modifier.fillMaxWidth().height(NODE_PREVIEW.dp).padding(8.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Fit)
+        }
+        Spacer(Modifier.height(NODE_PADDING.dp))
+    }
+}
+
+/** 节点上的参数控件：文本框、下拉选择、或带左右箭头的数值。 */
+@Composable
+private fun Widget(node: Node, key: String, vm: MainViewModel, set: (String) -> Unit) {
+    val value = node.params[key].orEmpty()
+    val style = MaterialTheme.typography.labelMedium
+    val frame = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp)
+    if (key == "text") {
+        // 输入中的文字先留在本地，避免每个字都读写整张图时光标跳动
+        var text by remember(node.id) { mutableStateOf(value) }
+        BasicTextField(
+            text, { text = it; set(it) }, frame.height((NODE_TEXT - 6).dp).background(WidgetBack, RoundedCornerShape(6.dp)).padding(8.dp),
+            textStyle = style.copy(color = Value), cursorBrush = SolidColor(Value),
+            decorationBox = { field -> if (text.isEmpty()) Text(tr("提示词"), color = Label, style = style); field() },
+        )
+        return
+    }
+    val name = when (key) {
+        "model" -> tr("模型")
+        "lora" -> "LoRA"
+        "weight" -> tr("强度")
+        "mode" -> tr("画质模式")
+        "size" -> tr("尺寸")
+        "steps" -> tr("步数")
+        "cfg" -> "CFG"
+        "seed" -> tr("种子")
+        else -> tr("重绘强度")
+    }
+    val pill = frame.height((NODE_WIDGET - 6).dp).background(WidgetBack, CircleShape)
+    // 数值类：步长、下限、上限、默认值
+    val range = when (key) {
+        "weight" -> listOf(0.05f, 0f, 2f, 1f)
+        "steps" -> listOf(1f, 1f, 60f, vm.steps.toFloat())
+        "cfg" -> listOf(0.5f, 1f, 20f, vm.cfg)
+        "strength" -> listOf(0.05f, 0.05f, 1f, 0.35f)
+        else -> null
+    }
+    if (range != null) {
+        val (step, min, max, fallback) = range
+        val number = value.toFloatOrNull() ?: fallback
+        fun format(v: Float) = if (key == "steps") v.roundToInt().toString() else "%.2f".format(java.util.Locale.ROOT, v)
+        Row(pill, verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.fillMaxHeight().width(34.dp).clickable { set(format((number - step).coerceIn(min, max))) }, contentAlignment = Alignment.Center) { Icon(Icons.Outlined.ChevronLeft, tr("减少"), Modifier.size(18.dp), tint = Label) }
+            Text(name, color = Label, style = style)
+            Text(format(number), Modifier.weight(1f), color = Value, style = style, textAlign = TextAlign.End)
+            Box(Modifier.fillMaxHeight().width(34.dp).clickable { set(format((number + step).coerceIn(min, max))) }, contentAlignment = Alignment.Center) { Icon(Icons.Outlined.ChevronRight, tr("增加"), Modifier.size(18.dp), tint = Label) }
+        }
+        return
+    }
+    if (key == "seed") {
+        Row(pill.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(name, color = Label, style = style)
+            BasicTextField(
+                value, { set(it.filter(Char::isDigit).take(10)) }, Modifier.weight(1f), singleLine = true,
+                textStyle = style.copy(color = Value, textAlign = TextAlign.End), cursorBrush = SolidColor(Value),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                decorationBox = { field -> Box(contentAlignment = Alignment.CenterEnd) { if (value.isEmpty()) Text(tr("随机"), color = Value, style = style); field() } },
+            )
+        }
+        return
+    }
+    val options: List<Pair<String, String>> = when (key) {
+        "model" -> listOf("" to tr("当前模型")) + vm.models.map { it.id to it.label }
+        "lora" -> vm.userLoras.map { it.name to it.nameWithoutExtension }
+        "mode" -> SpeedMode.entries.map { it.name to tr(it.label) }
+        else -> listOf("" to tr("沿用当前参数")) + (vm.model?.let { sizesFor(it.type) }.orEmpty()).map { "${it.first}x${it.second}" to "${it.first}×${it.second}" }
+    }
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(pill.clip(CircleShape).clickable { open = true }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(name, color = Label, style = style)
+            Text(
+                options.firstOrNull { it.first == value }?.second ?: if (key == "mode") tr(SpeedMode.BALANCED.label) else tr("点按选择"),
+                Modifier.weight(1f).padding(start = 8.dp), color = Value, style = style, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        DropdownMenu(open, { open = false }) {
+            if (options.isEmpty()) DropdownMenuItem({ Text(tr("还没有 LoRA，请在 LoRA 页面导入或下载")) }, { open = false })
+            options.forEach { (id, label) -> DropdownMenuItem({ Text(label) }, { set(id); open = false }) }
         }
     }
 }
 
 @Composable
 private fun Dot(color: Color, filled: Boolean, highlight: Boolean) {
-    val size = if (highlight) 24.dp else 18.dp
-    Box(Modifier.padding(horizontal = 4.dp).size(size).background(if (filled) color else color.copy(alpha = 0.2f), CircleShape).border(2.dp, color, CircleShape))
-}
-
-@Composable
-private fun NodeEditor(node: Node, vm: MainViewModel, onClose: () -> Unit, onDone: (Map<String, String>) -> Unit) {
-    var params by remember(node.id) { mutableStateOf(node.params) }
-    fun set(key: String, value: String) { params = params + (key to value) }
-    @Composable
-    fun field(key: String, label: String, lines: Int = 1) =
-        OutlinedTextField(params[key].orEmpty(), { set(key, it) }, Modifier.fillMaxWidth(), label = { Text(label) }, minLines = lines, singleLine = lines == 1)
-    @Composable
-    fun choices(key: String, options: List<Pair<String, String>>) = options.forEach { (value, label) ->
-        AppFilterChip(params[key] == value, { set(key, value) }, label = { Text(label) })
+    Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(if (highlight) 16.dp else 11.dp).background(if (filled) color else Color.Transparent, CircleShape).border(2.dp, color, CircleShape))
     }
-    AppAlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(tr(node.type.label)) },
-        text = {
-            Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                when (node.type) {
-                    NodeType.PROMPT -> field("text", tr("提示词"), 4)
-                    NodeType.MODEL -> choices("model", vm.models.map { it.id to it.label })
-                    NodeType.LORA -> {
-                        if (vm.userLoras.isEmpty()) Text(tr("还没有 LoRA，请在 LoRA 页面导入或下载"))
-                        choices("lora", vm.userLoras.map { it.name to it.nameWithoutExtension })
-                        field("weight", tr("强度"))
-                    }
-                    NodeType.MODE -> choices("mode", SpeedMode.entries.map { it.name to tr(it.label) })
-                    NodeType.GENERATE, NodeType.REFINE -> {
-                        field("size", tr("尺寸（如 1024x1024）"))
-                        field("steps", tr("步数"))
-                        field("cfg", "CFG")
-                        field("seed", tr("种子（留空随机）"))
-                        if (node.type == NodeType.REFINE) field("strength", tr("重绘强度（0.05 到 1）"))
-                    }
-                    else -> Unit
-                }
-            }
-        },
-        confirmButton = { AppTextButton(onClick = { onDone(params) }) { Text(tr("确定")) } },
-        dismissButton = { AppTextButton(onClick = onClose) { Text(tr("取消")) } },
-    )
 }
