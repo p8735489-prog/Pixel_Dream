@@ -276,6 +276,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun generateVideo(m: io.inkrealm.app.engine.InstalledModel) {
         val (w, h) = size
+        if (region != null && mask != null && isBlank(mask)) {
+            error = tr("涂抹区域不在裁切框内，请调整裁切或重新涂抹")
+            return
+        }
         val firstSeed = seedText.toLongOrNull() ?: Random.nextLong(0, 0xFFFF_FFFFL)
         // 有参考图就是图生视频：以这张图作为第一帧
         // 14B 文生视频版不接收首帧图；图生视频版必须有
@@ -1148,22 +1152,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         undoStack.add(image)
         if (undoStack.size > 12) undoStack.removeAt(0)
         redoStack.clear()
-        // 换了不同尺寸的图，旧裁切框就没意义了
-        if (next == null || next.width != image?.width || next.height != image?.height) crop = null
-        image = next
+        swapImage(next)
     }
 
     fun undo() {
         if (undoStack.isEmpty()) return
         redoStack.add(image)
-        image = undoStack.removeAt(undoStack.lastIndex)
+        swapImage(undoStack.removeAt(undoStack.lastIndex))
         if (image == null) useAsReference = false
     }
 
     fun redo() {
         if (redoStack.isEmpty()) return
         undoStack.add(image)
-        image = redoStack.removeAt(redoStack.lastIndex)
+        swapImage(redoStack.removeAt(redoStack.lastIndex))
+    }
+
+    /** 换了不同尺寸的图，旧裁切框就没意义了（留着会越界）。 */
+    private fun swapImage(next: Bitmap?) {
+        if (next == null || next.width != image?.width || next.height != image?.height) crop = null
+        image = next
     }
 
     /** 工作流把某张图放到画布上。 */
@@ -1662,6 +1670,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun stopGenerating() {
         job?.cancel()
+    }
+
+    /** 黑底遮罩里一个要重画的像素都没有。 */
+    private fun isBlank(mask: Bitmap): Boolean {
+        val row = IntArray(mask.width)
+        return (0 until mask.height).all { y ->
+            mask.getPixels(row, 0, mask.width, 0, y, mask.width, 1)
+            row.all { it and 0xFF < 8 }
+        }
     }
 
     /** 把局部结果缩放后贴回原图；框内侧边缘做一点羽化，避免接缝。 */
