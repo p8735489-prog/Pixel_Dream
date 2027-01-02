@@ -61,6 +61,9 @@ fun StorePanel(vm: MainViewModel) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = LocalBarPadding.current, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item { StoreTabs(vm.openStore) }
         item { Box(Modifier.padding(top = 8.dp)) { RuntimeCard(vm) } }
+        if (family == null && (query.isBlank() || "trellis 3d".contains(query.trim(), ignoreCase = true))) {
+            item { Box(Modifier.padding(top = 8.dp)) { ObjectStoreCard(vm) } }
+        }
         item {
             OutlinedTextField(
                 query, { query = it }, Modifier.fillMaxWidth().padding(top = 12.dp), singleLine = true,
