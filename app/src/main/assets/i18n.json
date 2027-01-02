@@ -660,5 +660,21 @@
 "重绘强度":["重繪強度","Denoise","描き直し強度","재생성 강도","Перерисовка"],
 "减少":["減少","Decrease","減らす","감소","Меньше"],
 "增加":["增加","Increase","増やす","증가","Больше"],
-"点按选择":["點按選擇","Choose","選択","선택","Выбрать"]
+"点按选择":["點按選擇","Choose","選択","선택","Выбрать"],
+"导入模型":["匯入模型","Import model","モデルを読み込む","모델 가져오기","Импорт модели"],
+"支持 safetensors、GGUF 和 zip，自动识别模型类型":["支援 safetensors、GGUF 和 zip，自動辨識模型類型","safetensors, GGUF and zip; model type is detected automatically","safetensors・GGUF・zip に対応し、種類を自動判別します","safetensors, GGUF, zip 지원, 모델 유형 자동 인식","safetensors, GGUF и zip; тип модели определяется автоматически"],
+"正在读取…":["正在讀取…","Reading…","読み込み中…","읽는 중…","Чтение…"],
+"正在转换为 Q8…":["正在轉換為 Q8…","Converting to Q8…","Q8 に変換中…","Q8로 변환 중…","Преобразование в Q8…"],
+"正在转换为 Q8 {0}%":["正在轉換為 Q8 {0}%","Converting to Q8 {0}%","Q8 に変換中 {0}%","Q8로 변환 중 {0}%","Преобразование в Q8 {0}%"],
+"正在下载配套文件…":["正在下載配套檔案…","Downloading companion files…","関連ファイルを取得中…","구성 파일 다운로드 중…","Загрузка сопутствующих файлов…"],
+"已导入 {0}":["已匯入 {0}","Imported {0}","{0} を読み込みました","{0} 가져옴","Импортировано: {0}"],
+"认不出的模型：支持 DiT（safetensors、GGUF 或 zip）和 Local Dream 格式 zip":["無法辨識的模型：支援 DiT（safetensors、GGUF 或 zip）和 Local Dream 格式 zip","Unrecognized model: DiT (safetensors, GGUF or zip) and Local Dream zips are supported","認識できないモデルです。DiT（safetensors・GGUF・zip）と Local Dream 形式の zip に対応しています","인식할 수 없는 모델: DiT(safetensors, GGUF, zip)와 Local Dream zip을 지원합니다","Модель не распознана: поддерживаются DiT (safetensors, GGUF, zip) и zip Local Dream"],
+"无法读取模型文件头":["無法讀取模型檔頭","Cannot read the model header","モデルのヘッダーを読み込めません","모델 헤더를 읽을 수 없습니다","Не удалось прочитать заголовок модели"],
+"这是 LoRA，请在 LoRA 页面导入":["這是 LoRA，請在 LoRA 頁面匯入","This is a LoRA; import it on the LoRA page","これは LoRA です。LoRA ページで読み込んでください","LoRA입니다. LoRA 페이지에서 가져오세요","Это LoRA; импортируйте на странице LoRA"],
+"请等当前任务完成后再试":["請等目前工作完成後再試","Wait for the current task to finish","現在の処理が終わってからお試しください","현재 작업이 끝난 후 다시 시도하세요","Дождитесь завершения текущей задачи"],
+"未能识别家族，请选择":["無法辨識系列，請選擇","Family not detected, choose one","系列を判別できません。選択してください","계열을 인식하지 못했습니다. 선택하세요","Семейство не определено, выберите"],
+"识别为 {0}":["辨識為 {0}","Detected {0}","{0} と判別","{0}(으)로 인식","Определено: {0}"],
+"权重精度为 {0}。转换为 Q8 体积约减半、占用内存更少；保持原精度画质更接近原模型。":["權重精度為 {0}。轉換為 Q8 體積約減半、佔用記憶體更少；保持原精度畫質更接近原模型。","Weights are {0}. Q8 is about half the size and uses less memory; keeping {0} stays closer to the original quality.","重みは {0} です。Q8 はサイズが約半分でメモリ使用も減ります。元の精度のままなら画質は元に近くなります。","가중치 정밀도는 {0}입니다. Q8은 크기가 약 절반이고 메모리를 덜 씁니다. 원본 정밀도는 화질이 원본에 더 가깝습니다.","Веса {0}. Q8 примерно вдвое меньше и экономит память; исходная точность ближе к оригиналу по качеству."],
+"转换为 Q8":["轉換為 Q8","Convert to Q8","Q8 に変換","Q8로 변환","В Q8"],
+"保持 {0}":["保持 {0}","Keep {0}","{0} のまま","{0} 유지","Оставить {0}"]
 }

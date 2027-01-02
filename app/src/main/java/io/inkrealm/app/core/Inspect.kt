@@ -26,7 +26,11 @@ object Inspect {
     private fun dominant(entries: List<Pair<String, Long>>): String? =
         entries.groupBy({ it.first }, { it.second }).maxByOrNull { it.value.sum() }?.key
 
-    internal fun ggufPrecision(file: File): String? = DataInputStream(file.inputStream().buffered()).use { input ->
+    internal fun ggufPrecision(file: File): String? =
+        ggufTensors(file)?.let { list -> dominant(list.map { it.second.dtype to it.second.shape.fold(1L, Long::times) }) }
+
+    /** GGUF 里的张量名、形状（换成 safetensors 的外层在前顺序）和类型；不是 GGUF 返回 null。 */
+    fun ggufTensors(file: File): List<Pair<String, OpenStore.Tensor>>? = DataInputStream(file.inputStream().buffered()).use { input ->
         fun u32() = Integer.reverseBytes(input.readInt())
         fun u64() = java.lang.Long.reverseBytes(input.readLong())
         fun skip(n: Long) {
@@ -36,7 +40,12 @@ object Inspect {
                 if (done <= 0) { input.readByte(); left-- } else left -= done
             }
         }
-        fun string(): Long = u64().also { require(it in 0..(1L shl 24)); skip(it) }
+        fun string() { val n = u64(); require(n in 0..(1L shl 24)); skip(n) }
+        fun name(): String {
+            val n = u64()
+            require(n in 0..(1L shl 16))
+            return ByteArray(n.toInt()).also { input.readFully(it) }.decodeToString()
+        }
         fun value(type: Int) {
             when (type) {
                 0, 1, 7 -> skip(1)
@@ -59,14 +68,13 @@ object Inspect {
         val pairs = u64()
         require(tensors in 0..100_000L && pairs in 0..100_000L)
         repeat(pairs.toInt()) { string(); value(u32()) }
-        dominant(List(tensors.toInt()) {
-            string()
-            var elements = 1L
-            repeat(u32()) { elements *= u64() }
+        List(tensors.toInt()) {
+            val tensor = name()
+            val shape = List(u32()) { u64() }.reversed()
             val type = u32()
             u64()
-            (GGUF_TYPES[type] ?: "type$type") to elements
-        })
+            tensor to OpenStore.Tensor(shape, GGUF_TYPES[type] ?: "type$type")
+        }
     }
 
     /** 按 LoRA 文件头里的底模说明和张量名判断家族。 */
