@@ -1,5 +1,6 @@
 package io.inkrealm.app.ui
 
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -46,15 +47,8 @@ fun StorePanel(vm: MainViewModel) {
         io.inkrealm.app.agent.ChatStore(androidx.lifecycle.viewmodel.compose.viewModel(), vm) { StoreTabs(vm.openStore) }
         return
     }
-    var pendingFamily by remember { mutableStateOf<DitFamily?>(null) }
-    var pickingDit by remember { mutableStateOf(false) }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(vm::importModel)
-    }
-    val ditImporter = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        val family = pendingFamily
-        if (uri != null && family != null) vm.importDit(uri, family)
-        pendingFamily = null
     }
     var query by remember { mutableStateOf("") }
     var family by remember { mutableStateOf<Family?>(null) }
@@ -92,18 +86,18 @@ fun StorePanel(vm: MainViewModel) {
                 ThemedSwitch(onlyRunnable) { onlyRunnable = it }
             }
             var fromApps by remember { mutableStateOf(false) }
-            AppOutlinedButton(onClick = { fromApps = true }, enabled = vm.downloadingId == null) { Text(tr("从其他应用导入")) }
-            if (fromApps) ImportFromApps(vm) { fromApps = false }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                AppOutlinedButton(
-                    onClick = { importer.launch(arrayOf("application/zip")) },
-                    enabled = vm.downloadingId == null,
-                ) { Text(if (vm.downloadingId == "import") tr("正在导入…") else tr("导入本地 zip")) }
-                AppOutlinedButton(
-                    onClick = { pickingDit = true },
-                    enabled = vm.downloadingId == null,
-                ) { Text(tr("导入 DiT")) }
+                AppTonalButton(
+                    onClick = { importer.launch(arrayOf("*/*")) },
+                    enabled = vm.downloadingId == null && vm.pendingImport == null,
+                ) { Text(vm.importNote ?: tr("导入模型")) }
+                AppOutlinedButton(onClick = { fromApps = true }, enabled = vm.downloadingId == null) { Text(tr("从其他应用导入")) }
             }
+            if (fromApps) ImportFromApps(vm) { fromApps = false }
+            Text(
+                tr("支持 safetensors、GGUF 和 zip，自动识别模型类型"), Modifier.padding(top = 4.dp),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         if (vm.models.isNotEmpty() && query.isEmpty() && family == null) {
             item { GroupHeader(tr("已安装（{0}）", vm.models.size)) }
@@ -140,32 +134,32 @@ fun StorePanel(vm: MainViewModel) {
         item { Spacer(Modifier.height(24.dp)) }
     }
 
-    if (pickingDit) {
-        AppAlertDialog(
-            onDismissRequest = { pickingDit = false },
-            title = { Text(tr("这个 DiT 模型属于哪个家族？")) },
-            text = {
-                Column {
-                    Text(
-                        tr("包里要有 dit.gguf（或 dit.safetensors）、llm.gguf、tokenizer.json，多数还要 vae.safetensors。"),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    DitFamily.entries.forEach { f ->
-                        AppTextButton(
-                            onClick = {
-                                pickingDit = false
-                                pendingFamily = f
-                                ditImporter.launch(arrayOf("application/zip"))
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(tr(f.label), Modifier.fillMaxWidth()) }
-                    }
-                }
-            },
-            confirmButton = { AppTextButton(onClick = { pickingDit = false }) { Text(tr("取消")) } },
-        )
-    }
+    vm.pendingImport?.let { ImportDialog(vm, it) }
+}
+
+@Composable
+private fun ImportDialog(vm: MainViewModel, staged: io.inkrealm.app.engine.StagedImport) {
+    val family = staged.family
+    AppAlertDialog(
+        onDismissRequest = vm::cancelImport,
+        title = { Text(if (family == null) tr("未能识别家族，请选择") else tr("识别为 {0}", family.label)) },
+        text = {
+            Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
+                if (family == null) DitFamily.entries.forEach { f ->
+                    AppTextButton(onClick = { vm.chooseImportFamily(f) }, modifier = Modifier.fillMaxWidth()) { Text(tr(f.label), Modifier.fillMaxWidth()) }
+                } else Text(tr("权重精度为 {0}。转换为 Q8 体积约减半、占用内存更少；保持原精度画质更接近原模型。", staged.precision.orEmpty()))
+            }
+        },
+        confirmButton = {
+            if (family != null) AppTextButton(onClick = { vm.confirmImport(true) }) { Text(tr("转换为 Q8")) }
+        },
+        dismissButton = {
+            Row {
+                AppTextButton(onClick = vm::cancelImport) { Text(tr("取消")) }
+                if (family != null) AppTextButton(onClick = { vm.confirmImport(false) }) { Text(tr("保持 {0}", staged.precision.orEmpty())) }
+            }
+        },
+    )
 }
 
 @Composable

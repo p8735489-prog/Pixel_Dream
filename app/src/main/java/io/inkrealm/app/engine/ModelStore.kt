@@ -5,7 +5,6 @@ import kotlinx.coroutines.ensureActive
 import io.inkrealm.app.i18n.tr
 import android.content.Context
 import android.net.Uri
-import io.inkrealm.app.convert.MossGguf
 import io.inkrealm.app.convert.converterFor
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.isActive
@@ -170,60 +169,6 @@ class ModelStore(private val context: Context) {
             val alt = file.fallbackUrl ?: throw e
             if (!coroutineContext.isActive) throw e
             Downloader.fetch(alt, dest, bytes, null, onProgress)
-        }
-    }
-
-    /** 导入本地 zip（Local Dream / Nightmare 通用的模型打包格式）。 */
-    suspend fun import(uri: Uri, name: String) = withContext(Dispatchers.IO) {
-        val id = name.removeSuffix(".zip").replace(Regex("[^\\p{L}\\p{N}._-]"), "_").trim('.', '_')
-        if (id.isEmpty()) throw IOException(tr("文件名无法使用"))
-        if (File(root, id).exists()) throw IOException(tr("已经有同名模型：{0}", id))
-        val input = context.contentResolver.openInputStream(uri) ?: throw IOException(tr("无法打开该文件"))
-        input.use { unpack(it, id, null) }
-    }
-
-    /** 导入自定义 DiT 模型：文件布局和商店里的一样，但家族要用户自己选。 */
-    suspend fun importDit(uri: Uri, name: String, family: DitFamily) = withContext(Dispatchers.IO) {
-        val id = name.removeSuffix(".zip").replace(Regex("[^\\p{L}\\p{N}._-]"), "_").trim('.', '_')
-        if (id.isEmpty()) throw IOException(tr("文件名无法使用"))
-        if (File(root, id).exists()) throw IOException(tr("已经有同名模型：{0}", id))
-        if (DitCatalog.byId(id) != null) throw IOException(tr("这个名字和商店里的模型冲突了"))
-        val input = context.contentResolver.openInputStream(uri) ?: throw IOException(tr("无法打开该文件"))
-        val tmp = File(root, "$id.tmp").apply { deleteRecursively(); mkdirs() }
-        try {
-            input.use { stream ->
-                ZipInputStream(stream.buffered()).use { zip ->
-                    while (true) {
-                        val entry = zip.nextEntry ?: break
-                        if (entry.isDirectory) continue
-                        val base = File(entry.name).name
-                        if (base == "." || base == ".." || base == MARKER || base == DitImport.MARKER) continue
-                        File(tmp, base).outputStream().use { zip.copyTo(it, 1 shl 16) }
-                    }
-                }
-            }
-            val missing = DitImport.missing(tmp.list().orEmpty().toSet(), family)
-            if (missing.isNotEmpty()) throw IOException(tr("这个包里缺少：{0}", missing.joinToString("、")))
-            // Chroma 长得像 FLUX.2，不拦的话会拷完才在启动时崩
-            File(tmp, "dit.safetensors").takeIf { it.isFile }?.let { f ->
-                DitImport.safetensorsHeader(f)?.let { h -> DitImport.chromaProblem(h)?.let { throw IOException(it) } }
-            }
-            // 16/32 位 MOSS 在导入时转成 Q8_0：体积约减半，12 GB 机型也放得下
-            val weights = File(tmp, "dit.safetensors")
-            if (family == DitFamily.MOSS && weights.isFile && !File(tmp, "dit.gguf").isFile &&
-                DitImport.safetensorsHeader(weights)?.let(MossGguf::converts) == true
-            ) {
-                if (tmp.usableSpace < weights.length() * 3 / 4) throw IOException(tr("存储空间不足"))
-                val ctx = coroutineContext
-                MossGguf.converter.run(weights, File(tmp, "dit.gguf"), { _, _ -> }, { !ctx.isActive })
-                weights.delete()
-            }
-            File(tmp, MARKER).writeText(family.type.flag)
-            DitImport.writeMarker(tmp, family)
-            val dst = File(root, id).apply { deleteRecursively() }
-            if (!tmp.renameTo(dst)) throw IOException(tr("无法安装模型"))
-        } finally {
-            tmp.deleteRecursively()
         }
     }
 

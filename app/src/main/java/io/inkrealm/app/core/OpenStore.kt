@@ -23,6 +23,32 @@ object OpenStore {
         }
     }
 
+    /** 按张量名和形状认家族，返回（家族，提供配套文件的商店模型 id）；认不出返回 null。 */
+    fun detect(tensors: Map<String, Tensor>): Pair<DitFamily, String>? {
+        val t = tensors.mapKeys { (name, _) -> PREFIXES.fold(name) { s, p -> s.removePrefix(p) } }
+        val names = t.keys
+        fun has(prefix: String) = names.any { it.startsWith(prefix) }
+        fun width(name: String) = t[name]?.shape?.firstOrNull()
+        // 特征名照 Nightmare 的家族识别：任一前缀里命中两个才算
+        fun marks(vararg keys: String) = keys.count { k -> names.any { k in it } } >= 2
+        return when {
+            marks("video_patch_proj.", "token_refiner.", "condition_proj.", "final_layer.video_out") ->
+                if (names.any { "audio_patch_proj." in it }) throw Rejected("这是 MiniMax H3 视频模型，不是出图模型")
+                else DitFamily.H3IMAGE to "minimax_h3_image"
+            marks("txtfusion.", "tproj.", "tmlp.", "qknorm.") -> DitFamily.KREA2 to "krea2_turbo"
+            marks("img_mlp.gate_up", "txt_in.text_norm") -> DitFamily.QWEN21 to "qwen_image_2_1_turbo"
+            marks("perceiver.", "latent_queries", "cross_attention.", "cross_attn_gate") -> DitFamily.FIBO2 to "fibo2_edit_turbo"
+            has("shared_block_modulation.") && has("video_embedder.") -> DitFamily.MOSS to "moss_image_turbo"
+            has("llm_adapter.") -> DitFamily.ANIMA_DIT to "anima_turbo_1_1"
+            "y_embedder.layer_pool.weight" in names && has("pixel_blocks.") -> DitFamily.IRIS to "iris_3b_turbo"
+            has("noise_refiner.") && t["cap_embedder.0.weight"]?.shape == listOf(2560L) -> DitFamily.ZIMAGE to "z_image_turbo"
+            has("double_stream_modulation_img.") && width("img_in.weight") == 3072L -> DitFamily.FLUX2 to "flux2_klein_4b"
+            has("double_stream_modulation_img.") && width("img_in.weight") == 4096L -> DitFamily.FLUX2 to "flux2_klein_9b"
+            has("double_blocks.") && has("vector_in.") && t["img_in.weight"]?.shape == listOf(3072L, 64L) -> DitFamily.FLUX1 to "flux1_dev"
+            else -> null
+        }
+    }
+
     /** @param int8 文件头里带 comfy_quant 条目。 */
     fun review(tensors: Map<String, Tensor>, int8: Boolean = false): Verdict {
         val t = tensors.mapKeys { (name, _) -> PREFIXES.fold(name) { s, p -> s.removePrefix(p) } }
@@ -33,34 +59,16 @@ object OpenStore {
         // ComfyUI 的逐层设置是 U8 的 JSON，不是权重
         val dtypes = t.filterNot { (n, v) -> v.dtype == "U8" && "comfy_" in n }.values.map { it.dtype }.toSet()
         fun has(prefix: String) = names.any { it.startsWith(prefix) }
-        fun width(name: String) = t[name]?.shape?.firstOrNull()
-
-        // 特征名照 Nightmare 的家族识别：任一前缀里命中两个才算
-        fun marks(vararg keys: String) = keys.count { k -> names.any { k in it } } >= 2
-        val verdict = when {
-            marks("video_patch_proj.", "token_refiner.", "condition_proj.", "final_layer.video_out") ->
-                if (names.any { "audio_patch_proj." in it }) throw Rejected("这是 MiniMax H3 视频模型，不是出图模型")
-                else Verdict(DitFamily.H3IMAGE, "minimax_h3_image", null)
-            marks("txtfusion.", "tproj.", "tmlp.", "qknorm.") -> Verdict(DitFamily.KREA2, "krea2_turbo", null)
-            marks("transformer_blocks.", "img_mlp.gate_up", "txt_in.text_norm", "attn.norm_q") &&
-                marks("img_mlp.gate_up", "txt_in.text_norm") -> Verdict(DitFamily.QWEN21, "qwen_image_2_1_turbo", null)
-            marks("perceiver.", "latent_queries", "cross_attention.", "cross_attn_gate") ->
-                Verdict(DitFamily.FIBO2, "fibo2_edit_turbo", null)
-            has("shared_block_modulation.") && has("video_embedder.") ->
-                Verdict(DitFamily.MOSS, "moss_image_turbo", if (dtypes.any { it.startsWith("F8") }) null else "moss")
-            has("llm_adapter.") -> Verdict(DitFamily.ANIMA_DIT, "anima_turbo_1_1", "anima")
-            "y_embedder.layer_pool.weight" in names && has("pixel_blocks.") ->
-                Verdict(DitFamily.IRIS, "iris_3b_turbo", "iris")
-            has("noise_refiner.") && t["cap_embedder.0.weight"]?.shape == listOf(2560L) ->
-                Verdict(DitFamily.ZIMAGE, "z_image_turbo", null)
-            has("double_stream_modulation_img.") && width("img_in.weight") == 3072L ->
-                Verdict(DitFamily.FLUX2, "flux2_klein_4b", null)
-            has("double_stream_modulation_img.") && width("img_in.weight") == 4096L ->
-                Verdict(DitFamily.FLUX2, "flux2_klein_9b", null)
-            has("double_blocks.") && has("vector_in.") && t["img_in.weight"]?.shape == listOf(3072L, 64L) ->
-                Verdict(DitFamily.FLUX1, "flux1_dev", null)
-            else -> throw Rejected("无法确认是受支持的 DiT 家族")
-        }
+        val (family, companion) = detect(t) ?: throw Rejected("无法确认是受支持的 DiT 家族")
+        val verdict = Verdict(
+            family, companion,
+            when {
+                family == DitFamily.MOSS && dtypes.none { it.startsWith("F8") } -> "moss"
+                family == DitFamily.ANIMA_DIT && has("llm_adapter.") -> "anima"
+                family == DitFamily.IRIS -> "iris"
+                else -> null
+            },
+        )
         if (verdict.convert != null) {
             if (dtypes.any { it != "F16" && it != "BF16" && it != "F32" }) throw Rejected("只能转换 16 位或 32 位权重")
         } else if (dtypes.none { it.startsWith("F8") }) {

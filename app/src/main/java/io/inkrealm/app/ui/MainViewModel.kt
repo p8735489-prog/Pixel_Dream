@@ -39,6 +39,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.net.Uri
+import io.inkrealm.app.engine.ModelImport
+import io.inkrealm.app.engine.StagedImport
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
@@ -1022,41 +1024,89 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         keepAlive()
     }
 
+    private val modelImport = ModelImport(getApplication())
+    /** 等用户选择精度或家族的导入。 */
+    var pendingImport by mutableStateOf<StagedImport?>(null); private set
+    /** 正在导入时按钮上的进度文字。 */
+    var importNote by mutableStateOf<String?>(null); private set
+
+    /** 统一导入：认出模型类型；只有 8 Gen 3 及以上的 16 位权重才询问是否量化。 */
     fun importModel(uri: Uri) {
-        if (downloadingId != null) return
+        if (downloadingId != null || pendingImport != null) return
         downloadingId = "import"
         keepAlive()
         viewModelScope.launch {
+            var staged: StagedImport? = null
             try {
-                store.import(uri, displayName(uri))
-                refreshModels()
+                importNote = tr("正在读取…")
+                staged = modelImport.stage(uri)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 error = e.message ?: tr("导入失败")
             } finally {
                 downloadingId = null
+                importNote = null
                 keepAlive()
             }
+            val s = staged ?: return@launch
+            if (s.dit && (s.family == null || (s.precision != null && chip.arch >= 75))) pendingImport = s
+            else finishImport(s, s.precision != null)
         }
     }
 
-    /** 导入自定义 DiT 模型：家族由用户选，App 据此决定引擎类型和启动参数。 */
-    fun importDit(uri: Uri, family: DitFamily) {
-        if (downloadingId != null) return
-        downloadingId = "import"
-        keepAlive()
-        viewModelScope.launch {
+    fun chooseImportFamily(family: DitFamily) {
+        val s = pendingImport?.copy(family = family, companion = modelImport.companionOf(family)) ?: return
+        pendingImport = null
+        if (s.precision != null && chip.arch >= 75) pendingImport = s else finishImport(s, s.precision != null)
+    }
+
+    fun confirmImport(toQ8: Boolean) {
+        val s = pendingImport ?: return
+        if (downloadingId != null) { error = tr("请等当前任务完成后再试"); return }
+        pendingImport = null
+        finishImport(s, toQ8)
+    }
+
+    fun cancelImport() {
+        val s = pendingImport ?: return
+        pendingImport = null
+        viewModelScope.launch(Dispatchers.IO) { s.dir.deleteRecursively() }
+    }
+
+    private fun finishImport(staged: StagedImport, toQ8: Boolean) {
+        startDownload("import") {
             try {
-                store.importDit(uri, displayName(uri), family)
+                importNote = if (toQ8) tr("正在转换为 Q8…") else tr("正在导入…")
+                var shown = -1
+                val dir = modelImport.install(staged, toQ8) {
+                    val percent = (it * 100).toInt()
+                    if (percent != shown && toQ8) { shown = percent; importNote = tr("正在转换为 Q8 {0}%", percent) }
+                }
+                val family = staged.family
+                if (staged.dit && family != null) {
+                    withContext(Dispatchers.IO) { DitImport.writeMarker(dir, family) }
+                    val missing = DitImport.missing(dir.list().orEmpty().toSet(), family)
+                    val spec = staged.companion?.let { DitCatalog.byId(it) }
+                    val build = spec?.let { it.buildFor(chip, ramBytes) ?: it.builds.last() }
+                    val files = build?.files.orEmpty().filter {
+                        !it.name.startsWith("dit.") && it.name != spec?.ownLora && !java.io.File(dir, it.name).isFile
+                    }
+                    if (files.isNotEmpty()) {
+                        importNote = tr("正在下载配套文件…")
+                        val parts = DitSpec(staged.id, staged.id, family.type, family.family, family.steps, family.cfg, listOf(DitBuild(0, 0L, files)))
+                        store.downloadDit(parts, chip, ramBytes, ::onDownloadProgress)
+                    } else if (missing.isNotEmpty()) {
+                        throw java.io.IOException(tr("这个包里缺少：{0}", missing.joinToString("、")))
+                    } else {
+                        withContext(Dispatchers.IO) { java.io.File(dir, "type.txt").writeText(family.type.flag) }
+                    }
+                }
                 refreshModels()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                error = e.message ?: tr("导入失败")
+                error = tr("已导入 {0}", staged.id)
             } finally {
-                downloadingId = null
-                keepAlive()
+                importNote = null
+                withContext(NonCancellable + Dispatchers.IO) { staged.dir.deleteRecursively() }
             }
         }
     }
