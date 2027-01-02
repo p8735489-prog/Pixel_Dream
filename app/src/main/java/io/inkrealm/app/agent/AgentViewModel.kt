@@ -232,8 +232,8 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
         job = viewModelScope.launch {
             try {
                 converse(vm)
-                persist()
-                title()
+                // 起标题单独跑，不占着“思考中”
+                viewModelScope.launch { title() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -262,7 +262,8 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
             val reply = post(endpoint, body) { _, _ -> }.optString("content")
             val title = split("", reply).second.lineSequence().firstOrNull { it.isNotBlank() }
                 ?.trim()?.trim('"', '“', '”', '《', '》', '#', '*', ' ')?.take(30)
-            if (!title.isNullOrBlank() && title != "null") {
+            // 期间可能已经切到别的对话，不能把别的内容写进旧记录
+            if (chat == chatId && !title.isNullOrBlank() && title != "null") {
                 files.save(chat, lines.toList(), history.toList(), title)
                 chats = files.list()
             }

@@ -32,6 +32,7 @@ import java.util.Date
 internal fun ObjectGallery(vm: MainViewModel, tabs: @Composable () -> Unit) {
     var viewing by remember { mutableStateOf<File?>(null) }
     var removing by remember { mutableStateOf<File?>(null) }
+    var clearing by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { vm.refreshObjects() }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LocalBarPadding.current).padding(12.dp),
@@ -53,6 +54,7 @@ internal fun ObjectGallery(vm: MainViewModel, tabs: @Composable () -> Unit) {
                 } else {
                     Text(tr("把画布上的图片变成 3D 模型；纯色背景或透明底效果最好"), style = MaterialTheme.typography.bodySmall)
                     AppButton(onClick = vm::makeObject, enabled = vm.image != null && !vm.busy) { Text(tr("用画布图片生成")) }
+                    AppTextButton(onClick = { clearing = true }) { Text(tr("删除 3D 模型文件")) }
                 }
             }
         }
@@ -70,6 +72,7 @@ internal fun ObjectGallery(vm: MainViewModel, tabs: @Composable () -> Unit) {
         }
     }
     ConfirmDelete(removing?.name, { removing = null }) { removing?.let(vm::deleteObject); removing = null }
+    ConfirmDelete("TRELLIS.2".takeIf { clearing }, { clearing = false }) { vm.deleteObjectModel(); clearing = false }
     viewing?.let { Stage(it) { viewing = null } }
 }
 
