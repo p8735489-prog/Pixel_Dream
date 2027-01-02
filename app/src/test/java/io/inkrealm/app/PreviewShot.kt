@@ -26,7 +26,7 @@ import org.robolectric.annotation.GraphicsMode
 /** 预览图：进度条和内存条是应用里的真实组件，卡片其余部分按主页摆放。 */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w411dp-h480dp-420dpi", application = android.app.Application::class)
+@Config(sdk = [35], qualifiers = "w411dp-h600dp-420dpi", application = android.app.Application::class)
 class PreviewShot {
     @get:Rule val rule = createComposeRule()
 
@@ -47,6 +47,8 @@ class PreviewShot {
                                 }
                             }
                             StatusMeter(true, 0.63f, "正在生成 5 / 8", RamUse(6764573491, 10522669875, 16106127360))
+                            HorizontalDivider()
+                            StatusMeter(true, 0.63f, "正在生成 5 / 8", RamUse(6764573491, 10522669875, 16106127360), ring = true)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 listOf(Icons.Outlined.AttachFile, Icons.Outlined.RemoveCircleOutline, Icons.Outlined.Shuffle).forEach { IconButton({}) { Icon(it, null) } }
                                 Spacer(Modifier.weight(1f))

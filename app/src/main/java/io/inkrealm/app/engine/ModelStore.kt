@@ -56,6 +56,8 @@ data class ScanResult(val models: List<FoundModel>, val loras: List<String>)
 class ModelStore(private val context: Context) {
     private val root = File(context.filesDir, "models").apply { mkdirs() }
 
+    private val parts = SharedParts(root, File(context.filesDir, "parts"))
+
     fun dirOf(id: String) = File(root, id)
 
     /** 有没有上次没下完的进度（按钮显示“继续下载”）。 */
@@ -133,13 +135,14 @@ class ModelStore(private val context: Context) {
         val ctx = coroutineContext
         build.files.forEachIndexed { index, file ->
             val target = File(dir, file.name)
-            // 同名同大小的文件（如 umT5 文本编码器）已在别的模型里时直接硬链接，不重复下载
-            if (!target.exists() && file.convert == null && file.bytes > 1_000_000_000L) {
-                root.listFiles().orEmpty().map { File(it, file.name) }.firstOrNull { it != target && it.length() == file.bytes }
-                    ?.let { runCatching { java.nio.file.Files.createLink(target.toPath(), it.toPath()) } }
+            // 配套文件各模型共用一份，已经有就直接链接，不再下载
+            val shareable = file.convert == null && !file.name.startsWith("dit.") && file.bytes > 0
+            val linked = shareable && !target.isFile && parts.reuse(file.url, file.bytes, target) { owner, name ->
+                DitCatalog.byId(owner)?.builds?.flatMap { it.files }?.firstOrNull { it.name == name && it.bytes == file.bytes }?.url
             }
             if (file.convert == null) {
-                fetchWithFallback(file, target, file.bytes) { onProgress(before + it, total, index, build.files.size) }
+                if (!linked) fetchWithFallback(file, target, file.bytes) { onProgress(before + it, total, index, build.files.size) }
+                if (shareable) parts.adopt(file.url, file.bytes, target)
             } else if (!target.isFile || (file.bytes > 0 && target.length() != file.bytes) || Downloader.looksBlank(target)) {
                 val src = File(dir, file.name + ".src")
                 fetchWithFallback(file, src, file.sourceBytes) { onProgress(before + it, total, index, build.files.size) }
@@ -314,10 +317,12 @@ class ModelStore(private val context: Context) {
     }
 
     /** 已安装模型占用的字节数。 */
-    fun usedBytes(): Long = root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    fun usedBytes(): Long =
+        root.walkTopDown().filter { it.isFile && !java.nio.file.Files.isSymbolicLink(it.toPath()) }.sumOf { it.length() } + parts.bytes()
 
     fun delete(id: String) {
         File(root, id).deleteRecursively()
+        parts.prune()
     }
 
     private fun unpack(input: java.io.InputStream, id: String, known: EngineType?) {

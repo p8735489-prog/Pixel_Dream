@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -54,9 +55,22 @@ fun rememberRamUse(busy: Boolean): RamUse? {
 
 /** 提示词卡片里的出图进度条和运行内存条。 */
 @Composable
-fun StatusMeter(busy: Boolean, progress: Float?, status: String?, ram: RamUse?) {
+fun StatusMeter(
+    busy: Boolean, progress: Float?, status: String?, ram: RamUse?,
+    ring: Boolean = LocalThemeController.current?.state?.progress == ProgressStyle.CIRCLE,
+) {
     val label = MaterialTheme.typography.labelMedium
     val dim = MaterialTheme.colorScheme.onSurfaceVariant
+    fun gb(bytes: Long) = "%.1f".format(Locale.ROOT, bytes / 1073741824.0)
+    if (ring) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (busy) Gauge(progress, tr("进度"), status ?: tr("准备中"), Modifier.weight(1f))
+            if (ram != null && ram.total > 0) {
+                Gauge(ram.used.toFloat() / ram.total, tr("运行内存"), "${gb(ram.used)} / ${gb(ram.total)} GB", Modifier.weight(1f))
+            }
+        }
+        return
+    }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (busy) {
             Row {
@@ -67,7 +81,6 @@ fun StatusMeter(busy: Boolean, progress: Float?, status: String?, ram: RamUse?) 
             else SmoothLinearWavyProgressIndicator(progress, Modifier.fillMaxWidth())
         }
         if (ram != null && ram.total > 0) {
-            fun gb(bytes: Long) = "%.1f".format(Locale.ROOT, bytes / 1073741824.0)
             Row {
                 Text(tr("运行内存"), Modifier.weight(1f), style = label)
                 Text(tr("应用 {0} · 已用 {1} / {2} GB", gb(ram.app), gb(ram.used), gb(ram.total)), style = label, color = dim)
@@ -79,6 +92,24 @@ fun StatusMeter(busy: Boolean, progress: Float?, status: String?, ram: RamUse?) 
                 if (other > 0f) Box(Modifier.weight(other).fillMaxHeight().background(MaterialTheme.colorScheme.outline))
                 if (app + other < 1f) Spacer(Modifier.weight(1f - app - other))
             }
+        }
+    }
+}
+
+/** 圆环样式：环里是百分比，右侧是名称和说明；progress 为空时转圈。 */
+@Composable
+private fun Gauge(progress: Float?, title: String, detail: String, modifier: Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+            if (progress == null) CircularProgressIndicator(Modifier.fillMaxSize())
+            else {
+                CircularProgressIndicator(progress = { progress.coerceIn(0f, 1f) }, Modifier.fillMaxSize())
+                Text("${(progress * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        Column(Modifier.padding(start = 8.dp)) {
+            Text(title, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            Text(detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
     }
 }
