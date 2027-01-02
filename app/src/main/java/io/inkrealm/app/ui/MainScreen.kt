@@ -166,6 +166,7 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
     val floatingSource = if (sheet != null) stacked else workbench
     var menu by remember { mutableStateOf(TopMenu.NONE) }
     var showGroup by rememberSaveable { mutableStateOf(false) }
+    var showFlow by rememberSaveable { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     LaunchedEffect(vm.model?.id) { vm.warmUp() }
     val update = vm.update
@@ -407,6 +408,7 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
                                 }
                                 MenuRow(tr("前往商店")) { menu = TopMenu.NONE; open(Sheet.STORE) }
                             } else {
+                                MenuRow(tr("节点工作流")) { menu = TopMenu.NONE; showFlow = true }
                                 MenuRow(tr("新画布")) { menu = TopMenu.NONE; vm.newCanvas() }
                                 MenuRow(tr("导入图片")) { menu = TopMenu.NONE; openPicker() }
                                 MenuRow(tr("保存"), vm.image != null) { menu = TopMenu.NONE; vm.save() }
@@ -428,6 +430,7 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
         }
 
         if (vm.editingMask) MaskEditor(vm)
+        if (showFlow) io.inkrealm.app.flow.FlowScreen(vm) { showFlow = false }
         if (isGlass) GlassDialogLayer(dialogs, floatingSource)
         if (showGroup) GroupDialog { showGroup = false }
 
