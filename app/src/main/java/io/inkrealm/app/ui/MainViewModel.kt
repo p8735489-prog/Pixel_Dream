@@ -1081,7 +1081,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 var shown = -1
                 val dir = modelImport.install(staged, toQ8) {
                     val percent = (it * 100).toInt()
-                    if (percent != shown && toQ8) { shown = percent; importNote = tr("正在转换为 Q8 {0}%", percent) }
+                    if (percent != shown && staged.dit) { shown = percent; importNote = tr("正在处理 {0}%", percent) }
                 }
                 val family = staged.family
                 if (staged.dit && family != null) {
