@@ -116,3 +116,27 @@ private fun export(context: android.content.Context, file: File): Uri? = runCatc
     resolver.openOutputStream(uri)!!.use { out -> file.inputStream().use { it.copyTo(out) } }
     uri
 }.getOrNull()
+
+/** 商店里的 TRELLIS.2 卡片：下载、停止和删除都在这里，和图库 3D 页共用同一份状态。 */
+@Composable
+internal fun ObjectStoreCard(vm: MainViewModel) {
+    var clearing by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { vm.refreshObjects() }
+    Section(tr("3D 模型") + " · TRELLIS.2") {
+        val job = vm.objectStatus
+        if (!Trellis.supported(vm.chip, vm.ramBytes)) {
+            Text(tr("3D 需要骁龙 8 Gen 2 或更新芯片，且运行内存 12 GB 以上"), style = MaterialTheme.typography.bodySmall)
+        } else if (job != null) {
+            Text(job, style = MaterialTheme.typography.bodySmall)
+            SmoothLinearWavyProgressIndicator(vm.objectProgress, Modifier.fillMaxWidth())
+            AppTextButton(onClick = vm::cancelObject) { Text(tr("停止")) }
+        } else if (vm.objectReady) {
+            Text(tr("已安装，在图库的 3D 页使用"), style = MaterialTheme.typography.bodySmall)
+            AppTextButton(onClick = { clearing = true }) { Text(tr("删除 3D 模型文件")) }
+        } else {
+            Text(tr("需下载约 {0} GB 模型（实验功能）", "%.1f".format(vm.objectMissing / 1e9)), style = MaterialTheme.typography.bodySmall)
+            AppButton(onClick = vm::downloadObjectModel) { Text(tr("下载")) }
+        }
+    }
+    ConfirmDelete("TRELLIS.2".takeIf { clearing }, { clearing = false }) { vm.deleteObjectModel(); clearing = false }
+}
