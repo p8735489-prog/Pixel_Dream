@@ -384,15 +384,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             update = withContext(Dispatchers.IO) {
                 runCatching {
-                    val c = java.net.URL("https://api.github.com/repos/p8735489-prog/Pixel_Dream/releases/latest").openConnection() as java.net.HttpURLConnection
+                    val c = java.net.URL("https://api.github.com/repos/p8735489-prog/Pixel_Dream/releases?per_page=50").openConnection() as java.net.HttpURLConnection
                     c.connectTimeout = 8_000
                     c.readTimeout = 8_000
                     c.setRequestProperty("User-Agent", "PixelDream")
                     c.setRequestProperty("Accept", "application/vnd.github+json")
                     try {
-                        val o = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
-                        val tag = o.getString("tag_name")
-                        if (isNewerVersion(tag, APP_VERSION)) Update(tag, o.optString("body"), o.getString("html_url")) else null
+                        val all = org.json.JSONArray(c.inputStream.bufferedReader().use { it.readText() })
+                        val newer = (0 until all.length()).map { all.getJSONObject(it) }
+                            .filter { !it.optBoolean("draft") && !it.optBoolean("prerelease") && isNewerVersion(it.getString("tag_name"), APP_VERSION) }
+                            .sortedWith { a, b -> if (isNewerVersion(a.getString("tag_name"), b.getString("tag_name"))) -1 else 1 }
+                        newer.firstOrNull()?.let { latest ->
+                            val notes = newer.joinToString("\n\n") { r ->
+                                "${r.getString("tag_name").removePrefix("v")} ${tr("更新")}\n" + r.optString("body").replace("## ", "").trim()
+                            }
+                            Update(latest.getString("tag_name"), notes, latest.getString("html_url"))
+                        }
                     } finally {
                         c.disconnect()
                     }
@@ -429,6 +436,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- 个人整理：封面、备注、置顶、预设、固定提示词 ----
     val library = LibraryStore(app)
+    init { prefetchCovers() }
     var showCovers by mutableStateOf(prefs.getBoolean("covers", true)); private set
     var coverVersion by mutableStateOf(0); private set
     var pins by mutableStateOf(library.pins()); private set
@@ -615,8 +623,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         saveParams(m)
     }
 
+    /** 后台悄悄补齐模型封面；每个模型只自动尝试一次，失败不提示。 */
+    private fun prefetchCovers() {
+        if (!showCovers) return
+        val tried = prefs.getStringSet("covers_tried", emptySet()).orEmpty()
+        val wanted = models.mapNotNull { m -> repoOf(m.id)?.let { "m_" + m.id to it } }
+            .filter { (key, _) -> key !in tried && library.cover(key) == null }
+        if (wanted.isEmpty()) return
+        prefs.edit().putStringSet("covers_tried", tried + wanted.map { it.first }).apply()
+        viewModelScope.launch(Dispatchers.IO) {
+            wanted.forEach { (key, repo) ->
+                if (runCatching { library.coverFromRepo(key, repo) }.getOrDefault(false)) withContext(Dispatchers.Main) { coverVersion++ }
+            }
+        }
+    }
+
     private fun refreshModels() {
         models = store.installed()
+        prefetchCovers()
         val current = models.firstOrNull { it.id == model?.id }
         if (current == null) {
             model = null

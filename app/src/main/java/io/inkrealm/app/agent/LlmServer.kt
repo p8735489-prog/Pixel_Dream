@@ -10,6 +10,8 @@ import java.net.ServerSocket
 import java.net.URL
 import java.util.UUID
 
+enum class Compute { CPU, GPU, NPU }
+
 /** llama.cpp 的 llama-server 子进程，只监听本机回环地址。 */
 class LlmServer(private val context: Context) {
     data class Endpoint(val base: String, val key: String)
@@ -24,25 +26,33 @@ class LlmServer(private val context: Context) {
         running = null
     }
 
-    /** NPU 启动失败时自动退回 CPU。 */
-    suspend fun ensure(model: LlmModel, npu: Boolean): Endpoint {
-        val id = "${model.file.path}|$npu"
+    /** 正在运行时返回实际使用的计算单元，否则为空。 */
+    fun status(): Compute? = active.takeIf { process?.isAlive == true && running != null }
+    private var active = Compute.CPU
+
+    /** GPU 或 NPU 启动失败时自动退回 CPU。 */
+    suspend fun ensure(model: LlmModel, compute: Compute, mmap: Boolean): Endpoint {
+        val id = "${model.file.path}|$compute|$mmap"
         running?.takeIf { it.first == id && process?.isAlive == true }?.let { return it.second }
         stop()
+        var used = compute
         val endpoint = try {
-            start(model, npu)
+            start(model, compute, mmap)
         } catch (e: IOException) {
-            if (!npu) throw e
+            if (compute == Compute.CPU) throw e
             stop()
-            start(model, false)
+            used = Compute.CPU
+            start(model, used, mmap)
         }
+        active = used
         running = id to endpoint
         return endpoint
     }
 
-    private suspend fun start(model: LlmModel, npu: Boolean): Endpoint {
+    private suspend fun start(model: LlmModel, compute: Compute, mmap: Boolean): Endpoint {
         val native = context.applicationInfo.nativeLibraryDir
-        val exe = File(native, "libllamaserver.so")
+        // GPU 版单独编译：设备没有 OpenCL 时不会连累 CPU 和 NPU
+        val exe = File(native, if (compute == Compute.GPU) "libllamaserver_gpu.so" else "libllamaserver.so")
         if (!exe.isFile) throw IOException(tr("安装包缺少对话引擎"))
         val libs = File(context.filesDir, "llmlibs").apply { mkdirs() }
         context.assets.list("llmlibs").orEmpty().forEach { name ->
@@ -56,10 +66,12 @@ class LlmServer(private val context: Context) {
             "--api-key", key, "-c", "4096", "--jinja",
         )
         if (model.vision) command += listOf("--mmproj", model.mmproj.path)
-        command += if (npu) listOf("-ngl", "99") else listOf("--device", "none")
+        command += if (compute == Compute.CPU) listOf("--device", "none") else listOf("-ngl", "99")
+        if (!mmap) command += "--no-mmap"
         val builder = ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log)
         builder.environment().apply {
-            put("LD_LIBRARY_PATH", "$native:${libs.path}")
+            val vendor = if (compute == Compute.GPU) ":/vendor/lib64:/system/vendor/lib64" else ""
+            put("LD_LIBRARY_PATH", "$native:${libs.path}$vendor")
             put("ADSP_LIBRARY_PATH", "${libs.path};/vendor/lib64/rfsa/adsp;/vendor/dsp/cdsp;/vendor/lib/rfsa/adsp")
         }
         val started = builder.start()
