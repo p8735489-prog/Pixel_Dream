@@ -18,7 +18,7 @@ class ChatFiles(private val root: File) {
         }.getOrNull()
     }.sortedByDescending { it.first }.map { it.second }
 
-    fun save(id: String, lines: List<ChatLine>, history: List<JSONObject>) {
+    fun save(id: String, lines: List<ChatLine>, history: List<JSONObject>, named: String? = null) {
         if (lines.isEmpty()) return
         val dir = File(root, id).apply { mkdirs() }
         val saved = JSONArray()
@@ -34,12 +34,17 @@ class ChatFiles(private val root: File) {
             }))
             saved.put(o)
         }
-        val json = JSONObject().put("title", lines.firstOrNull { it.user && it.text.isNotBlank() }?.text?.take(30).orEmpty())
+        // 模型起过的标题要保留；没有就用第一句话
+        val kept = named ?: runCatching { JSONObject(File(dir, "chat.json").readText()).takeIf { it.optBoolean("named") }?.getString("title") }.getOrNull()
+        val json = JSONObject().put("title", kept ?: lines.firstOrNull { it.user && it.text.isNotBlank() }?.text?.take(30).orEmpty())
+            .put("named", kept != null)
             .put("lines", saved).put("history", JSONArray(history))
         val temp = File(dir, "chat.tmp")
         temp.writeText(json.toString())
         temp.renameTo(File(dir, "chat.json"))
     }
+
+    fun named(id: String): Boolean = runCatching { JSONObject(File(File(root, id), "chat.json").readText()).optBoolean("named") }.getOrDefault(false)
 
     fun load(id: String): Pair<List<ChatLine>, List<JSONObject>> {
         val dir = File(root, id)

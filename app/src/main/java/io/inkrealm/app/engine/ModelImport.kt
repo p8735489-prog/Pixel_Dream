@@ -5,9 +5,11 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import io.inkrealm.app.convert.AnimaGguf
 import io.inkrealm.app.convert.Fp8Widen
+import io.inkrealm.app.convert.GgufWiden
 import io.inkrealm.app.convert.Int8Gguf
 import io.inkrealm.app.convert.IrisGguf
 import io.inkrealm.app.convert.MossGguf
+import io.inkrealm.app.convert.MxFp8Gguf
 import io.inkrealm.app.convert.SafetensorsGguf
 import io.inkrealm.app.core.Catalog
 import io.inkrealm.app.core.DitCatalog
@@ -31,6 +33,8 @@ data class StagedImport(
     val family: DitFamily?, val companion: String?,
     /** 可在本机量化的权重精度（F16 / BF16 / F32）；其它情况为 null。 */
     val precision: String?,
+    /** 用户给的就是 GGUF（不是本机转换出来的）。 */
+    val gguf: Boolean = false,
 )
 
 /** 统一的模型导入：zip、safetensors、gguf 都走这里，先暂存识别，再安装。 */
@@ -119,7 +123,7 @@ class ModelImport(private val context: Context) {
         val precision = if (!gguf.isFile && quantizable && tensors.values.all { it.dtype in wide || it.dtype == "U8" }) {
             Inspect.precision(dir)?.takeIf { it in wide }
         } else null
-        return StagedImport(id, dir, true, family, companion, precision)
+        return StagedImport(id, dir, true, family, companion, precision, gguf.isFile)
     }
 
     fun companionOf(family: DitFamily): String? = DitCatalog.all.firstOrNull { it.family == family.family }?.id
@@ -131,7 +135,12 @@ class ModelImport(private val context: Context) {
         val st = File(dir, "dit.safetensors")
         if (staged.dit && st.isFile) {
             val header = DitImport.safetensorsHeader(st).orEmpty()
-            if (Int8Gguf.converts(header)) {
+            if (MxFp8Gguf.converts(header)) {
+                // 引擎读不了 mxfp8 的分块缩放，必须先转成 Q8
+                if (root.usableSpace < st.length() * 3 / 2) throw IOException(tr("存储空间不足"))
+                MxFp8Gguf.convertStream({ st.inputStream() }, File(dir, "dit.gguf"), staged.family, { _, a, b -> onProgress(a.toFloat() / b.coerceAtLeast(1)) }, { !ctx.isActive })
+                st.delete()
+            } else if (Int8Gguf.converts(header)) {
                 // int8 本身就是量化权重，直接转成 Q8，不询问
                 if (root.usableSpace < st.length() * 3 / 2) throw IOException(tr("存储空间不足"))
                 Int8Gguf.convert(st, File(dir, "dit.gguf"), staged.family, { a, b -> onProgress(a.toFloat() / b) }, { !ctx.isActive })
@@ -155,6 +164,19 @@ class ModelImport(private val context: Context) {
                 }
                 if (!out.renameTo(st)) throw IOException(tr("无法安装模型"))
             }
+        }
+        val gguf = File(dir, "dit.gguf")
+        if (staged.dit && !st.isFile && gguf.isFile && staged.gguf) {
+            // 量化 GGUF 里不走矩阵乘的张量要还原成 BF16，否则引擎读错
+            if (root.usableSpace < gguf.length() * 3) throw IOException(tr("存储空间不足"))
+            val out = File(dir, "dit.gguf.part")
+            val length = gguf.length().coerceAtLeast(1)
+            gguf.inputStream().buffered().use { input ->
+                out.outputStream().buffered().use { output ->
+                    GgufWiden.copy(input, output, staged.family, { onProgress(it.toFloat() / length) }, { !ctx.isActive })
+                }
+            }
+            if (!out.renameTo(gguf)) throw IOException(tr("无法安装模型"))
         }
         if (!staged.dit) {
             val type = Catalog.detectType(dir.list().orEmpty().toSet()) ?: throw IOException(tr("无法安装模型"))

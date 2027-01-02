@@ -129,6 +129,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * 只预热成功出过图的模型（运行库和引擎文件都已齐全，不会偷偷下载），内存不足 11 GB 的手机不预热。
      */
     fun warmUp() {
+        if (objectMaking) return
         val m = model ?: return
         // 开了“生成后卸载”就不预热；运行库缺失时也不预热，避免后台悄悄下载
         if (!warmStart || busy || unloadAfter || m.type == EngineType.WAN || m.id == H3Engine.MODEL_ID) return
@@ -210,6 +211,75 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var maskVersion by mutableStateOf(0); private set
     private var maskBitmap: Bitmap? = null
     val mask: Bitmap? get() = maskBitmap
+
+    // ---- 图片转 3D ----
+    private val trellis = io.inkrealm.app.engine.Trellis(app)
+    var objects by mutableStateOf<List<File>>(emptyList()); private set
+    var objectReady by mutableStateOf(false); private set
+    var objectMissing by mutableStateOf(0L); private set
+    var objectStatus by mutableStateOf<String?>(null); private set
+    var objectProgress by mutableStateOf(0f); private set
+    private var objectJob: Job? = null
+    var objectMaking by mutableStateOf(false); private set
+
+    fun refreshObjects() {
+        objects = trellis.results.listFiles().orEmpty().filter { it.extension == "glb" }.sortedByDescending { it.name }
+        objectReady = trellis.installed()
+        objectMissing = trellis.missingBytes()
+    }
+
+    fun downloadObjectModel() = objectTask(tr("正在下载…")) {
+        trellis.download { objectProgress = it }
+    }
+
+    fun makeObject() {
+        val picture = image ?: return
+        if (busy) { error = tr("请等当前任务完成后再试"); return }
+        objectMaking = true   // 和出图互斥，内存放不下两套模型
+        objectTask(tr("正在读取图片"), { objectMaking = false }) {
+            val cut = withContext(Dispatchers.Default) {
+                runCatching { io.inkrealm.app.three.Cutout.of(picture) }
+                    .getOrElse { throw java.io.IOException(tr("抠不出主体，请换纯色背景或透明底的图片")) }
+            }
+            warmJob?.cancelAndJoin()
+            withContext(Dispatchers.IO) { backend.stop() }
+            trellis.make(cut, Random.nextLong(0, 0xFFFF_FFFFL)) { stage, fraction ->
+                objectProgress = fraction
+                objectStatus = tr("正在生成 3D：{0}", stage)
+            }
+        }
+    }
+
+    private fun objectTask(first: String, after: () -> Unit = {}, work: suspend () -> Unit) {
+        if (objectJob?.isActive == true) { after(); return }
+        objectStatus = first
+        objectProgress = 0f
+        keepAlive()
+        objectJob = viewModelScope.launch {
+            try {
+                work()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = e.message ?: tr("生成失败")
+            } finally {
+                objectStatus = null
+                after()
+                refreshObjects()
+                keepAlive()
+            }
+        }
+    }
+
+    fun cancelObject() { objectJob?.cancel() }
+
+    fun deleteObjectModel() {
+        if (objectJob?.isActive == true) return
+        trellis.delete()
+        refreshObjects()
+    }
+
+    fun deleteObject(file: File) { file.delete(); refreshObjects() }
 
     // ---- 裁切图生图 ----
     var crop by mutableStateOf<io.inkrealm.app.core.CropBox?>(null); private set
@@ -666,6 +736,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun taskText(): String? {
         val id = downloadingId
         return when {
+            objectStatus != null -> tr("Pixel Dream 正在处理 3D")
             upscaling -> tr("Pixel Dream 正在超分")
             busy -> tr("Pixel Dream 正在绘画")
             id == "import" -> tr("Pixel Dream 正在导入模型")
@@ -1362,6 +1433,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun upscale() {
+        if (objectMaking) { error = tr("请等当前任务完成后再试"); return }
         val src = image ?: run { error = tr("超分前需载入图片"); return }
         val id = upscalerId ?: run { error = tr("请先下载或导入超分模型"); return }
         if (busy || upscaling) return
@@ -1534,6 +1606,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun generate() {
         val m = model ?: run { error = tr("请先下载或导入模型"); return }
         if (busy || prompt.isBlank()) return
+        if (objectMaking) { error = tr("正在生成 3D，请稍后再出图"); return }
         if (m.type == EngineType.WAN) { generateVideo(m); return }
         val fastH3 = m.id == H3Engine.MODEL_ID
         if (fastH3 && useAsReference && image != null) {

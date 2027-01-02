@@ -232,6 +232,8 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
         job = viewModelScope.launch {
             try {
                 converse(vm)
+                // 起标题单独跑，不占着“思考中”
+                viewModelScope.launch { title() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -242,6 +244,43 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
                 persist()
             }
         }
+    }
+
+    /** 第一轮答完后让模型起个短标题；起不出来就保留第一句话。 */
+    private suspend fun title() {
+        val chat = chatId
+        if (files.named(chat)) return
+        // 本地引擎为了出图已经停掉时，不为起标题再加载一次
+        if (!useApi && server.status() == null) return
+        val ask = lines.firstOrNull { it.user && it.text.isNotBlank() }?.text ?: return
+        val answer = lines.lastOrNull { !it.user && it.text.isNotBlank() }?.text.orEmpty()
+        runCatching {
+            val endpoint = if (useApi) api!!.let { LlmServer.Endpoint(it.base, it.key) } else withContext(Dispatchers.IO) { server.ensure(local!!, compute, mmap) }
+            val prompt = "给下面的对话起一个不超过 12 个字的标题，用用户的语言，只输出标题。\n用户：${ask.take(300)}\n助手：${answer.take(300)}"
+            val body = JSONObject().put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt))).put("max_tokens", 64)
+            if (useApi) body.put("model", api!!.model) else body.put("chat_template_kwargs", JSONObject().put("enable_thinking", false))
+            val reply = post(endpoint, body) { _, _ -> }.optString("content")
+            val title = split("", reply).second.lineSequence().firstOrNull { it.isNotBlank() }
+                ?.trim()?.trim('"', '“', '”', '《', '》', '#', '*', ' ')?.take(30)
+            // 期间可能已经切到别的对话，不能把别的内容写进旧记录
+            if (chat == chatId && !title.isNullOrBlank() && title != "null") {
+                files.save(chat, lines.toList(), history.toList(), title)
+                chats = files.list()
+            }
+        }.onFailure { if (it is CancellationException) throw it }
+    }
+
+    /** 丢掉上一轮回复，用同一个问题重新回答。 */
+    fun regenerate(vm: MainViewModel) {
+        if (working != null) return
+        val line = lines.indexOfLast { it.user }
+        val turn = history.indexOfLast { m -> m.optString("role") == "user" && (m.opt("content") as? JSONArray)?.optJSONObject(0)?.optString("text") != "这是要查看的图片" }
+        if (line < 0 || turn < 0) return
+        val text = lines[line].text
+        attachment = lines[line].image
+        while (lines.size > line) lines.removeAt(lines.lastIndex)
+        while (history.size > turn) history.removeAt(history.lastIndex)
+        send(text, vm)
     }
 
     private fun dataUrl(bitmap: Bitmap): String {

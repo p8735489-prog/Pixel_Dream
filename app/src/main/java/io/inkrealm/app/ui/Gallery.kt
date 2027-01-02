@@ -71,14 +71,16 @@ private fun timeOf(file: File) = Date(file.nameWithoutExtension.toLongOrNull() ?
 /** 图库：按日期分组的缩略图，点开进入大图查看。 */
 @Composable
 fun HistoryPanel(vm: MainViewModel) {
-    var videoTab by rememberSaveable { mutableStateOf(false) }
+    var kind by rememberSaveable { mutableStateOf(0) }
     val tabs: @Composable () -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AppFilterChip(!videoTab, { videoTab = false }, label = { Text(tr("图片")) })
-            AppFilterChip(videoTab, { videoTab = true }, label = { Text(tr("视频")) })
+            AppFilterChip(kind == 0, { kind = 0 }, label = { Text(tr("图片")) })
+            AppFilterChip(kind == 1, { kind = 1 }, label = { Text(tr("视频")) })
+            AppFilterChip(kind == 2, { kind = 2 }, label = { Text("3D") })
         }
     }
-    if (videoTab) { VideoHistory(vm, tabs); return }
+    if (kind == 1) { VideoHistory(vm, tabs); return }
+    if (kind == 2) { ObjectGallery(vm, tabs); return }
     if (vm.history.isEmpty()) {
         Box(Modifier.fillMaxSize().padding(LocalBarPadding.current).padding(16.dp), contentAlignment = Alignment.TopCenter) {
             Box(Modifier.align(Alignment.TopStart)) { tabs() }
