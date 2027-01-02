@@ -2,6 +2,7 @@ package io.inkrealm.app.convert
 
 // 移植自 Nightmare Mobile（CC BY-NC 4.0）
 
+import android.util.Half
 import io.inkrealm.app.core.DitFamily
 import java.io.ByteArrayInputStream
 import java.io.EOFException
