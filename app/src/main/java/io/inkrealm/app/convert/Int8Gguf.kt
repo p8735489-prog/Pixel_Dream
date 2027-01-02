@@ -1,5 +1,6 @@
 package io.inkrealm.app.convert
 
+import io.inkrealm.app.core.DitFamily
 import android.util.Half
 import io.inkrealm.app.i18n.tr
 import java.io.DataInputStream
@@ -22,10 +23,10 @@ object Int8Gguf {
     /** 文件头里有没有真正的 int8 权重；只带 comfy_quant 的 fp8 文件不算。 */
     fun converts(header: String): Boolean = INT8_WEIGHT.containsMatchIn(header)
 
-    fun convert(src: File, dst: File, onProgress: (Long, Long) -> Unit, isCancelled: () -> Boolean): Long {
+    fun convert(src: File, dst: File, family: DitFamily?, onProgress: (Long, Long) -> Unit, isCancelled: () -> Boolean): Long {
         val open = { src.inputStream() as InputStream }
         val modules = scan(open, isCancelled = isCancelled)
-        return SafetensorsGguf.convertStream(open, dst, rule(modules), onProgress, isCancelled)
+        return SafetensorsGguf.convertStream(open, dst, rule(modules, family), onProgress, isCancelled)
     }
 
     private class Entry(val name: String, val dtype: String, val shape: LongArray, val begin: Long, val end: Long)
@@ -105,9 +106,15 @@ object Int8Gguf {
     private val DROPPED = listOf(".weight_scale", ".comfy_quant", ".input_scale")
 
     /** 缩放和设置张量可能写成不带权重前缀的名字。 */
+    private val IN_BLOCKS = Regex("""(^|\.)(double|single|content_mode|txt_mode)_blocks\.""")
+
+    /** FLUX 家族里块以外的张量不走矩阵乘路径，量化后引擎读不对（移植自噩梦 GgufWiden.widens）。 */
+    private fun offMatmul(family: DitFamily?, name: String): Boolean =
+        (family == DitFamily.FLUX2 || family == DitFamily.FLUX3) && !IN_BLOCKS.containsMatchIn(name)
+
     private fun owned(m: String, modules: Map<String, Module>): Boolean = m in modules || PREFIXES.any { (it + m) in modules }
 
-    private fun rule(modules: Map<String, Module>) = object : SafetensorsGguf.Rule() {
+    private fun rule(modules: Map<String, Module>, family: DitFamily?) = object : SafetensorsGguf.Rule() {
         override val kvU32 = listOf("general.quantization_version" to 2, "general.file_type" to 7)
         override fun check(names: List<String>) = Unit
         // 缩放和设置不能留下，否则引擎会再乘一次
@@ -115,7 +122,7 @@ object Int8Gguf {
         override fun type(name: String, outShape: LongArray, dtype: String): Int = when (dtype) {
             "I8" -> {
                 if (name.removeSuffix(".weight") !in modules) throw IOException("$name is int8 with no scale")
-                if (outShape.size == 2 && outShape.last() % 32 == 0L && !Fp8Widen.batchedInput(name)) SafetensorsGguf.Q8_0 else SafetensorsGguf.F32
+                if (outShape.size == 2 && outShape.last() % 32 == 0L && !Fp8Widen.batchedInput(name) && !offMatmul(family, name)) SafetensorsGguf.Q8_0 else SafetensorsGguf.F32
             }
             "BF16" -> SafetensorsGguf.BF16
             "F16" -> SafetensorsGguf.F16

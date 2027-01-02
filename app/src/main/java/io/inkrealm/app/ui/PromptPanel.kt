@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.dp
 
 /** 首页底部面板：提示词、参数、生成。图片相关控件只在画布有图时出现。 */
 @Composable
-fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier) {
+fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, onChat: () -> Unit, modifier: Modifier) {
     var showNegative by rememberSaveable { mutableStateOf(vm.negative.isNotBlank()) }
     val backdrop = LocalGlassBackdrop.current
     val shape = MaterialTheme.shapes.extraLarge
@@ -56,6 +56,7 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier) {
                 Field(vm.negative, { vm.negative = it }, tr("反向提示词"), 1, true)
             }
             QuickParams(vm)
+            StatusMeter(vm.busy, vm.progress, vm.status, rememberRamUse(vm.busy))
             if (vm.image != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = vm::undo, enabled = vm.canUndo && !vm.busy) { Icon(Icons.AutoMirrored.Outlined.Undo, tr("撤销")) }
@@ -65,6 +66,8 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier) {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AppFilterChip(vm.useAsReference, { vm.useAsReference = !vm.useAsReference }, label = { Text(tr("图生图")) })
+                    // 裁切放在重绘之前：先选区域，再涂抹
+                    AppFilterChip(vm.crop != null, { vm.editingCrop = true }, enabled = !vm.busy, label = { Text(tr("裁切")) })
                     AppFilterChip(
                         selected = vm.mask != null && vm.maskVersion >= 0, enabled = !vm.busy,
                         onClick = vm::openMaskEditor,
@@ -76,6 +79,7 @@ fun PromptPanel(vm: MainViewModel, openPicker: () -> Unit, modifier: Modifier) {
                 IconButton(onClick = openPicker) { Icon(Icons.Outlined.AttachFile, tr("添加参考图")) }
                 IconButton(onClick = { showNegative = !showNegative }) { Icon(Icons.Outlined.RemoveCircleOutline, tr("反向提示词")) }
                 IconButton(onClick = vm::randomGenerate, enabled = !vm.busy) { AppIcon(IconKey.SHUFFLE, tr("随机")) }
+                IconButton(onClick = onChat) { Icon(Icons.Outlined.ChatBubbleOutline, tr("对话")) }
                 Spacer(Modifier.weight(1f))
                 GenerateButton(vm)
             }

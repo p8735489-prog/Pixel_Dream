@@ -5,7 +5,6 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import io.inkrealm.app.convert.AnimaGguf
 import io.inkrealm.app.convert.Fp8Widen
-import io.inkrealm.app.convert.GenericGguf
 import io.inkrealm.app.convert.Int8Gguf
 import io.inkrealm.app.convert.IrisGguf
 import io.inkrealm.app.convert.MossGguf
@@ -114,8 +113,10 @@ class ModelImport(private val context: Context) {
         val family = marked ?: found?.first
         val companion = found?.takeIf { it.first == family }?.second ?: family?.let(::companionOf)
         val wide = setOf("F16", "BF16", "F32")
-        // 只有纯 16 / 32 位的 safetensors 能在本机量化
-        val precision = if (!gguf.isFile && tensors.values.all { it.dtype in wide || it.dtype == "U8" }) {
+        // 和噩梦一致：只有 MOSS、Iris、Anima 有经过验证的量化规则，其它家族保持原精度（乱量化会出重影、糊图）
+        val quantizable = family == DitFamily.MOSS || family == DitFamily.IRIS ||
+            (family == DitFamily.ANIMA_DIT && AnimaGguf.converts(DitImport.safetensorsHeader(st).orEmpty()))
+        val precision = if (!gguf.isFile && quantizable && tensors.values.all { it.dtype in wide || it.dtype == "U8" }) {
             Inspect.precision(dir)?.takeIf { it in wide }
         } else null
         return StagedImport(id, dir, true, family, companion, precision)
@@ -133,15 +134,14 @@ class ModelImport(private val context: Context) {
             if (Int8Gguf.converts(header)) {
                 // int8 本身就是量化权重，直接转成 Q8，不询问
                 if (root.usableSpace < st.length() * 3 / 2) throw IOException(tr("存储空间不足"))
-                Int8Gguf.convert(st, File(dir, "dit.gguf"), { a, b -> onProgress(a.toFloat() / b) }, { !ctx.isActive })
+                Int8Gguf.convert(st, File(dir, "dit.gguf"), staged.family, { a, b -> onProgress(a.toFloat() / b) }, { !ctx.isActive })
                 st.delete()
             } else if (toQ8 && staged.precision != null) {
                 if (root.usableSpace < st.length()) throw IOException(tr("存储空间不足"))
                 val rule = when {
                     staged.family == DitFamily.MOSS -> MossGguf.rule
                     staged.family == DitFamily.IRIS -> IrisGguf.rule
-                    staged.family == DitFamily.ANIMA_DIT && AnimaGguf.converts(header) -> AnimaGguf.rule
-                    else -> GenericGguf.rule
+                    else -> AnimaGguf.rule
                 }
                 SafetensorsGguf.convert(st, File(dir, "dit.gguf"), rule, { a, b -> onProgress(a.toFloat() / b) }, { !ctx.isActive })
                 st.delete()

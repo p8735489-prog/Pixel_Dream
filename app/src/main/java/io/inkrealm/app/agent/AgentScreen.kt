@@ -64,9 +64,17 @@ private fun Pane(modifier: Modifier, shape: Shape, color: Color, content: @Compo
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun AgentScreen(agent: AgentViewModel, vm: MainViewModel, onModels: () -> Unit, modifier: Modifier = Modifier) {
+fun AgentScreen(agent: AgentViewModel, vm: MainViewModel, modifier: Modifier = Modifier) {
     var settings by remember { mutableStateOf(false) }
     var records by remember { mutableStateOf(false) }
+    // 对话模型的选择与管理就在对话页里
+    var choosing by remember { mutableStateOf(false) }
+    val onModels = { choosing = true }
+    if (choosing) AppAlertDialog(
+        onDismissRequest = { choosing = false },
+        text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) { ChatModelSection(agent) { choosing = false } } },
+        confirmButton = { AppTextButton(onClick = { choosing = false }) { Text(tr("完成")) } },
+    )
     var input by remember { mutableStateOf("") }
     val list = rememberLazyListState()
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let(agent::attach) }

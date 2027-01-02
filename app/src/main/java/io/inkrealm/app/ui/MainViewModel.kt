@@ -211,6 +211,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var maskBitmap: Bitmap? = null
     val mask: Bitmap? get() = maskBitmap
 
+    // ---- 裁切图生图 ----
+    var crop by mutableStateOf<io.inkrealm.app.core.CropBox?>(null); private set
+    var editingCrop by mutableStateOf(false)
+
+    fun applyCrop(box: io.inkrealm.app.core.CropBox?) {
+        crop = box
+        editingCrop = false
+        if (box != null) useAsReference = true
+    }
+
     // ---- 扩图 / 高清修复 / 变体种子 / 宽高比 ----
     var aspectRatio by mutableStateOf("1:1")
     var subseedText by mutableStateOf("")
@@ -1138,20 +1148,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         undoStack.add(image)
         if (undoStack.size > 12) undoStack.removeAt(0)
         redoStack.clear()
-        image = next
+        swapImage(next)
     }
 
     fun undo() {
         if (undoStack.isEmpty()) return
         redoStack.add(image)
-        image = undoStack.removeAt(undoStack.lastIndex)
+        swapImage(undoStack.removeAt(undoStack.lastIndex))
         if (image == null) useAsReference = false
     }
 
     fun redo() {
         if (redoStack.isEmpty()) return
         undoStack.add(image)
-        image = redoStack.removeAt(redoStack.lastIndex)
+        swapImage(redoStack.removeAt(redoStack.lastIndex))
+    }
+
+    /** 换了不同尺寸的图，旧裁切框就没意义了（留着会越界）。 */
+    private fun swapImage(next: Bitmap?) {
+        if (next == null || next.width != image?.width || next.height != image?.height) crop = null
+        image = next
     }
 
     /** 工作流把某张图放到画布上。 */
@@ -1391,6 +1407,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun openImage(uri: Uri) {
+        crop = null
         viewModelScope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
@@ -1534,8 +1551,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putString("prompt", prompt).putString("negative", negative).apply()
         val (w, h) = size
         // 开始前把参考图和遮罩固定下来，批量生成时每张都基于同一张原图
-        val reference = image?.takeIf { useAsReference }?.let { centerCrop(it, w, h) }
-        val mask = maskBitmap?.takeIf { useAsReference && reference != null }?.let { solidMask(centerCrop(it, w, h)) }
+        val base = image?.takeIf { useAsReference }
+        // 裁切框按出图比例收一下，保证贴回去不变形
+        val region = base?.let { b ->
+            crop?.let { c ->
+                val r = io.inkrealm.app.core.CropBox.fit(c, w.toFloat() / h)
+                val x = r.left.toInt().coerceIn(0, b.width - 1)
+                val y = r.top.toInt().coerceIn(0, b.height - 1)
+                android.graphics.Rect(x, y, x + r.width.toInt().coerceIn(1, b.width - x), y + r.height.toInt().coerceIn(1, b.height - y))
+            }
+        }
+        fun cut(src: Bitmap) = region?.let { Bitmap.createBitmap(src, it.left, it.top, it.width(), it.height()) } ?: src
+        val reference = base?.let { centerCrop(cut(it), w, h) }
+        val mask = maskBitmap?.takeIf { useAsReference && base != null && it.width == base.width && it.height == base.height }
+            ?.let { solidMask(centerCrop(cut(it), w, h)) }
+        if (region != null && mask != null && isBlank(mask)) {
+            error = tr("涂抹区域不在裁切框内，请调整裁切或重新涂抹")
+            return
+        }
         val firstSeed = seedText.toLongOrNull() ?: Random.nextLong(0, 0xFFFF_FFFFL)
         val subseed = subseedText.toLongOrNull() ?: 0L
         val ratio = aspectRatio.takeIf { m.type.isSdxl || m.type == EngineType.ANIMA }
@@ -1596,7 +1629,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         error = tr("内容过滤已隐藏这张结果")
                         return@repeat
                     }
-                    show(result)
+                    // 裁切过：把结果贴回原图，框外内容原样保留
+                    val output = if (region != null && base != null) pasteBack(base, picture, region) else picture
+                    show(output)
                     val loras = org.json.JSONArray()
                     request.loras.forEach { (path, weight) ->
                         loras.put(JSONObject().put("name", File(path).name.removeSuffix(".safetensors")).put("weight", weight.toDouble()))
@@ -1611,8 +1646,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     // 遮罩只对这一张有意义，画完就清掉，免得下一张被旧遮罩挡住
                     clearMask()
                     withContext(Dispatchers.IO) {
-                        if (autoSave) runCatching { writeToGallery(result) }
-                        saveHistory(result, record)
+                        if (autoSave) runCatching { writeToGallery(output) }
+                        saveHistory(output, record)
                     }
                     history = listHistory()
                 }
@@ -1635,6 +1670,38 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun stopGenerating() {
         job?.cancel()
+    }
+
+    /** 黑底遮罩里一个要重画的像素都没有。 */
+    private fun isBlank(mask: Bitmap): Boolean {
+        val row = IntArray(mask.width)
+        return (0 until mask.height).all { y ->
+            mask.getPixels(row, 0, mask.width, 0, y, mask.width, 1)
+            row.all { it and 0xFF < 8 }
+        }
+    }
+
+    /** 把局部结果缩放后贴回原图；框内侧边缘做一点羽化，避免接缝。 */
+    private fun pasteBack(base: Bitmap, part: Bitmap, r: android.graphics.Rect): Bitmap {
+        val out = base.copy(Bitmap.Config.ARGB_8888, true)
+        val patch = Bitmap.createScaledBitmap(part, r.width(), r.height(), true).copy(Bitmap.Config.ARGB_8888, true)
+        patch.setHasAlpha(true)
+        val f = (minOf(r.width(), r.height()) / 40f).coerceAtLeast(1f)
+        val w = patch.width.toFloat()
+        val h = patch.height.toFloat()
+        val canvas = android.graphics.Canvas(patch)
+        fun fade(x0: Float, y0: Float, x1: Float, y1: Float, area: android.graphics.RectF) {
+            canvas.drawRect(area, android.graphics.Paint().apply {
+                shader = android.graphics.LinearGradient(x0, y0, x1, y1, 0, -0x1000000, android.graphics.Shader.TileMode.CLAMP)
+                xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
+            })
+        }
+        if (r.left > 0) fade(0f, 0f, f, 0f, android.graphics.RectF(0f, 0f, f, h))
+        if (r.top > 0) fade(0f, 0f, 0f, f, android.graphics.RectF(0f, 0f, w, f))
+        if (r.right < base.width) fade(w, 0f, w - f, 0f, android.graphics.RectF(w - f, 0f, w, h))
+        if (r.bottom < base.height) fade(0f, h, 0f, h - f, android.graphics.RectF(0f, h - f, w, h))
+        android.graphics.Canvas(out).drawBitmap(patch, r.left.toFloat(), r.top.toFloat(), null)
+        return out
     }
 
     private fun centerCrop(src: Bitmap, w: Int, h: Int): Bitmap {
