@@ -276,10 +276,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun generateVideo(m: io.inkrealm.app.engine.InstalledModel) {
         val (w, h) = size
-        if (region != null && mask != null && isBlank(mask)) {
-            error = tr("涂抹区域不在裁切框内，请调整裁切或重新涂抹")
-            return
-        }
         val firstSeed = seedText.toLongOrNull() ?: Random.nextLong(0, 0xFFFF_FFFFL)
         // 有参考图就是图生视频：以这张图作为第一帧
         // 14B 文生视频版不接收首帧图；图生视频版必须有
@@ -1569,6 +1565,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val reference = base?.let { centerCrop(cut(it), w, h) }
         val mask = maskBitmap?.takeIf { useAsReference && base != null && it.width == base.width && it.height == base.height }
             ?.let { solidMask(centerCrop(cut(it), w, h)) }
+        if (region != null && mask != null && isBlank(mask)) {
+            error = tr("涂抹区域不在裁切框内，请调整裁切或重新涂抹")
+            return
+        }
         val firstSeed = seedText.toLongOrNull() ?: Random.nextLong(0, 0xFFFF_FFFFL)
         val subseed = subseedText.toLongOrNull() ?: 0L
         val ratio = aspectRatio.takeIf { m.type.isSdxl || m.type == EngineType.ANIMA }
