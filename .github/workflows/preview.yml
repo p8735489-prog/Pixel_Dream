@@ -26,6 +26,6 @@ jobs:
               debugImplementation("androidx.compose.ui:ui-test-manifest")
           }
           G
-          gradle testDebugUnitTest --tests '*PreviewShot' -Proborazzi.test.record=true
+          gradle testDebugUnitTest --tests '*PreviewShot' -Proborazzi.test.record=true || { cat app/build/test-results/testDebugUnitTest/*PreviewShot.xml | grep -iE 'exception|http' | head -30; exit 1; }
       - uses: actions/upload-artifact@v4
         with: { name: preview, path: app/build/preview, if-no-files-found: error }
