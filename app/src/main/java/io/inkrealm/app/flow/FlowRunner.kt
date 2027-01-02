@@ -15,7 +15,7 @@ private data class ModelValue(val id: String, val loras: Map<String, Float>, val
 
 /** 按顺序执行节点图。运行结束后还原模式、LoRA 和图生图开关。 */
 class FlowRunner(private val context: Context, private val vm: MainViewModel) {
-    suspend fun run(graph: Graph, onNode: (Int) -> Unit) {
+    suspend fun run(graph: Graph, onNode: (Int) -> Unit, onImage: (Int, Bitmap) -> Unit) {
         val (order, missing) = graph.order()
         if (missing != null) throw IOException(tr("“{0}”的“{1}”还没有接线", tr(missing.first.type.label), tr(missing.second.label)))
         if (order.isEmpty()) throw IOException(tr("没有可运行的节点"))
@@ -51,6 +51,7 @@ class FlowRunner(private val context: Context, private val vm: MainViewModel) {
                         input("image") as Bitmap
                     }
                 }
+                (values[node.id] as? Bitmap)?.let { onImage(node.id, it) }
             }
         } finally {
             RunPrefs.setMode(context, mode)
