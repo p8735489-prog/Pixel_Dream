@@ -31,6 +31,7 @@ class PreviewShot {
     @get:Rule val rule = createComposeRule()
 
     @Test fun promptCard() {
+        System.setProperty("roborazzi.test.record", "true")
         rule.mainClock.autoAdvance = false
         rule.setContent {
             MaterialExpressiveTheme(colorScheme = rememberDynamicColorScheme(Color(0xFF525E88), isDark = false, isAmoled = false)) {
