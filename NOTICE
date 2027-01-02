@@ -26,3 +26,6 @@ Content filter
   ONNX export: AbrahamPJ/nightmare-nsfw-filter. Runtime: ONNX Runtime (MIT).
 
 llama.cpp (MIT), https://github.com/ggml-org/llama.cpp - llama-server is built from tag b13880.
+
+3D (image to 3D): TRELLIS.2 by Microsoft (MIT), GGUF weights by ilintar, including DINOv3 (DINOv3 License).
+The 3D engine program (solid-engine-2) and the GLB viewer are from Nightmare Mobile (CC BY-NC 4.0).

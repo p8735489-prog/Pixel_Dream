@@ -211,6 +211,68 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var maskBitmap: Bitmap? = null
     val mask: Bitmap? get() = maskBitmap
 
+    // ---- 图片转 3D ----
+    private val trellis = io.inkrealm.app.engine.Trellis(app)
+    var objects by mutableStateOf<List<File>>(emptyList()); private set
+    var objectReady by mutableStateOf(false); private set
+    var objectMissing by mutableStateOf(0L); private set
+    var objectStatus by mutableStateOf<String?>(null); private set
+    var objectProgress by mutableStateOf(0f); private set
+    private var objectJob: Job? = null
+
+    fun refreshObjects() {
+        objects = trellis.results.listFiles().orEmpty().filter { it.extension == "glb" }.sortedByDescending { it.name }
+        objectReady = trellis.installed()
+        objectMissing = trellis.missingBytes()
+    }
+
+    fun downloadObjectModel() = objectTask(tr("正在下载…")) {
+        trellis.download { objectProgress = it }
+    }
+
+    fun makeObject() {
+        val picture = image ?: return
+        if (busy) { error = tr("请等当前任务完成后再试"); return }
+        busy = true   // 和出图互斥，内存放不下两套模型
+        objectTask(tr("正在读取图片"), { busy = false }) {
+            val cut = withContext(Dispatchers.Default) {
+                runCatching { io.inkrealm.app.three.Cutout.of(picture) }
+                    .getOrElse { throw java.io.IOException(tr("抠不出主体，请换纯色背景或透明底的图片")) }
+            }
+            warmJob?.cancelAndJoin()
+            withContext(Dispatchers.IO) { backend.stop() }
+            trellis.make(cut, Random.nextLong(0, 0xFFFF_FFFFL)) { stage, fraction ->
+                objectProgress = fraction
+                objectStatus = tr("正在生成 3D：{0}", stage)
+            }
+        }
+    }
+
+    private fun objectTask(first: String, after: () -> Unit = {}, work: suspend () -> Unit) {
+        if (objectJob?.isActive == true) { after(); return }
+        objectStatus = first
+        objectProgress = 0f
+        keepAlive()
+        objectJob = viewModelScope.launch {
+            try {
+                work()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = e.message ?: tr("生成失败")
+            } finally {
+                objectStatus = null
+                after()
+                refreshObjects()
+                keepAlive()
+            }
+        }
+    }
+
+    fun cancelObject() { objectJob?.cancel() }
+
+    fun deleteObject(file: File) { file.delete(); refreshObjects() }
+
     // ---- 裁切图生图 ----
     var crop by mutableStateOf<io.inkrealm.app.core.CropBox?>(null); private set
     var editingCrop by mutableStateOf(false)
