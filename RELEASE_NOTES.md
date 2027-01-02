@@ -1,3 +1,2 @@
-- 移除节点工作流
-- “导入本地 zip”与“导入 DiT”合并为“导入模型”，支持 safetensors、GGUF 和 zip，按文件头自动识别模型家族，缺少的配套文件自动下载
-- 16 位 safetensors 在本机转换为 Q8；骁龙 8 Gen 3 及以上会询问转换为 Q8 还是保持原精度，更低的芯片直接转换
+- 导入模型支持 int8（含 ConvRot）safetensors，在本机转换为 Q8
+- 修复带 comfy_quant 标记的 fp8 混合模型被误判为 int8 而拒绝导入

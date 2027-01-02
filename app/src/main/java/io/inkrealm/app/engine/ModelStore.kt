@@ -206,7 +206,7 @@ class ModelStore(private val context: Context) {
         val missing = if (required != null) DitImport.missing(files.keys, required) else emptyList()
         val problem = when {
             missing.isNotEmpty() -> tr("缺少 {0}", missing.joinToString("、"))
-            "dit.gguf" !in files && int8(files["dit.safetensors"], source) -> tr("int8 权重，引擎不支持")
+            "dit.gguf" !in files && int8(files["dit.safetensors"], source) -> tr("int8 权重，请用“导入模型”转换")
             detected == null || (detected.isDit && family == null && catalog == null) -> tr("无法识别模型类型")
             else -> null
         }
@@ -216,13 +216,13 @@ class ModelStore(private val context: Context) {
         )
     }
 
-    /** ComfyUI 的 int8 权重在文件头里带 comfy_quant 条目。 */
+    /** 文件里有没有 int8 权重（扫描导入不做转换）。 */
     private fun int8(path: String?, source: FileSource): Boolean = path != null && runCatching {
         source.open(path).use { input ->
             val data = java.io.DataInputStream(input)
             val length = java.lang.Long.reverseBytes(data.readLong())
             length in 2..(16L shl 20) &&
-                "comfy_quant" in ByteArray(length.toInt()).also { data.readFully(it) }.decodeToString()
+                io.inkrealm.app.convert.Int8Gguf.converts(ByteArray(length.toInt()).also { data.readFully(it) }.decodeToString())
         }
     }.getOrDefault(false)
 

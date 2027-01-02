@@ -6,6 +6,7 @@ import android.provider.OpenableColumns
 import io.inkrealm.app.convert.AnimaGguf
 import io.inkrealm.app.convert.Fp8Widen
 import io.inkrealm.app.convert.GenericGguf
+import io.inkrealm.app.convert.Int8Gguf
 import io.inkrealm.app.convert.IrisGguf
 import io.inkrealm.app.convert.MossGguf
 import io.inkrealm.app.convert.SafetensorsGguf
@@ -101,7 +102,6 @@ class ModelImport(private val context: Context) {
         } else {
             val header = DitImport.safetensorsHeader(st) ?: throw IOException(tr("无法读取模型文件头"))
             DitImport.chromaProblem(header)?.let { throw IOException(it) }
-            if ("comfy_quant" in header) throw IOException(tr("int8 权重，引擎不支持"))
             OpenStore.safetensors(header)
         }
         if (tensors.keys.any { "lora_" in it }) throw IOException(tr("这是 LoRA，请在 LoRA 页面导入"))
@@ -130,7 +130,12 @@ class ModelImport(private val context: Context) {
         val st = File(dir, "dit.safetensors")
         if (staged.dit && st.isFile) {
             val header = DitImport.safetensorsHeader(st).orEmpty()
-            if (toQ8 && staged.precision != null) {
+            if (Int8Gguf.converts(header)) {
+                // int8 本身就是量化权重，直接转成 Q8，不询问
+                if (root.usableSpace < st.length() * 3 / 2) throw IOException(tr("存储空间不足"))
+                Int8Gguf.convert(st, File(dir, "dit.gguf"), { a, b -> onProgress(a.toFloat() / b) }, { !ctx.isActive })
+                st.delete()
+            } else if (toQ8 && staged.precision != null) {
                 if (root.usableSpace < st.length()) throw IOException(tr("存储空间不足"))
                 val rule = when {
                     staged.family == DitFamily.MOSS -> MossGguf.rule

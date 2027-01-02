@@ -2,6 +2,11 @@
 
 各版本最新说明见 Releases。以下为早期版本记录。
 
+## 0.65.1
+
+- 导入模型支持 int8（含 ConvRot）safetensors，在本机转换为 Q8
+- 修复带 comfy_quant 标记的 fp8 混合模型被误判为 int8 而拒绝导入
+
 ## 0.65.0
 
 - 移除节点工作流
