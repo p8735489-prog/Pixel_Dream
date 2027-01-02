@@ -42,7 +42,8 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
     var searchKey by mutableStateOf(prefs.getString("searchKey", "").orEmpty())
     var think by mutableStateOf(prefs.getBoolean("think", true))
     private var trace: String? = null
-    var npu by mutableStateOf(prefs.getBoolean("npu", true))
+    var compute by mutableStateOf(Compute.entries.firstOrNull { it.name == prefs.getString("compute", null) } ?: if (prefs.getBoolean("npu", false)) Compute.NPU else Compute.CPU)
+    var mmap by mutableStateOf(prefs.getBoolean("mmap", true))
     var webSearch by mutableStateOf(prefs.getBoolean("web", false))
     var models by mutableStateOf(LlmModels.installed(app.filesDir)); private set
     var selected by mutableStateOf(prefs.getString("model", "").orEmpty()); private set
@@ -70,6 +71,11 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
 
     fun show(on: Boolean) { active = on; save() }
     fun choose(name: String) { selected = name; useApi = false; save(); server.stop() }
+    /** 本地对话引擎当前用的计算单元；没在运行时为空。 */
+    var engine by mutableStateOf<Compute?>(null); private set
+    fun pollEngine() { engine = server.status() }
+    fun stopEngine() { stop(); engine = null }
+
     fun chooseApi(id: String) { apiId = id; useApi = true; server.stop(); save() }
 
     private fun readApis(): List<ApiProfile> = runCatching {
@@ -98,7 +104,7 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
 
     fun save() {
         prefs.edit().putBoolean("active", active).putBoolean("useApi", useApi).putString("apiId", apiId)
-            .putString("source", source.name).putString("searchKey", searchKey.trim()).putBoolean("npu", npu).putBoolean("think", think).putBoolean("web", webSearch).putString("model", selected).apply()
+            .putString("source", source.name).putString("searchKey", searchKey.trim()).putString("compute", compute.name).putBoolean("mmap", mmap).putBoolean("think", think).putBoolean("web", webSearch).putString("model", selected).apply()
     }
 
     private fun refresh() { models = LlmModels.installed(getApplication<Application>().filesDir) }
@@ -250,19 +256,31 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
                 // 手机内存放不下两套模型：对话前先卸掉绘画引擎
                 working = tr("正在加载对话模型")
                 // 正在出图时对话模型改用 CPU，避免抢占 NPU
-                withContext(Dispatchers.IO) { vm.releaseEngine(); server.ensure(local!!, npu && !vm.busy) }
+                withContext(Dispatchers.IO) { vm.releaseEngine(); server.ensure(local!!, if (vm.busy) Compute.CPU else compute, mmap) }
             }
             working = tr("思考中")
+            pollEngine()
             val started = System.currentTimeMillis()
-            val message = request(endpoint)
+            var thoughtAt = -1
+            var replyKey: String? = null
+            var thinking = 0L
+            fun show(reasoning: String, text: String) {
+                if (reasoning.isNotBlank()) {
+                    if (text.isBlank()) thinking = System.currentTimeMillis() - started
+                    val step = Step(true, "", "", reasoning.trim(), thinking)
+                    if (thoughtAt < 0) thoughtAt = step(step) else update(thoughtAt, step)
+                }
+                if (text.isNotBlank()) {
+                    val at = lines.indexOfFirst { it.key == replyKey }
+                    if (at < 0) ChatLine(false, text).let { replyKey = it.key; lines += it }
+                    else lines[at] = lines[at].copy(text = text)
+                }
+            }
+            val message = request(endpoint) { reasoning, text -> split(reasoning, text).let { show(it.first, it.second) } }
             history += message
             val content = message.optString("content").takeIf { it != "null" }.orEmpty()
-            val tags = Regex("(?s)<think>(.*?)</think>")
-            val reasoning = listOf("reasoning_content", "reasoning").map { message.optString(it) }.firstOrNull { it.isNotBlank() && it != "null" }
-                ?: tags.findAll(content).joinToString("\n") { it.groupValues[1] }
-            if (reasoning.isNotBlank()) step(Step(true, "", "", reasoning.trim(), System.currentTimeMillis() - started))
-            val reply = content.replace(tags, "").trim()
-            if (reply.isNotEmpty()) lines += ChatLine(false, reply)
+            val reasoning = listOf("reasoning_content", "reasoning").map { message.optString(it) }.firstOrNull { it.isNotBlank() && it != "null" }.orEmpty()
+            split(reasoning, content).let { show(it.first, it.second) }
             val calls = message.optJSONArray("tool_calls")
             if (calls == null || calls.length() == 0) return
             var drawing = false
@@ -309,7 +327,21 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
         lines[at] = lines[at].copy(steps = lines[at].steps.mapIndexed { i, s -> if (i == index) s.copy(output = output, millis = millis) else s })
     }
 
-    private suspend fun request(endpoint: LlmServer.Endpoint): JSONObject = withContext(Dispatchers.IO) {
+    private fun update(index: Int, step: Step) {
+        val at = lines.indexOfFirst { it.key == trace }
+        if (at < 0) return
+        lines[at] = lines[at].copy(steps = lines[at].steps.mapIndexed { i, s -> if (i == index) step else s })
+    }
+
+    /** 把夹在正文里的 think 标签拆成思考和回复两部分；没闭合时整段算思考。 */
+    private fun split(reasoning: String, content: String): Pair<String, String> {
+        if ("<think>" !in content) return reasoning to content.trim()
+        val inside = Regex("(?s)<think>(.*?)(</think>|$)")
+        val thought = inside.findAll(content).joinToString("\n") { it.groupValues[1] }
+        return reasoning.ifBlank { thought } to content.replace(inside, "").trim()
+    }
+
+    private suspend fun request(endpoint: LlmServer.Endpoint, onDelta: (String, String) -> Unit): JSONObject {
         val system = "你是 Pixel Dream 里的绘画助手。用户想画图时，把描述写成合适的英文提示词并调用 generate_image。" +
             "需要换模型或 LoRA 时先列出再选择。回答使用用户的语言，简洁。"
         val messages = JSONArray().put(JSONObject().put("role", "system").put("content", system))
@@ -323,18 +355,24 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
                 if (id !in answered) messages.put(JSONObject().put("role", "tool").put("tool_call_id", id).put("content", "已取消"))
             }
         }
-        val body = JSONObject().put("messages", messages).put("tools", tools()).put("stream", false)
+        val body = JSONObject().put("messages", messages).put("tools", tools()).put("stream", true)
         if (useApi) body.put("model", api!!.model)
         if (!useApi) body.put("chat_template_kwargs", JSONObject().put("enable_thinking", think))
         else if (!think) body.put("thinking", JSONObject().put("type", "disabled"))
-        var (code, text) = post(endpoint, body)
-        // 有的接口不认识思考开关，去掉后重试
-        if (code == 400 && body.has("thinking")) post(endpoint, body.apply { remove("thinking") }).let { code = it.first; text = it.second }
-        if (code !in 200..299) throw IOException(tr("服务器返回错误 {0}", code) + " " + text.take(300))
-        JSONObject(text).getJSONArray("choices").getJSONObject(0).getJSONObject("message")
+        return try {
+            post(endpoint, body, onDelta)
+        } catch (e: HttpError) {
+            // 有的接口不认识思考开关，去掉后重试
+            if (e.code != 400 || !body.has("thinking")) throw e
+            body.remove("thinking")
+            post(endpoint, body, onDelta)
+        }
     }
 
-    private suspend fun post(endpoint: LlmServer.Endpoint, body: JSONObject): Pair<Int, String> = withContext(Dispatchers.IO) {
+    private class HttpError(val code: Int, message: String) : IOException(message)
+
+    /** 发请求并逐段读取回复；onDelta 在主线程拿到目前累计的思考和正文。 */
+    private suspend fun post(endpoint: LlmServer.Endpoint, body: JSONObject, onDelta: (String, String) -> Unit): JSONObject = withContext(Dispatchers.IO) {
         val c = URL(endpoint.base + "/chat/completions").openConnection() as HttpURLConnection
         val watcher = launch { try { awaitCancellation() } finally { c.disconnect() } }
         try {
@@ -346,7 +384,52 @@ class AgentViewModel(app: Application) : AndroidViewModel(app) {
             if (endpoint.key.isNotEmpty()) c.setRequestProperty("Authorization", "Bearer ${endpoint.key}")
             c.outputStream.use { it.write(body.toString().toByteArray()) }
             val code = c.responseCode
-            code to (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) throw HttpError(code, tr("服务器返回错误 {0}", code) + " " + c.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty().take(300))
+            c.inputStream.bufferedReader().use { reader ->
+                // 有的服务器忽略 stream，直接返回整段 JSON
+                if (c.contentType?.contains("event-stream") != true) {
+                    return@withContext JSONObject(reader.readText()).getJSONArray("choices").getJSONObject(0).getJSONObject("message")
+                }
+                val content = StringBuilder()
+                val reasoning = StringBuilder()
+                val calls = sortedMapOf<Int, Triple<StringBuilder, StringBuilder, StringBuilder>>()
+                var shown = 0L
+                fun JSONObject.text(key: String) = if (isNull(key)) "" else optString(key)
+                while (true) {
+                    val line = reader.readLine() ?: break
+                    ensureActive()
+                    if (!line.startsWith("data:")) continue
+                    val data = line.substring(5).trim()
+                    if (data == "[DONE]") break
+                    val json = JSONObject(data)
+                    json.optJSONObject("error")?.let { throw IOException(it.optString("message")) }
+                    val delta = json.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("delta") ?: continue
+                    content.append(delta.text("content"))
+                    reasoning.append(delta.text("reasoning_content").ifEmpty { delta.text("reasoning") })
+                    delta.optJSONArray("tool_calls")?.let { parts ->
+                        for (i in 0 until parts.length()) {
+                            val part = parts.getJSONObject(i)
+                            val call = calls.getOrPut(part.optInt("index", i)) { Triple(StringBuilder(), StringBuilder(), StringBuilder()) }
+                            if (call.first.isEmpty()) call.first.append(part.text("id"))
+                            part.optJSONObject("function")?.let { call.second.append(it.text("name")); call.third.append(it.text("arguments")) }
+                        }
+                    }
+                    val now = System.currentTimeMillis()
+                    if (now - shown >= 60) {
+                        shown = now
+                        val r = reasoning.toString()
+                        val t = content.toString()
+                        withContext(Dispatchers.Main) { onDelta(r, t) }
+                    }
+                }
+                val message = JSONObject().put("role", "assistant").put("content", content.toString())
+                if (reasoning.isNotEmpty()) message.put("reasoning_content", reasoning.toString())
+                if (calls.isNotEmpty()) message.put("tool_calls", JSONArray(calls.entries.map { (i, call) ->
+                    JSONObject().put("id", call.first.toString().ifEmpty { "call_$i" }).put("type", "function")
+                        .put("function", JSONObject().put("name", call.second.toString()).put("arguments", call.third.toString()))
+                }))
+                message
+            }
         } finally {
             watcher.cancel()
         }

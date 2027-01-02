@@ -82,7 +82,7 @@ jobs:
         id: llmcache
         with:
           path: out
-          key: llm-v1-b13880
+          key: llm-v2-b13880
 
       - name: 编译 llama-server
         if: steps.llmcache.outputs.cache-hit != 'true'
@@ -107,6 +107,18 @@ jobs:
           find "$src/build" -name 'libggml-htp-v*.so' -exec cp {} out/assets/llmlibs/ \;
           ls -l out/jniLibs/arm64-v8a out/assets/llmlibs
           test -f out/assets/llmlibs/libggml-htp-v75.so
+          # GPU 版单独编一份：链接系统的 libOpenCL.so，没有它的设备只影响 GPU 选项
+          cmake -S "$src" -B "$src/gpu" -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-31 -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_FLAGS="-march=armv8.2-a+fp16+dotprod -D_GNU_SOURCE" \
+            -DCMAKE_CXX_FLAGS="-march=armv8.2-a+fp16+dotprod -D_GNU_SOURCE" \
+            -DBUILD_SHARED_LIBS=OFF -DGGML_OPENMP=OFF -DGGML_LLAMAFILE=OFF -DGGML_OPENCL=ON \
+            -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF \
+            -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=ON -DLLAMA_BUILD_TOOLS=ON
+          cmake --build "$src/gpu" --target llama-server -j "$(nproc)"
+          cp "$src/gpu/bin/llama-server" out/jniLibs/arm64-v8a/libllamaserver_gpu.so
+          "$ANDROID_NDK_ROOT"/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip out/jniLibs/arm64-v8a/libllamaserver_gpu.so
 
       - uses: actions/upload-artifact@v4
         with:

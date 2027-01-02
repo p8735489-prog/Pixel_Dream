@@ -7,6 +7,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -71,14 +72,22 @@ fun AgentScreen(agent: AgentViewModel, vm: MainViewModel, onModels: () -> Unit, 
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let(agent::attach) }
     val c = MaterialTheme.colorScheme
     val glassy = uiStyle() == UiStyle.GLASS
-    LaunchedEffect(agent.lines.size, agent.lines.lastOrNull()?.steps?.size) { if (agent.lines.isNotEmpty()) list.animateScrollToItem(agent.lines.lastIndex) }
+    LaunchedEffect(Unit) { while (true) { agent.pollEngine(); kotlinx.coroutines.delay(1500) } }
+    LaunchedEffect(agent.lines.size, agent.lines.lastOrNull()?.steps?.size, agent.lines.lastOrNull()?.text?.length) { if (agent.lines.isNotEmpty()) { list.animateScrollToItem(agent.lines.lastIndex); list.scrollBy(10_000f) } }
 
     Column(modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Pane(Modifier.weight(1f, fill = false), CircleShape, c.surfaceContainerHigh) {
                 Row(Modifier.clickable(onClick = onModels).padding(start = 6.dp, end = 16.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Avatar(agent.title, 36.dp)
-                    Text(agent.title, Modifier.padding(start = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                    Column(Modifier.padding(start = 10.dp)) {
+                        Text(agent.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                        val engine = agent.engine
+                        Text(
+                            if (agent.useApi) "API" else if (engine == null) tr("GGUF 引擎未运行") else tr("GGUF 引擎运行中 · {0}", engine.name),
+                            maxLines = 1, style = MaterialTheme.typography.labelSmall, color = if (engine != null && !agent.useApi) c.primary else c.onSurfaceVariant,
+                        )
+                    }
                 }
             }
             Spacer(Modifier.weight(1f))
@@ -298,10 +307,15 @@ private fun AgentSettings(agent: AgentViewModel, close: () -> Unit) {
         title = { Text(tr("设置")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("使用 NPU"), Modifier.weight(1f))
-                    ThemedSwitch(agent.npu) { agent.npu = it }
+                Text(tr("计算单元"), style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Compute.entries.forEach { unit -> AppFilterChip(agent.compute == unit, { agent.compute = unit }, label = { Text(unit.name) }) }
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("内存映射加载（mmap）"), Modifier.weight(1f))
+                    ThemedSwitch(agent.mmap) { agent.mmap = it }
+                }
+                if (agent.engine != null) AppTonalButton(onClick = agent::stopEngine) { Text(tr("停止对话引擎")) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("联网搜索"), Modifier.weight(1f))
                     ThemedSwitch(agent.webSearch) { agent.webSearch = it }
