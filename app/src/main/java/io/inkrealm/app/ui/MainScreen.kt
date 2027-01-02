@@ -243,7 +243,7 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
                 transitionSpec = { (fadeIn(tween(320)) + scaleIn(tween(320), initialScale = 0.92f)) togetherWith fadeOut(tween(160)) },
                 label = "agent",
             ) { chatting ->
-                if (chatting) CompositionLocalProvider(LocalGlassBackdrop provides paper.takeIf { isGlass }) { AgentScreen(agent, vm, { sheetName = Sheet.MODEL.name }, Modifier.fillMaxSize()) }
+                if (chatting) CompositionLocalProvider(LocalGlassBackdrop provides paper.takeIf { isGlass }) { AgentScreen(agent, vm, Modifier.fillMaxSize()) }
                 else Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.padding(horizontal = 12.dp)) { TopRow(vm, open, paper.takeIf { isGlass }, { menu = TopMenu.MODEL }) { menu = TopMenu.MORE } }
                 CompositionLocalProvider(LocalGlassBackdrop provides paper.takeIf { isGlass }) {
@@ -252,7 +252,7 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
                 CompositionLocalProvider(LocalGlassBackdrop provides paper.takeIf { isGlass }) {
                     // 键盘弹出或小屏时面板自己滚动，不把画布挤没
                     Box(Modifier.padding(horizontal = 12.dp).widthIn(max = 640.dp).heightIn(max = screenHeight * if (typing) 0.45f else 0.52f).verticalScroll(rememberScrollState())) {
-                        PromptPanel(vm, openPicker, Modifier.fillMaxWidth())
+                        PromptPanel(vm, openPicker, { agent.show(true) }, Modifier.fillMaxWidth())
                     }
                 }
                 }
@@ -336,7 +336,7 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
                     ) { page ->
                         Box(Modifier.fillMaxSize().then(if (page == Sheet.SETTINGS) Modifier else Modifier.fadeTop())) {
                             when (page) {
-                                Sheet.MODEL -> ModelList(vm, agent, onDraw = { agent.show(false); close() }, onChat = close) { sheetName = Sheet.STORE.name }
+                                Sheet.MODEL -> ModelList(vm, onDraw = { agent.show(false); close() }) { sheetName = Sheet.STORE.name }
                                 Sheet.STORE -> PanelContent(Panel.STORE, vm)
                                 Sheet.GALLERY -> PanelContent(Panel.PROJECTS, vm)
                                 Sheet.CREATE -> PanelContent(Panel.SETTINGS, vm)
@@ -398,13 +398,6 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
                                 vm.models.forEach { item ->
                                     MenuRow(item.label, !vm.busy, selected = item.id == vm.model?.id) { menu = TopMenu.NONE; vm.select(item) }
                                 }
-                                val chats = agent.models.map { Triple(it.name, !agent.useApi && agent.local?.name == it.name) { agent.choose(it.name) } } +
-                                    agent.apis.map { Triple(it.model, agent.useApi && agent.api?.id == it.id) { agent.chooseApi(it.id) } }
-                                if (chats.isNotEmpty()) {
-                                    HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-                                    Text(tr("对话模型"), Modifier.padding(horizontal = 20.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                                    chats.forEach { (name, current, pick) -> MenuRow(name, selected = current) { menu = TopMenu.NONE; pick(); agent.show(true) } }
-                                }
                                 MenuRow(tr("前往商店")) { menu = TopMenu.NONE; open(Sheet.STORE) }
                             } else {
                                 MenuRow(tr("新画布")) { menu = TopMenu.NONE; vm.newCanvas() }
@@ -428,6 +421,7 @@ private fun Workbench(vm: MainViewModel, dialogs: GlassDialogHost) {
         }
 
         if (vm.editingMask) MaskEditor(vm)
+        if (vm.editingCrop) CropEditor(vm)
         if (isGlass) GlassDialogLayer(dialogs, floatingSource)
         if (showGroup) GroupDialog { showGroup = false }
 
@@ -603,7 +597,7 @@ private fun GlassSegments(labels: List<String>, index: Int, modifier: Modifier, 
 }
 
 @Composable
-private fun ModelList(vm: MainViewModel, agent: AgentViewModel, onDraw: () -> Unit, onChat: () -> Unit, onStore: () -> Unit) {
+private fun ModelList(vm: MainViewModel, onDraw: () -> Unit, onStore: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(LocalBarPadding.current).padding(horizontal = 12.dp)) {
         Text(tr("绘画模型"), Modifier.padding(vertical = 4.dp), style = MaterialTheme.typography.titleMedium)
         vm.models.forEach { m ->
@@ -644,7 +638,6 @@ private fun ModelList(vm: MainViewModel, agent: AgentViewModel, onDraw: () -> Un
             }
         }
         if (vm.models.isEmpty()) AppTextButton(onClick = onStore) { Text(tr("暂无模型，前往商店下载")) }
-        io.inkrealm.app.agent.ChatModelSection(agent, onChat)
     }
 }
 
