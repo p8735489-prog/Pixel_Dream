@@ -1104,6 +1104,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         image = redoStack.removeAt(redoStack.lastIndex)
     }
 
+    /** 工作流把某张图放到画布上。 */
+    fun useImage(picture: Bitmap?) {
+        if (picture !== image) show(picture)
+    }
+
     fun newCanvas() {
         show(null)
         useAsReference = false
@@ -1455,6 +1460,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 对话模型加载前调用：空闲时卸掉绘画引擎腾出内存。 */
     fun releaseEngine() { if (!busy) { warmJob?.cancel(); backend.stop() } }
 
+    /** 超速模式少跑三成步数，最少 4 步（不超过原步数）。 */
+    private fun effectiveSteps(): Int =
+        if (io.inkrealm.app.engine.RunPrefs.mode(getApplication()) == io.inkrealm.app.engine.SpeedMode.TURBO) (steps * 7 / 10).coerceAtLeast(minOf(4, steps)) else steps
+
     fun generate() {
         val m = model ?: run { error = tr("请先下载或导入模型"); return }
         if (busy || prompt.isBlank()) return
@@ -1497,7 +1506,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     status = if (batch > 1) tr("生成中 {0}/{1}", i + 1, batch) else tr("生成中")
                     progress = 0f
                     val request = GenRequest(
-                        joinPrompt(fixedPrompt(m), prompt), negative, steps, cfg, (firstSeed + i) and 0xFFFF_FFFFL, sampler, w, h,
+                        joinPrompt(fixedPrompt(m), prompt), negative, effectiveSteps(), cfg, (firstSeed + i) and 0xFFFF_FFFFL, sampler, w, h,
                         useGpu && !m.type.needsNpu, reference, strength, livePreview, previewStride,
                         mask = mask, aspectRatio = ratio,
                         subseed = subseed, subseedStrength = subseedStrength,
@@ -1508,7 +1517,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val started = SystemClock.elapsedRealtime()
                     if (fastH3) {
                         status = tr("正在加载 {0}…", m.label)
-                        result = backend.h3.generate(m.dir, request.prompt, negative, w, h, steps, cfg, request.seed) { s, t ->
+                        result = backend.h3.generate(m.dir, request.prompt, negative, w, h, request.steps, cfg, request.seed) { s, t ->
                             status = tr("生成中")
                             progress = s.toFloat() / t
                         }

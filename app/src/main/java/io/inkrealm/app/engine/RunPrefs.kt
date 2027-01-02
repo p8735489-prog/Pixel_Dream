@@ -65,4 +65,4 @@ object RunPrefs {
     fun setThreads(context: Context, n: Int) = prefs(context).edit().putInt("dit_threads", n).apply()
 }
 
-enum class SpeedMode(val label: String) { BALANCED("均衡"), FAST("极速"), QUALITY("画质优先") }
+enum class SpeedMode(val label: String) { BALANCED("均衡"), FAST("极速"), TURBO("超速"), QUALITY("画质优先") }

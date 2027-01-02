@@ -42,7 +42,7 @@ import io.inkrealm.app.engine.RunPrefs
 import io.inkrealm.app.engine.SpeedMode
 import kotlin.math.roundToInt
 
-const val APP_VERSION = "0.61.0"
+const val APP_VERSION = "0.62.0"
 
 /** 高级设置：内存、预览、保存、运行库、存储、日志。 */
 @Composable
@@ -261,7 +261,7 @@ internal fun RunOnSection(vm: MainViewModel) {
         }
         var mode by remember { mutableStateOf(RunPrefs.mode(context)) }
         Text(tr("速度模式"), style = MaterialTheme.typography.bodyMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             SpeedMode.entries.forEach { m ->
                 AppFilterChip(mode == m, { mode = m; RunPrefs.setMode(context, m) }, label = { Text(tr(m.label)) }, enabled = !vm.busy)
             }
@@ -271,6 +271,7 @@ internal fun RunOnSection(vm: MainViewModel) {
                 when (mode) {
                     SpeedMode.BALANCED -> "按下面各项设置运行。"
                     SpeedMode.FAST -> "做法：INT8 运算、跳步加速（仅 Anima 与 MOSS）、8 个 CPU 线程。副作用：画面略软、和 16 位略有不同，发热更高。"
+                    SpeedMode.TURBO -> "做法：在极速基础上再少跑三成步数。副作用：细节明显减少，适合快速试构图。"
                     SpeedMode.QUALITY -> "做法：用 16 位运算代替 INT8，并停用跳步加速。副作用：出图变慢、发热和耗电增加。模型文件本身的 Q4 / Q8 量化无法补回；8s Gen 3 / 8s Gen 4 没有 fp16，仍会用 INT8。"
                 },
             ),

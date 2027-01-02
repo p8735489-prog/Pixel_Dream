@@ -51,15 +51,15 @@ class Backend(private val context: Context) {
         return when {
             chosen == RunOn.CPU -> chosen          // 用户指定的 CPU 不动
             mode == SpeedMode.QUALITY -> RunOn.NPU // 16 位
-            mode == SpeedMode.FAST -> RunOn.AUTO   // 能用 INT8 的模型都用
+            mode == SpeedMode.FAST || mode == SpeedMode.TURBO -> RunOn.AUTO   // 能用 INT8 的模型都用
             else -> chosen
         }
     }
-    private val threads: Int get() = RunPrefs.threads(context).takeIf { it > 0 } ?: if (mode == SpeedMode.FAST) 8 else 0
+    private val threads: Int get() = RunPrefs.threads(context).takeIf { it > 0 } ?: if (mode == SpeedMode.FAST || mode == SpeedMode.TURBO) 8 else 0
     private val int8Hmx: Boolean get() = RunPrefs.int8Hmx(context)
 
     private val spectrum: Boolean get() = when (mode) {
-        SpeedMode.FAST -> true
+        SpeedMode.FAST, SpeedMode.TURBO -> true
         SpeedMode.QUALITY -> false
         SpeedMode.BALANCED -> RunPrefs.spectrum(context)
     }
